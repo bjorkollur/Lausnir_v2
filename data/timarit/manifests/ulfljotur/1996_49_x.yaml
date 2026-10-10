@@ -9,7 +9,7 @@ pages: null
 year_end: null
 page_map:
   bin_ratio: 0.883
-status: approved
+status: imported
 confidence: 0.0
 error: null
 files:
@@ -38,7 +38,7 @@ articles:
   article_type: Frétt
   page_start: 98
   page_end: 99
-  issue: null
+  issue: '1'
   pdf_pages:
   - 0
   - 0
@@ -55,6 +55,7 @@ articles:
     pages: user
     title: page
     article_type: user
+    issue: user
   checks:
     title_on_page: false
     printed_page_match: false
