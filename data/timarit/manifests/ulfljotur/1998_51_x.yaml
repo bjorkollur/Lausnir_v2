@@ -33,7 +33,7 @@ articles:
   article_type: Frétt
   page_start: 497
   page_end: 498
-  issue: null
+  issue: '4'
   pdf_pages:
   - 0
   - 1
@@ -45,6 +45,7 @@ articles:
     pages: user
     title: page
     article_type: user
+    issue: user
   checks:
     title_on_page: false
     printed_page_match: false
@@ -66,7 +67,7 @@ articles:
   article_type: Annað
   page_start: 499
   page_end: 502
-  issue: null
+  issue: '4'
   pdf_pages:
   - 0
   - 3
@@ -79,6 +80,7 @@ articles:
     pages: page
     authors: user
     article_type: user
+    issue: user
   checks:
     title_on_page: true
     printed_page_match: false
@@ -91,6 +93,102 @@ articles:
   note: ''
   analysis_notes:
   - engin röð í töflu passaði (best 0.50)
+- title: Eftirþanki á afmælisdegi
+  authors:
+  - Páll Skúlason
+  author_titles: []
+  article_type: Annað
+  page_start: 503
+  page_end: 505
+  issue: '4'
+  pdf_pages:
+  - 6
+  - 8
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    authors: user
+    pages: user
+    article_type: user
+    issue: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1998 51 arg/2879.pdf
+  note: ''
+  analysis_notes: []
+- title: Gildi lögfræðimenntunar fyrir sjálfstæði þjóðar
+  authors:
+  - Sigurður Líndal
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 506
+  page_end: 515
+  issue: '4'
+  pdf_pages:
+  - 9
+  - 18
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    authors: user
+    pages: user
+    article_type: user
+    issue: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1998 51 arg/2879.pdf
+  note: ''
+  analysis_notes: []
+- title: Hugleiðingar um laganám í tilefni 90 ára afmælis lagakennslu á Íslandi
+  authors:
+  - Þórir Skarphéðinsson
+  author_titles: []
+  article_type: Annað
+  page_start: 516
+  page_end: 518
+  issue: '4'
+  pdf_pages:
+  - 19
+  - 21
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    authors: user
+    pages: user
+    article_type: user
+    issue: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1998 51 arg/2879.pdf
+  note: ''
+  analysis_notes: []
 - title: Kröfur stjórnsýslulaga nr. 37/1993 til efnis rökstuðnings fyrir stjórnvaldsákvörðunum
   authors:
   - Jörundur Gauksson

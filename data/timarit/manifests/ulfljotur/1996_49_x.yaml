@@ -42,6 +42,11 @@ articles:
   pdf_pages:
   - 0
   - 0
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1996 49 arg/255.pdf
+    - 0
+    - 0
+  start_at: Búvörusamningurinn Hádegisfundur
   lang: is
   date: null
   summary: null
@@ -104,6 +109,11 @@ articles:
   pdf_pages:
   - 0
   - 0
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1996 49 arg/254.pdf
+    - 0
+    - 0
+  start_at: Tilurð reglna um slysatryggingu ökumanns og tilgangur slíkrar lagasetningar
   lang: is
   date: null
   summary: null
@@ -135,6 +145,11 @@ articles:
   pdf_pages:
   - 0
   - 3
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1996 49 arg/309.pdf
+    - 0
+    - 0
+  start_at: Notkunarhugtak 1. mgr. 88. gr. og 1. mgr. 91. gr. umfl.
   lang: is
   date: null
   summary: null
@@ -167,6 +182,7 @@ articles:
   pdf_pages:
   - 0
   - 2
+  start_at: Gildissvið slysatryggingar ökumanns
   lang: is
   date: null
   summary: null
@@ -174,7 +190,7 @@ articles:
   provenance:
     title: user
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -229,6 +245,11 @@ articles:
   pdf_pages:
   - 0
   - 1
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1996 49 arg/689.pdf
+    - 0
+    - 0
+  start_at: Bótaábyrgð lækna er læknamafía
   lang: is
   date: null
   summary: null
@@ -262,6 +283,7 @@ articles:
   pdf_pages:
   - 0
   - 2
+  start_at: Samkeppnisréttarseminar Haldið
   lang: is
   date: null
   summary: null
@@ -269,7 +291,7 @@ articles:
   provenance:
     title: user
     authors: xlsx
-    pages: page
+    pages: user
     issue: xlsx
     article_type: user
   checks:
@@ -480,6 +502,7 @@ articles:
   pdf_pages:
   - 0
   - 3
+  start_at: Málþing um framtíð Háskólans
   lang: null
   date: null
   summary: null

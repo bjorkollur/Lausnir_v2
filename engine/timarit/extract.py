@@ -112,16 +112,24 @@ def _page_texts(pdf_bytes: bytes) -> list[str]:
 
 def _trim_to_start(body: str, offsets: list[tuple[int, int]], marker: str) -> tuple[str, list[tuple[int, int]]]:
     """Drop what stands in front of `marker` on the article's first page (the end of the previous article, when
-    this one starts in the middle of the page). Matched on its words: not on case, spacing or punctuation. A heading
-    marker ('## ') on the same line goes with it. The later pages' offsets move up by what was cut."""
-    words = re.findall(r"\w+", marker.casefold())
-    if not words:
-        raise ValueError(f"start_at {marker!r} has no words")
+    this one starts in the middle of the page). Matched on letters and digits only: not on case, spacing or
+    punctuation, so a heading set with a spaced drop cap ("T ilurð") still matches. A heading marker ('## ') on the
+    same line goes with it. The later pages' offsets move up by what was cut."""
+    want = "".join(c.lower() for c in marker if c.isalnum())
+    if not want:
+        raise ValueError(f"start_at {marker!r} has no letters")
     first_page_end = offsets[1][1] if len(offsets) > 1 else len(body)
-    hit = re.search(r"\W+".join(re.escape(w) for w in words), body[:first_page_end], re.I)
-    if hit is None:
+    flat: list[str] = []
+    pos: list[int] = []                         # flat[k] came from body[pos[k]]
+    for i, ch in enumerate(body[:first_page_end]):
+        if ch.isalnum():
+            for low in ch.lower():
+                flat.append(low)
+                pos.append(i)
+    k = "".join(flat).find(want)
+    if k < 0:
         raise ValueError(f"start_at {marker!r} fannst ekki á fyrstu síðu greinarinnar")
-    cut = hit.start()
+    cut = pos[k]
     line = body.rfind("\n", 0, cut) + 1
     if re.fullmatch(r"[#>*_\s-]*", body[line:cut]):
         cut = line
@@ -134,7 +142,8 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
                     ocr: Callable[[bytes], str | None] | None = None,
                     ocr_bin_threshold: float | None = None,
                     printed_start: int | None = None,
-                    start_at: str | None = None) -> ExtractedText:
+                    start_at: str | None = None,
+                    split_columns: bool = False) -> ExtractedText:
     """Text of one article PDF with the char offset of every page.
 
     `printed_start`: printed page number of the article's first PDF page, when
@@ -146,6 +155,7 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
 
     `start_at`: text on the first page that the article itself begins with; what precedes it there is dropped
     (an article that starts in the middle of a page, Úlfljótur 1995/1996). It must be found on the first page.
+    `split_columns`: read a two-column page's left column before its right one (config.SPLIT_COLUMNS_SOURCES).
     """
     page_texts = _page_texts(pdf_bytes)
 
@@ -164,7 +174,7 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
     def _filter(pages: list[str]) -> list[str]:
         return [_strip_nul(dehyphenate(p)) for p in strip_running_lines(pages)]
 
-    body, offsets = parse_pdf_pages(pdf_bytes, footnotes=footnotes, page_filter=_filter)
+    body, offsets = parse_pdf_pages(pdf_bytes, footnotes=footnotes, page_filter=_filter, split_columns=split_columns)
     if start_at:
         body, offsets = _trim_to_start(body, offsets, start_at)
     ratio = bin_known_ratio(body)

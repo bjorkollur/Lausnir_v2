@@ -767,7 +767,8 @@ def _work(item: tuple) -> tuple[str, dict | None, str | None]:
     key, pdf, source, footnotes, printed_start, start_at = item
     try:
         ex = extract_article(pdf, source=source, footnotes=footnotes, ocr=_ocr,
-                             ocr_bin_threshold=C.OCR_BIN_RATIO_THRESHOLD, printed_start=printed_start, start_at=start_at)
+                             ocr_bin_threshold=C.OCR_BIN_RATIO_THRESHOLD, printed_start=printed_start, start_at=start_at,
+                             split_columns=source in C.SPLIT_COLUMNS_SOURCES)
     except Exception as exc:  # noqa: BLE001 — one bad article must not stop its issue
         return key, None, _error_text(exc)
     return key, {"body": ex.body, "page_offsets": ex.page_offsets, "ocr_source": ex.ocr_source,
