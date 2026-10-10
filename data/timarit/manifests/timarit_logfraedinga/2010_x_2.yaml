@@ -50,7 +50,7 @@ page_map:
     unclaimed: 0
     pages: 109
     by_proxy: 2
-status: review
+status: approved
 confidence: 0.3
 error: null
 files:

@@ -16,7 +16,7 @@ page_map:
   contested: []
   bin_ratio: 0.948
   non_article: []
-status: review
+status: approved
 confidence: 0.0
 error: null
 files:
@@ -51,7 +51,7 @@ articles:
   leitir_record_id: null
   xlsx_row: null
   source_file: null
-  note: ''
+  note: PDF-ið inniheldur greinina tvisvar (pdf-síður 51–101 eru afrit af 0–50); fyrra eintakið er notað.
   analysis_notes:
   - 'upphafsbls. 3 fannst ekki: blaðsíðutal skjalsins óljóst'
 - title: Dómarastarfið og meðferð dómsvaldsins

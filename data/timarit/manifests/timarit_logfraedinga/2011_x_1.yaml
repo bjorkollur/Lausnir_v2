@@ -121,7 +121,7 @@ page_map:
     unclaimed: 1
     pages: 132
     by_proxy: 1
-status: review
+status: approved
 confidence: 0.5
 error: null
 files:
