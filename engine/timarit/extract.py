@@ -98,6 +98,12 @@ def has_text_layer(page_texts: list[str]) -> bool:
     return any(len(t.strip()) >= _MIN_PAGE_CHARS for t in page_texts)
 
 
+def _strip_nul(text: str) -> str:
+    """Postgres text cannot hold U+0000, which a damaged text layer can carry (Lögrétta 2004/1 p. 25).
+    Dropped before the page offsets are computed, so the anchors stay exact."""
+    return text.replace("\x00", "")
+
+
 def _page_texts(pdf_bytes: bytes) -> list[str]:
     import fitz
     with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
@@ -120,7 +126,7 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
     page_texts = _page_texts(pdf_bytes)
 
     def _run_ocr() -> str:
-        return ((ocr(pdf_bytes) if ocr else None) or "").strip()
+        return _strip_nul((ocr(pdf_bytes) if ocr else None) or "").strip()
 
     def _ocr_result(text: str) -> ExtractedText:
         if not text:                  # nothing was OCR'd: do not claim a source
@@ -132,7 +138,7 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
         return _ocr_result(_run_ocr())
 
     def _filter(pages: list[str]) -> list[str]:
-        return [dehyphenate(p) for p in strip_running_lines(pages)]
+        return [_strip_nul(dehyphenate(p)) for p in strip_running_lines(pages)]
 
     body, offsets = parse_pdf_pages(pdf_bytes, footnotes=footnotes, page_filter=_filter)
     ratio = bin_known_ratio(body)

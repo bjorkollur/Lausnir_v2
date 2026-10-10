@@ -261,3 +261,20 @@ def test_a_skipped_print_number_reaches_the_page_offsets_and_the_note():
     assert [p["printed"] for p in ex.page_offsets] == [5, 7, 8, 9]
     assert ex.page_note == "prentað blaðsíðutal sleppir bls. 6 (talið frá bls. 5)"
     assert extract_article(pdf, source="default", footnotes=False).page_note is None
+
+
+def test_extract_article_drops_nul_characters_and_keeps_page_offsets(monkeypatch):
+    # A damaged text layer can carry U+0000, which Postgres rejects; the offsets of later pages must still match.
+    import engine.timarit.extract as ex
+    real = ex.parse_pdf_pages
+
+    def with_nul(content, *, footnotes=False, page_filter=None):
+        return real(content, footnotes=footnotes,
+                    page_filter=lambda pages: page_filter([p.replace("Fyrsta", "Fyr\x00sta") for p in pages]))
+
+    monkeypatch.setattr(ex, "parse_pdf_pages", with_nul)
+    pdf = _pdf([f"Fyrsta síða fjallar um samninga.{_FILLER}", f"Önnur síða heldur áfram.{_FILLER}"])
+    out = extract_article(pdf, source="timarit_logfraedinga", footnotes=False)
+    assert "\x00" not in out.body
+    assert "Fyrsta síða" in out.body
+    assert out.page_offsets[1]["char"] == out.body.index("Önnur")

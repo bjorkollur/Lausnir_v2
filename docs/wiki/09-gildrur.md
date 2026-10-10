@@ -324,9 +324,15 @@ Tímaritsgrein getur verið tugir síðna. `get_document` skilar aldrei meira en
 ### Greinar eru ekki enn í `citations`
 `build_citations` nær aðeins yfir `COURT_SOURCES`. Greinar vitna því hvorki í dóma í `citations`/`document_links` né eru taldar sem vitnandi skjöl (eftirfylgni).
 
+### NUL-bæti í textalagi stöðvar innflutning heftis
+Skemmt textalag getur borið U+0000 (Lögrétta 2004/1, pdf-síða 25); Postgres hafnar því (`CharacterNotInRepertoireError`) og heftið fær stöðuna `failed` í yfirlitsskránni. `extract_article` strípar það nú í `page_filter` (áður en blaðsíðuoffset eru reiknuð, svo akkerin haldast). Mistókst heftið þegar: setja `status: approved`, `error: null`, keyra `import --source X --issue Y` aftur.
+
+### Lögrétta: greinar númeraðar hver fyrir sig, PDF getur verið með afrit
+Lögrétta 2005 númerar greinar með bókstaf í flipa og eigin blaðsíðutali (F 3–53, G 5–18) en framhaldsgrein getur borið árgangstal (169–196) — ekki villa. Lögrétta 2005/2 inniheldur grein Þorgeirs tvisvar (pdf-síður 51–101 afrit af 0–50); fyrra eintakið er notað, athugasemd í yfirlitsskránni. Auglýsingasíður eru felldar úr PDF-um (Lögrétta 2007/3: bls. 267–268 vantar, kortið stekkur 205 → 206 → 208).
+
 ## Tímarit — ólokið (10.10.2026)
 
-- **43 hefti í `review`** (staða `review` í `journal_issues`), öll heildarvandamál hefta:
+- **23 hefti í `review`** (20 af 43 flutt inn 10.10.2026 eftir úrtak: TL 2009–2012, Lögrétta, S&S 5/14/18/19, Úlfljótur 2017/3 og 2019/1/3), öll heildarvandamál hefta:
   - 14 hafa engar greinar (12 skannanir án textalags, 2 án efnisyfirlits);
   - Úlfljótur 1995/1996 hafa tvítekna brotaliði milli eigin skráa;
   - TL 1973/1993 endurræsa númeringu í hverju hefti;
