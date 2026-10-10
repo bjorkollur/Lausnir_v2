@@ -74,7 +74,7 @@ page_map:
     unclaimed: 75
     pages: 268
     by_proxy: 0
-status: review
+status: approved
 confidence: 0.0
 error: null
 files:
