@@ -34,6 +34,13 @@ class ArticleEntry:
     page_end: int | None = None
     issue: str | None = None            # None → the manifest's issue; set when this article's own issue differs
     pdf_pages: list[int] | None = None
+    # More pages after pdf_pages, as [file, first, last] triples (0-based, inclusive; file None = the article's own
+    # file, else the issue's). Úlfljótur 1995/1996: an article that starts in the middle of a page ends at the top of
+    # the first page of the next file; Úlfljótur 2002/1: an issue PDF bound in the wrong order.
+    extra_pages: list[list] | None = None
+    # Text on the article's first page before which nothing is the article's (the end of the previous article stands
+    # at the top of the page); import drops everything in front of it. Matched on words, not on case or spacing.
+    start_at: str | None = None
     lang: str | None = None
     date: str | None = None
     summary: str | None = None
@@ -237,7 +244,7 @@ def _checks(v):
 
 # A provenance key names the field a value came from; "pages" stands for page_start, page_end and pdf_pages.
 # analysis_notes has no provenance: it is analyze's own output and is replaced on every run.
-_PROVENANCE_ALIASES = {"pages": ("page_start", "page_end", "pdf_pages")}
+_PROVENANCE_ALIASES = {"pages": ("page_start", "page_end", "pdf_pages", "extra_pages", "start_at")}
 _PROVENANCE_KEYS = (frozenset(f.name for f in fields(ArticleEntry)) - {"analysis_notes"}) | frozenset(_PROVENANCE_ALIASES)
 
 
@@ -259,6 +266,25 @@ def _provenance(v):
     return out
 
 
+def _extra_pages(v):
+    if v is None:
+        return None
+    if not isinstance(v, (list, tuple)) or not v:
+        raise ValueError(f"{v!r} must be a list of [file, first, last] triples")
+    out = []
+    for t in v:
+        if not isinstance(t, (list, tuple)) or len(t) != 3:
+            raise ValueError(f"{t!r} must be [file, first, last] (file may be null: the article's own file)")
+        f, first, last = t
+        if f is not None and (not isinstance(f, str) or not f.strip()):
+            raise ValueError(f"{t!r}: the file must be a path or null")
+        first, last = _opt_int(first), _opt_int(last)
+        if first is None or last is None or first < 0 or last < first:
+            raise ValueError(f"{t!r}: pages must satisfy 0 <= first <= last")
+        out.append([f.strip() if f else None, first, last])
+    return out
+
+
 _ISSUE_COERCE = {
     "source": _req_str, "year": _opt_int, "volume": _opt_int, "issue": _issue_str, "label": _req_str,
     "file": _opt_str, "sha256": _opt_str, "pages": _opt_int, "year_end": _opt_int, "pdf_window": _pdf_pages,
@@ -268,6 +294,7 @@ _ISSUE_COERCE = {
 _ARTICLE_COERCE = {
     "title": _opt_str, "authors": _str_list, "author_titles": _str_list, "article_type": _opt_str,
     "page_start": _opt_int, "page_end": _opt_int, "issue": _issue_str, "pdf_pages": _pdf_pages,
+    "extra_pages": _extra_pages, "start_at": _opt_str,
     "lang": _opt_str, "date": _opt_str,
     "summary": _opt_str, "keywords": _str_list, "provenance": _provenance, "checks": _checks, "confidence": _float,
     "leitir_record_id": _opt_str, "xlsx_row": _opt_int, "source_file": _opt_str, "note": _note,
@@ -354,6 +381,9 @@ def save_manifest(m: IssueManifest, path: Path) -> None:
     if data["pdf_window"] is None:          # only a part of a split file has one: any other is saved as before
         del data["pdf_window"]
     for a in data["articles"]:
+        for k in ("extra_pages", "start_at"):    # only the few articles that need them carry them: others are saved as before
+            if a[k] is None:
+                del a[k]
         a["date"] = _iso_date(a["date"])     # a str is dumped quoted, so it round-trips as a str
     _write_atomic(path, yaml.safe_dump(data, allow_unicode=True, sort_keys=False, width=120))
 

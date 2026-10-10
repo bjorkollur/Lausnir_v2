@@ -110,10 +110,31 @@ def _page_texts(pdf_bytes: bytes) -> list[str]:
         return [page.get_text() for page in doc]
 
 
+def _trim_to_start(body: str, offsets: list[tuple[int, int]], marker: str) -> tuple[str, list[tuple[int, int]]]:
+    """Drop what stands in front of `marker` on the article's first page (the end of the previous article, when
+    this one starts in the middle of the page). Matched on its words: not on case, spacing or punctuation. A heading
+    marker ('## ') on the same line goes with it. The later pages' offsets move up by what was cut."""
+    words = re.findall(r"\w+", marker.casefold())
+    if not words:
+        raise ValueError(f"start_at {marker!r} has no words")
+    first_page_end = offsets[1][1] if len(offsets) > 1 else len(body)
+    hit = re.search(r"\W+".join(re.escape(w) for w in words), body[:first_page_end], re.I)
+    if hit is None:
+        raise ValueError(f"start_at {marker!r} fannst ekki á fyrstu síðu greinarinnar")
+    cut = hit.start()
+    line = body.rfind("\n", 0, cut) + 1
+    if re.fullmatch(r"[#>*_\s-]*", body[line:cut]):
+        cut = line
+    if cut == 0:
+        return body, offsets
+    return body[cut:], [(i, 0 if k == 0 else start - cut) for k, (i, start) in enumerate(offsets)]
+
+
 def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
                     ocr: Callable[[bytes], str | None] | None = None,
                     ocr_bin_threshold: float | None = None,
-                    printed_start: int | None = None) -> ExtractedText:
+                    printed_start: int | None = None,
+                    start_at: str | None = None) -> ExtractedText:
     """Text of one article PDF with the char offset of every page.
 
     `printed_start`: printed page number of the article's first PDF page, when
@@ -122,6 +143,9 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
     print skips a value (`page_note` says so). Otherwise the article-local page
     map is used, which cannot be fitted for articles of fewer than three
     numbered pages.
+
+    `start_at`: text on the first page that the article itself begins with; what precedes it there is dropped
+    (an article that starts in the middle of a page, Úlfljótur 1995/1996). It must be found on the first page.
     """
     page_texts = _page_texts(pdf_bytes)
 
@@ -141,6 +165,8 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
         return [_strip_nul(dehyphenate(p)) for p in strip_running_lines(pages)]
 
     body, offsets = parse_pdf_pages(pdf_bytes, footnotes=footnotes, page_filter=_filter)
+    if start_at:
+        body, offsets = _trim_to_start(body, offsets, start_at)
     ratio = bin_known_ratio(body)
     if ocr_bin_threshold is not None and ratio < ocr_bin_threshold and ocr is not None:
         text = _run_ocr()

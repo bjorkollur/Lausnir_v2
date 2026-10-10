@@ -109,7 +109,7 @@ from engine.timarit.manifest import (
     manifest_path, manifest_sha256, merge_preserving_user, save_manifest,
 )
 from engine.timarit.naming import FileIdentity, identify, issue_key, nfc, reject_reason, split_parts
-from engine.timarit.splitter import cut_pages, page_count, sha256_bytes
+from engine.timarit.splitter import cut_pages, join_pdfs, page_count, sha256_bytes
 from engine.timarit.ulfljotur_xlsx import load_xlsx
 
 log = logging.getLogger("import_timarit")
@@ -681,7 +681,22 @@ def article_pdf_bytes(m: IssueManifest, a: ArticleEntry, read_bytes) -> bytes:
     """The article's PDF: its own file, unchanged (spec §4.5), or its pdf_pages cut out of the issue PDF. An own
     file that holds more than one item (Task 22c: the next item starts inside it; Task 22e: the user added the
     item) is cut to the pages of this one, so that no text is stored twice; one that pdf_pages covers whole, or
-    that has no pdf_pages, is returned as it is."""
+    that has no pdf_pages, is returned as it is. `extra_pages` ([file, first, last]; file None = the article's own
+    file, else the issue's) are appended after those, in order: the end of an article that stands on the first page
+    of the next file, or pages an issue PDF bound in the wrong order has elsewhere."""
+    base = _own_article_pdf(m, a, read_bytes)
+    if not a.extra_pages:
+        return base
+    parts = [base]
+    for rel, first, last in a.extra_pages:
+        src = rel or a.source_file or m.file
+        if src is None:
+            raise ValueError("extra_pages: greinin hefur hvorki eigið skjal né hefti til að sækja síður í")
+        parts.append(cut_pages(read_bytes(src), first, last))
+    return join_pdfs(parts)
+
+
+def _own_article_pdf(m: IssueManifest, a: ArticleEntry, read_bytes) -> bytes:
     if a.source_file:
         data = read_bytes(a.source_file)
         if not a.pdf_pages:
@@ -747,12 +762,12 @@ def printed_start_of(a: ArticleEntry) -> int | None:
 
 
 def _work(item: tuple) -> tuple[str, dict | None, str | None]:
-    """Worker (a Pool process, or in-process with one worker): (key, pdf bytes, source, footnotes, printed_start)
+    """Worker (a Pool process, or in-process with one worker): (key, pdf bytes, source, footnotes, printed_start, start_at)
     → (key, the extracted text as a plain dict, None), or (key, None, error) when extraction raised."""
-    key, pdf, source, footnotes, printed_start = item
+    key, pdf, source, footnotes, printed_start, start_at = item
     try:
         ex = extract_article(pdf, source=source, footnotes=footnotes, ocr=_ocr,
-                             ocr_bin_threshold=C.OCR_BIN_RATIO_THRESHOLD, printed_start=printed_start)
+                             ocr_bin_threshold=C.OCR_BIN_RATIO_THRESHOLD, printed_start=printed_start, start_at=start_at)
     except Exception as exc:  # noqa: BLE001 — one bad article must not stop its issue
         return key, None, _error_text(exc)
     return key, {"body": ex.body, "page_offsets": ex.page_offsets, "ocr_source": ex.ocr_source,
@@ -1165,7 +1180,7 @@ async def import_manifest(path: Path, *, session, read_bytes, raw_dir: Path, dry
             _import_note(a, _NOTE_FAILED + _error_text(exc))
             _dry(dry_run, eid, f"mistókst: {_error_text(exc)}")
             continue
-        jobs.append((eid, pdfs[eid], m.source, cfg.has_footnotes, printed_start_of(a)))     # R17, R46
+        jobs.append((eid, pdfs[eid], m.source, cfg.has_footnotes, printed_start_of(a), a.start_at))     # R17, R46
 
     with _extracting(jobs, workers, pool) as results:
         for eid, extracted, err in results:

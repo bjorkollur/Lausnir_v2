@@ -2003,3 +2003,22 @@ async def test_an_article_given_its_hefti_is_imported_under_a_new_id_and_name_an
     assert counts["orphaned"] == 2 and counts["reimported"] == 1
     md = (_md_dir(raw_dir) / "timarit_logfraedinga" / "TL_30-2_1980_bls-248-249.md").read_text(encoding="utf-8")
     assert "Tímarit lögfræðinga, 30. árg. 2. hefti (1980), bls. 248–249" in md
+
+
+def test_article_pdf_bytes_appends_extra_pages_from_other_files_in_order():
+    """Úlfljótur 1995/1996: the end of an article is on the first page of the next file."""
+    m = IssueManifest(source="ulfljotur", year=1996, volume=49, issue=None, label="L", file=None)
+    own = _pdf([f"74\nLogi byrjar\n{_PAD}"])
+    nxt = _pdf([f"75\nLoki Loga og Hákon byrjar\n{_PAD}", f"76\nHákon heldur áfram\n{_PAD}"])
+    files = {"310.pdf": own, "254.pdf": nxt}
+    a = ArticleEntry(source_file="310.pdf", pdf_pages=[0, 0], extra_pages=[["254.pdf", 0, 0]])
+    pages = _pages_of(article_pdf_bytes(m, a, files.__getitem__))
+    assert len(pages) == 2 and "Logi byrjar" in pages[0] and "Loki Loga" in pages[1] and "Hákon heldur" not in " ".join(pages)
+    # `None` means the article's own file (an out-of-order issue PDF, Úlfljótur 2002/1)
+    b = ArticleEntry(source_file="254.pdf", pdf_pages=[1, 1], extra_pages=[[None, 0, 0]])
+    pages = _pages_of(article_pdf_bytes(m, b, files.__getitem__))
+    assert "Hákon heldur" in pages[0] and "Loki Loga" in pages[1]
+    # an issue PDF works the same way
+    m2 = IssueManifest(source="ulfljotur", year=2002, volume=55, issue="1", label="L", file="issue.pdf")
+    c = ArticleEntry(pdf_pages=[0, 0], extra_pages=[[None, 1, 1]])
+    assert len(_pages_of(article_pdf_bytes(m2, c, lambda rel: nxt))) == 2

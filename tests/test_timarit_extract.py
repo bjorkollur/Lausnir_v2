@@ -278,3 +278,21 @@ def test_extract_article_drops_nul_characters_and_keeps_page_offsets(monkeypatch
     assert "\x00" not in out.body
     assert "Fyrsta síða" in out.body
     assert out.page_offsets[1]["char"] == out.body.index("Önnur")
+
+
+def test_start_at_drops_the_text_before_the_article_on_its_first_page_and_keeps_page_offsets():
+    # Úlfljótur 1995/1996: an article starts in the middle of a page; the top of the page is the end of the previous one.
+    pdf = _pdf([f"Lok fyrri greinar fjallar um samninga.\nSEINNI GREIN\nUpphaf seinni greinar.{_FILLER}",
+                f"Önnur síða heldur áfram.{_FILLER}"])
+    plain = extract_article(pdf, source="ulfljotur", footnotes=False)
+    cut = extract_article(pdf, source="ulfljotur", footnotes=False, start_at="Seinni grein")
+    assert "Lok fyrri greinar" in plain.body and "Lok fyrri greinar" not in cut.body
+    assert cut.body.startswith("SEINNI GREIN") and "Upphaf seinni greinar" in cut.body
+    assert cut.page_offsets[0]["char"] == 0
+    assert cut.page_offsets[1]["char"] == cut.body.index("Önnur síða")
+
+
+def test_start_at_that_is_not_on_the_first_page_is_an_error():
+    pdf = _pdf([f"Fyrsta síða.{_FILLER}", f"SEINNI GREIN byrjar hér.{_FILLER}"])
+    with pytest.raises(ValueError, match="start_at"):
+        extract_article(pdf, source="ulfljotur", footnotes=False, start_at="SEINNI GREIN")
