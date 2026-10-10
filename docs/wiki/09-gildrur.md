@@ -341,7 +341,7 @@ Lögrétta 2005 númerar greinar með bókstaf í flipa og eigin blaðsíðutali
 
 ## Tímarit — ólokið (10.10.2026)
 
-- **20 hefti í `review`** (23 af 43 flutt inn 10.10.2026 eftir úrtak/yfirferð: TL 2009–2012, Lögrétta, S&S 5/14/18/19, Úlfljótur 2017/3 og 2019/1/3, auk TL 1973/1993/1996), öll heildarvandamál hefta:
+- **18 hefti í `review`** (25 af 43 flutt inn 10.10.2026 eftir úrtak/yfirferð: TL 2009–2012, Lögrétta, S&S 5/14/18/19, Úlfljótur 2017/3 og 2019/1/3, TL 1973/1993/1996, Úlfljótur 1996 og 1998), öll heildarvandamál hefta:
   - 14 hafa engar greinar (12 skannanir án textalags, 2 án efnisyfirlits);
   - Úlfljótur 1995/1996 hafa tvítekna brotaliði milli eigin skráa;
   - 3 hafa ógild leiðréttingargildi;
