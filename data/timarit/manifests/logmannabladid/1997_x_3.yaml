@@ -245,17 +245,46 @@ articles:
   source_file: null
   note: ''
   analysis_notes: []
+- title: Af vettvangi stjórnar L.M.F.Í.
+  authors: []
+  author_titles: []
+  article_type: Annað
+  page_start: 20
+  page_end: 20
+  issue: null
+  pdf_pages:
+  - 19
+  - 19
+  start_at: Af vettvangi stjórnar
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
 - title: Af nefndastarfi
-  authors:
-  - Ragnar Tómas Árnason
+  authors: []
   author_titles: []
   article_type: Frétt
   page_start: 21
-  page_end: 23
+  page_end: 21
   issue: null
   pdf_pages:
   - 20
-  - 22
+  - 20
   lang: is
   date: null
   summary: null
@@ -264,7 +293,6 @@ articles:
     title: llm
     article_type: llm
     pages: user
-    authors: page
   checks:
     title_on_page: true
     printed_page_match: true
@@ -278,6 +306,67 @@ articles:
   analysis_notes:
   - 'FRÁVIK: á eftir greininni hefst „Norræna málflutningskeppnin 1997“ á bls. 22 sem skráin nefnir ekki; greinin er talin
     enda þar'
+- title: Norræna málflutningskeppnin 1997
+  authors:
+  - Ragnar Tómas Árnason
+  author_titles: []
+  article_type: Frétt
+  page_start: 22
+  page_end: 23
+  issue: null
+  pdf_pages:
+  - 21
+  - 22
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    pages: user
+    authors: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Stefnubirting á Netinu
+  authors: []
+  author_titles: []
+  article_type: Frétt
+  page_start: 23
+  page_end: 23
+  issue: null
+  pdf_pages:
+  - 22
+  - 22
+  start_at: Stefnubirting
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: Undirritað MM.
+  analysis_notes: []
 - title: Af bókasafni L.M.F.Í.
   authors: []
   author_titles: []

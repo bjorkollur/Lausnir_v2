@@ -57,6 +57,38 @@ articles:
   note: ''
   analysis_notes:
   - 'FRÁVIK: á eftir greininni hefst „Lögmannafélag Íslands“ á bls. 5 sem skráin nefnir ekki; greinin er talin enda þar'
+- title: Lögmannablaðið í eitt ár
+  authors:
+  - Marteinn Másson
+  author_titles: []
+  article_type: Ritstjórnargrein
+  page_start: 4
+  page_end: 4
+  issue: null
+  pdf_pages:
+  - 3
+  - 3
+  start_at: yrir ári síðan kom út fyrsta
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    pages: user
+    authors: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
 - title: Forsætisfundur norrænu lögmannafélaganna 1996
   authors:
   - Þórunn Guðmundsdóttir
@@ -113,6 +145,36 @@ articles:
     title_on_page: true
     printed_page_match: true
     author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Af vettvangi stjórnar og nefnda L.M.F.Í.
+  authors: []
+  author_titles: []
+  article_type: Annað
+  page_start: 10
+  page_end: 10
+  issue: null
+  pdf_pages:
+  - 9
+  - 9
+  start_at: Af vettvangi stjórnar
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
     external_record: false
   confidence: 0.7
   leitir_record_id: null
@@ -215,6 +277,36 @@ articles:
   note: ''
   analysis_notes:
   - 'á síðunni stendur: Valborg Þ.'
+- title: Frá laganefnd L.M.F.Í.
+  authors: []
+  author_titles: []
+  article_type: Annað
+  page_start: 15
+  page_end: 15
+  issue: null
+  pdf_pages:
+  - 14
+  - 14
+  start_at: nefnd L.M.F
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
 - title: Um málaskrá Hæstaréttar o.fl.
   authors:
   - Þórunn Guðmundsdóttir

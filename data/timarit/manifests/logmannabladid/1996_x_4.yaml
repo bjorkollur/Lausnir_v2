@@ -27,7 +27,8 @@ files:
 - Tímarit og fræðigreinar/Lögmannablaðið/Lögmannablaðið 1996 04.pdf
 articles:
 - title: Frumvarp til innheimtulaga
-  authors: []
+  authors:
+  - Marteinn Másson
   author_titles: []
   article_type: Fræðigrein
   page_start: 3
@@ -44,6 +45,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: true
@@ -116,7 +118,8 @@ articles:
   note: ''
   analysis_notes: []
 - title: Lögmannavaktin í Reykjavík
-  authors: []
+  authors:
+  - Marteinn Másson
   author_titles: []
   article_type: Frétt
   page_start: 8
@@ -133,6 +136,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: true

@@ -160,7 +160,8 @@ articles:
     er veitt“ á bls. 46 sem skráin nefnir ekki; greinin er talin enda þar'
   - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
 - title: 'Blaðamenn verða að upplýsa um hatrið: Viðtal við Pál Þórhallsson, skrifstofustjóra í forsætisráðuneytinu'
-  authors: []
+  authors:
+  - Þór Jónsson
   author_titles: []
   article_type: Viðtal
   page_start: 146
@@ -177,6 +178,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: true
@@ -191,7 +193,8 @@ articles:
   - 'upphafsbls. 146 fannst ekki: blaðsíðutal skjalsins óljóst'
   - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
 - title: 'Refsiákvæði vekur falskar vonir um refsivernd: Viðtal við Björgu Thorarensen, prófessor við lagadeild Háskóla Íslands'
-  authors: []
+  authors:
+  - Þór Jónsson
   author_titles: []
   article_type: Viðtal
   page_start: 162
@@ -208,6 +211,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: true
@@ -222,7 +226,8 @@ articles:
   - 'upphafsbls. 162 fannst ekki: blaðsíðutal skjalsins óljóst'
   - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
 - title: '„Dómar um blaðamenn voru komnir í óefni“: Viðtal við Gunnar Inga Jóhannsson hrl.'
-  authors: []
+  authors:
+  - Þór Jónsson
   author_titles: []
   article_type: Viðtal
   page_start: 176
@@ -239,6 +244,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: true

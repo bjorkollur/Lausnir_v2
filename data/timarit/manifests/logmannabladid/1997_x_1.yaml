@@ -122,11 +122,11 @@ articles:
   author_titles: []
   article_type: Frétt
   page_start: 6
-  page_end: 7
+  page_end: 8
   issue: null
   pdf_pages:
   - 5
-  - 6
+  - 7
   lang: is
   date: null
   summary: null
@@ -146,7 +146,7 @@ articles:
   source_file: null
   note: ''
   analysis_notes: []
-- title: Öflun málflutningsréttinda fyrir Hæstarétti Íslands
+- title: Heiðursfélagar Lögmannafélags Íslands
   authors: []
   author_titles: []
   article_type: Frétt
@@ -156,24 +156,25 @@ articles:
   pdf_pages:
   - 7
   - 7
+  start_at: mannafélags Íslands, þann 11
   lang: is
   date: null
   summary: null
   keywords: []
   provenance:
-    title: llm
-    article_type: llm
+    title: user
+    article_type: user
     pages: user
   checks:
     title_on_page: true
     printed_page_match: true
     author_on_page: false
     external_record: false
-  confidence: 0.65
+  confidence: 0.7
   leitir_record_id: null
   xlsx_row: null
   source_file: null
-  note: ''
+  note: OCR-textalag blaðsíðunnar er rangraðað (hluti könnunartöflunnar blandast inn í texta greinarinnar).
   analysis_notes: []
 - title: Námstilhögun í lagadeild Háskóla Íslands
   authors:
@@ -357,7 +358,8 @@ articles:
   note: ''
   analysis_notes: []
 - title: Um fjárvörslureikninga
-  authors: []
+  authors:
+  - Marteinn Másson
   author_titles: []
   article_type: Fræðigrein
   page_start: 19
@@ -374,6 +376,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: true

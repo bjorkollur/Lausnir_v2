@@ -203,8 +203,39 @@ articles:
   analysis_notes:
   - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
   - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
-- title: 'Starfsábyrgðartryggingar lögmanna: Nokkrar athugasemdir'
+- title: Minnisvarði við Goðafoss
   authors: []
+  author_titles: []
+  article_type: Annað
+  page_start: 12
+  page_end: 12
+  issue: null
+  pdf_pages:
+  - 11
+  - 11
+  start_at: Minnisvarði við Goðafoss
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: 'Starfsábyrgðartryggingar lögmanna: Nokkrar athugasemdir'
+  authors:
+  - Marteinn Másson
   author_titles: []
   article_type: Fræðigrein
   page_start: 13
@@ -221,6 +252,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: true

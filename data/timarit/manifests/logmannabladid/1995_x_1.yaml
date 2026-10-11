@@ -58,7 +58,8 @@ articles:
   note: ''
   analysis_notes: []
 - title: Hemlaför
-  authors: []
+  authors:
+  - Þórunn Guðmundsdóttir
   author_titles: []
   article_type: Annað
   page_start: 4
@@ -75,6 +76,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: false
@@ -87,7 +89,8 @@ articles:
   note: ''
   analysis_notes: []
 - title: Úr gömlum gerðarbókum
-  authors: []
+  authors:
+  - Marteinn Másson
   author_titles: []
   article_type: Annað
   page_start: 5
@@ -104,6 +107,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: false
@@ -176,7 +180,8 @@ articles:
   note: ''
   analysis_notes: []
 - title: Skylduaðild
-  authors: []
+  authors:
+  - Guðmundur Ingvi Sigurðsson
   author_titles: []
   article_type: Fræðigrein
   page_start: 9
@@ -193,6 +198,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: false
@@ -295,7 +301,8 @@ articles:
   note: ''
   analysis_notes: []
 - title: Auka-aðalfundur L.M.F.Í. 31. október 1995
-  authors: []
+  authors:
+  - Marteinn Másson
   author_titles: []
   article_type: Frétt
   page_start: 14
@@ -312,6 +319,7 @@ articles:
     title: llm
     article_type: llm
     pages: user
+    authors: leitir
   checks:
     title_on_page: true
     printed_page_match: false

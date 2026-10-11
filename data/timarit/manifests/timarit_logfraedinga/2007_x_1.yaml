@@ -30,11 +30,11 @@ articles:
   author_titles: []
   article_type: Ritstjórnargrein
   page_start: 1
-  page_end: 4
+  page_end: 3
   issue: null
   pdf_pages:
   - 1
-  - 4
+  - 3
   lang: is
   date: null
   summary: null
@@ -84,11 +84,11 @@ articles:
   author_titles: []
   article_type: Fræðigrein
   page_start: 39
-  page_end: 82
+  page_end: 81
   issue: null
   pdf_pages:
   - 39
-  - 82
+  - 81
   lang: is
   date: null
   summary: null
