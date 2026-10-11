@@ -23,4 +23,112 @@ confidence: 0.0
 error: 'enginn greinalisti: efnisyfirlit fannst ekki eða var ólæsilegt'
 files:
 - Tímarit og fræðigreinar/Tímarit Lögfræðinga/TL 2007_01.pdf
-articles: []
+articles:
+- title: Breytingar á Tímariti lögfræðinga
+  authors:
+  - Róbert R. Spanó
+  author_titles: []
+  article_type: Ritstjórnargrein
+  page_start: 1
+  page_end: 4
+  issue: null
+  pdf_pages:
+  - 1
+  - 4
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Leiðbeiningarskylda stjórnvalds við meðferð stjórnsýslumáls
+  authors:
+  - Páll Hreinsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 5
+  page_end: 38
+  issue: null
+  pdf_pages:
+  - 5
+  - 38
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Réttarfarsskilyrði til að fá stjórnvaldsákvörðun endurskoðaða fyrir dómi
+  authors:
+  - Ólafur Jóhannes Einarsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 39
+  page_end: 82
+  issue: null
+  pdf_pages:
+  - 39
+  - 82
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Samningalögin sjötug – standast þau tímans tönn?
+  authors:
+  - Matthías G. Pálsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 83
+  page_end: 94
+  issue: null
+  pdf_pages:
+  - 83
+  - 94
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []

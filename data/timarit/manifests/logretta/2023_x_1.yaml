@@ -20,4 +20,222 @@ confidence: 0.0
 error: 'enginn greinalisti: efnisyfirlit fannst ekki eða var ólæsilegt'
 files:
 - Tímarit og fræðigreinar/Lögrétta/Lögrétta 2023 1.tbl.pdf
-articles: []
+articles:
+- title: Litið yfir farinn veg
+  authors:
+  - Jón Steinar Gunnlaugsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 1
+  page_end: 23
+  issue: null
+  pdf_pages:
+  - 0
+  - 22
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Bótareglur vegna fullnustugerða
+  authors:
+  - Eiríkur Elís Þorláksson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 1
+  page_end: 36
+  issue: null
+  pdf_pages:
+  - 23
+  - 58
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Gagnaöflun fyrir dómi án þess að mál hafi verið höfðað – skilyrði 2. mgr. 77. gr. laga nr. 91/1991 um meðferð einkamála
+  authors:
+  - Halldóra Þorsteinsdóttir
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 1
+  page_end: 23
+  issue: null
+  pdf_pages:
+  - 59
+  - 81
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: blaðsíður greinarinnar eru ónúmeraðar í skjalinu; talið frá 1
+  analysis_notes: []
+- title: Hlutverk og áhrif dómstóla í baráttunni gegn loftslagsbreytingum
+  authors:
+  - Ingi Poulsen
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 1
+  page_end: 25
+  issue: null
+  pdf_pages:
+  - 82
+  - 106
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Loftslagslöggjöf á grundvelli EES-samningsins – til að ná markmiðum Parísarsamningsins
+  authors:
+  - Margrét Einarsdóttir
+  - Hlín Gísladóttir
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 1
+  page_end: 26
+  issue: null
+  pdf_pages:
+  - 107
+  - 132
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Mat á afleiðingum líkamstjóna – tillögur til breytinga
+  authors:
+  - Guðmundur Sigurðsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 1
+  page_end: 27
+  issue: null
+  pdf_pages:
+  - 133
+  - 159
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: 'Mismunandi stig fjárfestaverndar: reglur um flokkun viðskiptavina með tilkomu MiFID II'
+  authors:
+  - Aðalsteinn E. Jónasson
+  - Andri Fannar Bergþórsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 1
+  page_end: 21
+  issue: null
+  pdf_pages:
+  - 160
+  - 180
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Skattlagning rafmynta
+  authors:
+  - Sindri M. Stephensen
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 1
+  page_end: 20
+  issue: null
+  pdf_pages:
+  - 181
+  - 200
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    authors: user
+    pages: user
+  checks: {}
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
