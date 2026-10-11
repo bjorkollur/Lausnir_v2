@@ -344,11 +344,7 @@ Lögrétta 2005 númerar greinar með bókstaf í flipa og eigin blaðsíðutali
 
 ## Tímarit — ólokið (10.10.2026)
 
-- **18 hefti í `review`** (25 af 43 flutt inn 10.10.2026 eftir úrtak/yfirferð: TL 2009–2012, Lögrétta, S&S 5/14/18/19, Úlfljótur 2017/3 og 2019/1/3, TL 1973/1993/1996, Úlfljótur 1996 og 1998), öll heildarvandamál hefta:
-  - 14 hafa engar greinar (12 skannanir án textalags, 2 án efnisyfirlits);
-  - Úlfljótur 1995/1996 hafa tvítekna brotaliði milli eigin skráa;
-  - 3 hafa ógild leiðréttingargildi;
-  - afgangurinn eru hefti þar sem meira en helmingur blaðsíðubila breyttist.
+- **14 hefti í `review`** (29 af 43 flutt inn 10.–11.10.2026 eftir úrtak/yfirferð: TL 2009–2012, Lögrétta, S&S 5/14/18/19, Úlfljótur 2017/3 og 2019/1/3, TL 1973/1993/1996, Úlfljótur 1949, 1995, 1996, 1998, 2002/1 og 2006/3). Þau 14 sem eftir eru hafa engar greinar í manifesti (12 skannanir án textalags, 2 án efnisyfirlits): LMBL 1995–97, Lögrétta 2006/2, 2015/1, 2016/2, 2020/1, 2023/1 og TL 2007/1.
 - **Greinar sem vitnandi skjöl** — útvíkka `build_citations` yfir `JOURNAL_SOURCES`.
 - **MDE-efni** (`mde_is` fyrir íslenskar reifanir, `mde` fyrir enskar heilar úrlausnir) — frestað að ósk notanda; sér forskrift síðar.
 - **Nákvæmni:** samþykkisúttekt 92/101 (strangt) og 94/101 (vantandi undirtitill talinn réttur), um 93% — 98% markið náðist ekki; notandi samþykkti 10.10.2026. Villur dreifðar (yfirskrift á undan titli, stafsetning, myndatextahöfundur, stytt undirtitill).
