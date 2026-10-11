@@ -143,7 +143,8 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
                     ocr_bin_threshold: float | None = None,
                     printed_start: int | None = None,
                     start_at: str | None = None,
-                    split_columns: bool = False) -> ExtractedText:
+                    split_columns: bool = False,
+                    flow_order: bool = False) -> ExtractedText:
     """Text of one article PDF with the char offset of every page.
 
     `printed_start`: printed page number of the article's first PDF page, when
@@ -156,6 +157,8 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
     `start_at`: text on the first page that the article itself begins with; what precedes it there is dropped
     (an article that starts in the middle of a page, Úlfljótur 1995/1996). It must be found on the first page.
     `split_columns`: read a two-column page's left column before its right one (config.SPLIT_COLUMNS_SOURCES).
+    `flow_order`: read every page in the PDF's own order, without its page number and running head: an OCR'd scan
+    (the OCR text layer is in the order the OCR read the columns; pdfplumber's line-by-line order mixes them).
     """
     page_texts = _page_texts(pdf_bytes)
 
@@ -174,7 +177,8 @@ def extract_article(pdf_bytes: bytes, *, source: str, footnotes: bool,
     def _filter(pages: list[str]) -> list[str]:
         return [_strip_nul(dehyphenate(p)) for p in strip_running_lines(pages)]
 
-    body, offsets = parse_pdf_pages(pdf_bytes, footnotes=footnotes, page_filter=_filter, split_columns=split_columns)
+    body, offsets = parse_pdf_pages(pdf_bytes, footnotes=footnotes, page_filter=_filter, split_columns=split_columns,
+                                       flow_order=flow_order)
     if start_at:
         body, offsets = _trim_to_start(body, offsets, start_at)
     ratio = bin_known_ratio(body)

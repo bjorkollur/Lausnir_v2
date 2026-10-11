@@ -1,23 +1,267 @@
 source: logmannabladid
 year: 1996
-volume: null
+volume: 2
 issue: '4'
-label: Lögmannablaðið, 4. tbl. (1996)
+label: Lögmannablaðið, 2. árg. 4. tbl. (1996)
 file: Tímarit og fræðigreinar/Lögmannablaðið/Lögmannablaðið 1996 04.pdf
-sha256: 3684941e068f4c4d68c3a7ed5b2767fabb6fdc39ef61411977e1a5efba418cdb
-pages: 13
+sha256: 637d0c7b1d45ed1532026aa5d4d3fb4fc24dc214625732052607bac9f71067d7
+pages: 24
 year_end: null
 page_map:
-  offset: null
-  quality: 0.0
-  runner_up_share: 0.0
-  pages: 13
-  segments: []
+  offset: 1
+  quality: 0.667
+  runner_up_share: 0.062
+  pages: 24
+  segments:
+  - - 2
+    - 22
+    - 1
   contested: []
-  bin_ratio: 0.0
+  bin_ratio: 0.948
+  non_article:
+  - 23
 status: review
-confidence: 0.0
-error: ekkert textalag — þarf OCR
+confidence: 0.65
+error: null
 files:
 - Tímarit og fræðigreinar/Lögmannablaðið/Lögmannablaðið 1996 04.pdf
-articles: []
+articles:
+- title: Frumvarp til innheimtulaga
+  authors: []
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 3
+  page_end: 4
+  issue: null
+  pdf_pages:
+  - 2
+  - 3
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Af Merði lögmanni
+  authors: []
+  author_titles: []
+  article_type: Annað
+  page_start: 5
+  page_end: 5
+  issue: null
+  pdf_pages:
+  - 4
+  - 4
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Tafabætur í verksamningum
+  authors:
+  - Þorvaldur Jóhannesson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 6
+  page_end: 7
+  issue: null
+  pdf_pages:
+  - 5
+  - 6
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Lögmannavaktin í Reykjavík
+  authors: []
+  author_titles: []
+  article_type: Frétt
+  page_start: 8
+  page_end: 8
+  issue: null
+  pdf_pages:
+  - 7
+  - 7
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Framhaldsnám í Danmörku
+  authors:
+  - Magnús Ingi Erlingsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 9
+  page_end: 10
+  issue: null
+  pdf_pages:
+  - 8
+  - 9
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'á síðunni stendur: Magnús Ingi'
+- title: Alþingistíðindin á Internetinu
+  authors:
+  - Gunnar Thoroddsen
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 11
+  page_end: 11
+  issue: null
+  pdf_pages:
+  - 10
+  - 10
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Heimasíður á Interneti
+  authors: []
+  author_titles: []
+  article_type: Frétt
+  page_start: 12
+  page_end: 12
+  issue: null
+  pdf_pages:
+  - 11
+  - 11
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: Námskeið á vegum fræðslunefndar L.M.F.Í. haustið 1996
+  authors: []
+  author_titles: []
+  article_type: Frétt
+  page_start: 13
+  page_end: 18
+  issue: null
+  pdf_pages:
+  - 12
+  - 17
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
