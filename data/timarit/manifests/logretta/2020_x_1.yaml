@@ -1,10 +1,10 @@
 source: logretta
 year: 2020
-volume: null
+volume: 17
 issue: '1'
-label: Lögrétta, 1. tbl. (2020)
+label: Lögrétta, 17. árg. 1. tbl. (2020)
 file: Tímarit og fræðigreinar/Lögrétta/Lögrétta 2020 1.tbl.pdf
-sha256: 0d70205aa811335d2f4f19f567327a5fdf620c03a94aaac5ac1e0f97ec0a9164
+sha256: a34a5a134e603f62a8001e9a4e2e1cd57a93218ad4435f378711db13f2e8516a
 pages: 24
 year_end: null
 page_map:
@@ -14,10 +14,45 @@ page_map:
   pages: 24
   segments: []
   contested: []
-  bin_ratio: 0.0
+  bin_ratio: 0.876
+  non_article: []
 status: review
 confidence: 0.0
-error: ekkert textalag — þarf OCR
+error: null
 files:
 - Tímarit og fræðigreinar/Lögrétta/Lögrétta 2020 1.tbl.pdf
-articles: []
+articles:
+- title: Vernd uppljóstrara og birtingarmyndir hennar. Að hvaða marki vernda gildandi lög uppljóstrara og hvað felst í frumvarpi
+    forsætisráðherra um efnið?
+  authors:
+  - Halldóra Þorsteinsdóttir
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 1
+  page_end: 24
+  issue: null
+  pdf_pages:
+  - 0
+  - 23
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: false
+    printed_page_match: false
+    author_on_page: false
+    external_record: false
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'upphafsbls. 1 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 17. árg. (2020); ekkert prentað árgangsnúmer fannst'

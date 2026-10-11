@@ -1,23 +1,353 @@
 source: logretta
 year: 2015
-volume: null
+volume: 12
 issue: '1'
-label: Lögrétta, 1. tbl. (2015)
+label: Lögrétta, 12. árg. 1. tbl. (2015)
 file: Tímarit og fræðigreinar/Lögrétta/Lögrétta 2015 1.tbl.pdf
-sha256: a89ac0274c7dd76424e996b89e37f5f3ad1328b6d5a4e9d87c793e538c3547e9
+sha256: 622849d9768e6677de5b1267c471bd3ca781a95634a0ac269b42fb93000be9f7
 pages: 386
 year_end: null
 page_map:
   offset: null
   quality: 0.0
-  runner_up_share: 0.0
+  runner_up_share: 0.557
   pages: 386
   segments: []
   contested: []
-  bin_ratio: 0.0
+  bin_ratio: 0.946
+  non_article:
+  - 163
 status: review
 confidence: 0.0
-error: ekkert textalag — þarf OCR
+error: null
 files:
 - Tímarit og fræðigreinar/Lögrétta/Lögrétta 2015 1.tbl.pdf
-articles: []
+articles:
+- title: Frelsi með ábyrgð – og auðmýkt
+  authors:
+  - Arnar Þór Jónsson
+  author_titles: []
+  article_type: Ritstjórnargrein
+  page_start: 6
+  page_end: 15
+  issue: null
+  pdf_pages:
+  - 0
+  - 9
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: false
+    printed_page_match: false
+    author_on_page: false
+    external_record: false
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: bls. 16–19 vantar í skjalið (engar síður milli bls. 15 og 20)
+  analysis_notes:
+  - 'upphafsbls. 6 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
+- title: „Er mér ekki frjálst að tjá hatur mitt á þér og öðrum?“ Tjáningarfrelsi og hatursáróður í dómaframkvæmd Mannréttindadómstóls
+    Evrópu
+  authors:
+  - Róbert R. Spanó
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 20
+  page_end: 45
+  issue: null
+  pdf_pages:
+  - 10
+  - 35
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: 'skjalið inniheldur greinina tvisvar; fyrra eintakið er flutt inn (seinna eintakið: pdf-síður 37–62)'
+  analysis_notes:
+  - 'upphafsbls. 20 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
+- title: Mikilvægi faglegrar blaða- og fréttamennsku og hugleiðingar um það aðhald sem henni er veitt
+  authors:
+  - Elfa Ýr Gylfadóttir
+  - Karl Axelsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 46
+  page_end: 119
+  issue: null
+  pdf_pages:
+  - 62
+  - 135
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: 'skjalið inniheldur greinina tvisvar; fyrra eintakið er flutt inn (seinna eintakið: pdf-síður 163–236)'
+  analysis_notes:
+  - 'upphafsbls. 46 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
+- title: „Ég er Charlie en...“ – Um tjáningarfrelsi og trúarsannfæringu
+  authors:
+  - Róbert H. Haraldsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 120
+  page_end: 145
+  issue: null
+  pdf_pages:
+  - 136
+  - 161
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'upphafsbls. 120 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'FRÁVIK: á eftir greininni hefst „Mikilvægi faglegrar blaða- og fréttamennsku og hugleiðingar um það aðhald sem henni
+    er veitt“ á bls. 46 sem skráin nefnir ekki; greinin er talin enda þar'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
+- title: 'Blaðamenn verða að upplýsa um hatrið: Viðtal við Pál Þórhallsson, skrifstofustjóra í forsætisráðuneytinu'
+  authors: []
+  author_titles: []
+  article_type: Viðtal
+  page_start: 146
+  page_end: 161
+  issue: null
+  pdf_pages:
+  - 236
+  - 251
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'upphafsbls. 146 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
+- title: 'Refsiákvæði vekur falskar vonir um refsivernd: Viðtal við Björgu Thorarensen, prófessor við lagadeild Háskóla Íslands'
+  authors: []
+  author_titles: []
+  article_type: Viðtal
+  page_start: 162
+  page_end: 174
+  issue: null
+  pdf_pages:
+  - 252
+  - 264
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'upphafsbls. 162 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
+- title: '„Dómar um blaðamenn voru komnir í óefni“: Viðtal við Gunnar Inga Jóhannsson hrl.'
+  authors: []
+  author_titles: []
+  article_type: Viðtal
+  page_start: 176
+  page_end: 191
+  issue: null
+  pdf_pages:
+  - 265
+  - 280
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'upphafsbls. 176 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
+- title: Er breytinga þörf á íslensku siglingalögunum?
+  authors:
+  - Guðmundur Sigurðsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 192
+  page_end: 241
+  issue: null
+  pdf_pages:
+  - 281
+  - 330
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'upphafsbls. 192 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
+- title: Útilokun erlendra reglna frá íslenskum rétti
+  authors:
+  - Eiríkur Elís Þorláksson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 242
+  page_end: 264
+  issue: null
+  pdf_pages:
+  - 331
+  - 353
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: bls. 265 vantar í skjalið
+  analysis_notes:
+  - 'upphafsbls. 242 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'
+- title: Hvers konar stofnunum er heimilt að biðja EFTA-dómstólinn um ráðgefandi álit?
+  authors:
+  - Ómar Berg Rúnarsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 266
+  page_end: 297
+  issue: null
+  pdf_pages:
+  - 354
+  - 385
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'upphafsbls. 266 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - 'árgangur reiknaður út frá ári: 12. árg. (2015); ekkert prentað árgangsnúmer fannst'

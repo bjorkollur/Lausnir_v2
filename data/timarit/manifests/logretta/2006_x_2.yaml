@@ -1,10 +1,10 @@
 source: logretta
 year: 2006
-volume: null
+volume: 3
 issue: '2'
-label: Lögrétta, 2. tbl. (2006)
+label: Lögrétta, 3. árg. 2. tbl. (2006)
 file: Tímarit og fræðigreinar/Lögrétta/Lögrétta 2006 2.tbl.pdf
-sha256: 889bdb592286ecd7d37312425151ab6e7c509c846bd5b20bd871485ef2e92a78
+sha256: e309f9e2f6458b166aa1d1e0f62fe0efd2fe48eaf26140f3ead2d76f3e749b5a
 pages: 96
 year_end: null
 page_map:
@@ -14,10 +14,130 @@ page_map:
   pages: 96
   segments: []
   contested: []
-  bin_ratio: 0.0
+  bin_ratio: 0.956
+  non_article: []
+  toc_check:
+    entries: 10
+    found: 5
+    share: 0.5
+    shifted: 0
+    on_filler: 0
+    unclaimed: 1
+    pages: 95
+    by_proxy: 0
 status: review
 confidence: 0.0
-error: ekkert textalag — þarf OCR
+error: null
 files:
 - Tímarit og fræðigreinar/Lögrétta/Lögrétta 2006 2.tbl.pdf
-articles: []
+articles:
+- title: 'Mat á varanlegum afleiðingum líkamstjóna: Ólík nálgun í bótarétti'
+  authors:
+  - Guðmundur Sigurðsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 101
+  page_end: 118
+  issue: null
+  pdf_pages:
+  - 0
+  - 17
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: false
+    printed_page_match: false
+    author_on_page: false
+    external_record: false
+  confidence: 0.0
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: blaðsíðutal áætlað út frá efnisyfirliti greinarinnar (PDF-ið er án blaðsíðutals; efnisyfirlitið getur skeikað um 1–2
+    síður)
+  analysis_notes:
+  - 'upphafsbls. 101 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - efnisyfirlitið stóðst ekki á síðunum (5 af 10 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 3. árg. (2006); ekkert prentað árgangsnúmer fannst'
+- title: 'Evrópskur samningaréttur: Þróun, staða og framtíð'
+  authors:
+  - Matthías Geir Pálsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 121
+  page_end: 149
+  issue: null
+  pdf_pages:
+  - 18
+  - 46
+  start_at: Dr. Matthías Geir
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: false
+    author_on_page: true
+    external_record: false
+  confidence: 0.5
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: blaðsíðutal áætlað út frá efnisyfirliti greinarinnar (PDF-ið er án blaðsíðutals; efnisyfirlitið getur skeikað um 1–2
+    síður)
+  analysis_notes:
+  - 'upphafsbls. 121 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - Claude segir bls. 121; greinin fannst eftir titli sínum á pdf-síðu 19
+  - efnisyfirlitið stóðst ekki á síðunum (5 af 10 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 3. árg. (2006); ekkert prentað árgangsnúmer fannst'
+- title: Aðferðir til að takmarka tvísköttun
+  authors:
+  - Gunnar Gunnarsson
+  - Jón Elvar Guðmundsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 151
+  page_end: 199
+  issue: null
+  pdf_pages:
+  - 47
+  - 95
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: false
+    author_on_page: true
+    external_record: false
+  confidence: 0.5
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: blaðsíðutal áætlað út frá efnisyfirliti greinarinnar (PDF-ið er án blaðsíðutals; efnisyfirlitið getur skeikað um 1–2
+    síður)
+  analysis_notes:
+  - 'upphafsbls. 151 fannst ekki: blaðsíðutal skjalsins óljóst'
+  - Claude segir bls. 151; greinin fannst eftir titli sínum á bls. 197
+  - 'á síðunni stendur: I. Inngangur'
+  - efnisyfirlitið stóðst ekki á síðunum (5 af 10 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 3. árg. (2006); ekkert prentað árgangsnúmer fannst'
