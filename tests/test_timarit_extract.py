@@ -245,7 +245,9 @@ def test_an_article_numbered_without_a_gap_keeps_its_count():
 @pytest.mark.parametrize("pages, expected", [
     (["5", "6", "7", "8"], [5, 6, 7, 8]),
     (["5", "", "", ""], [5, 6, 7, 8]),                      # nothing read: counted
-    (["5", "8", "", ""], [5, 6, 7, 8]),                     # a jump of 3 is no page number
+    (["5", "8", "", ""], [5, 6, 7, 8]),                     # a jump of 3 not confirmed by the next page: no page number
+    (["5", "8", "9", "10"], [5, 8, 9, 10]),                 # two values not printed, confirmed by the next page (Úlfljótur 2002/1)
+    (["5", "9", "10", "11"], [5, 6, 7, 8]),                 # a jump of 4 is never a page number
     (["5", "7", "", ""], [5, 6, 7, 8]),                     # +2 not confirmed by the next page or a map: counted
     (["5", "7", "8", "9"], [5, 7, 8, 9]),                   # +2 confirmed by the next page
     (["5", "4", "", ""], [5, 6, 7, 8]),                     # backwards: counted

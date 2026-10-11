@@ -52,11 +52,15 @@ articles:
   author_titles: []
   article_type: Fræðigrein
   page_start: 5
-  page_end: 59
+  page_end: 40
   issue: null
   pdf_pages:
   - 4
-  - 42
+  - 31
+  extra_pages:
+  - - null
+    - 48
+    - 55
   lang: is
   date: null
   summary: null
@@ -64,7 +68,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
   checks:
     title_on_page: true
     printed_page_match: true
@@ -83,11 +87,15 @@ articles:
   author_titles: []
   article_type: Fræðigrein
   page_start: 41
-  page_end: 83
+  page_end: 59
   issue: null
   pdf_pages:
   - 56
-  - 82
+  - 63
+  extra_pages:
+  - - null
+    - 32
+    - 42
   lang: is
   date: null
   summary: null
@@ -95,7 +103,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
   checks:
     title_on_page: true
     printed_page_match: true
@@ -114,11 +122,15 @@ articles:
   author_titles: []
   article_type: Fræðigrein
   page_start: 61
-  page_end: null
+  page_end: 83
   issue: null
   pdf_pages:
   - 44
-  - 55
+  - 47
+  extra_pages:
+  - - null
+    - 64
+    - 82
   lang: is
   date: null
   summary: null
@@ -126,7 +138,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
   checks:
     title_on_page: true
     printed_page_match: true
