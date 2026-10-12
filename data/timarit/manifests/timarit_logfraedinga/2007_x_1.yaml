@@ -18,7 +18,7 @@ page_map:
     - 0
   contested: []
   bin_ratio: 0.972
-status: review
+status: approved
 confidence: 0.0
 error: 'enginn greinalisti: efnisyfirlit fannst ekki eða var ólæsilegt'
 files:
