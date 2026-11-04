@@ -29,6 +29,37 @@ def test_parse_basic_law():
     assert result["document_date"] is not None
     assert result["document_date"].year == 1944
 
+def test_case_number_without_nr():
+    # Older laws in the live ZIP omit "nr." ("1993  37  30. apríl"), and the first
+    # <strong> is the "Lagasafn." banner, not the law header.
+    html = (
+        b"<html><head><title>1993  37  30. apr\xedl/ Stj\xf3rns\xfdslul\xf6g</title></head><body>"
+        b"<p><small><strong>Lagasafn.</strong>&nbsp;&nbsp;\xcdslensk l\xf6g 1. okt\xf3ber 2026."
+        b"&nbsp;&nbsp;\xdatg\xe1fa 158a.</small></p>"
+        b"<h2> Stj\xf3rns\xfdslul\xf6g </h2><p style='text-align:center'><strong>1993  37  30. apr\xedl</strong></p>"
+        b"</body></html>"
+    )
+    result = parse_law_html(html, "1993037.html")
+    assert result["case_number"] == "37/1993"
+    assert result["document_date"].year == 1993
+
+
+def test_unnumbered_act_has_no_case_number():
+    # Pre-modern acts are identified by date; "15" here is the day, not a law number.
+    html = (
+        b"<html><head><title>1687    15. apr\xedl/ Norsku l\xf6g Kristj\xe1ns V.</title></head><body>"
+        b"<h2>Norsku l\xf6g Kristj\xe1ns V.</h2><p><strong>1687    15. apr\xedl</strong></p></body></html>"
+    )
+    assert parse_law_html(html, "1687154.html")["case_number"] is None
+
+
+def test_case_number_falls_back_to_filename():
+    html = b"<html><head><title>Stj\xf3rnarskr\xe1</title></head><body><h2>Stj\xf3rnarskr\xe1</h2></body></html>"
+    assert parse_law_html(html, "1944033.html")["case_number"] == "33/1944"
+    # Variant files carry a suffix after the year+number stem.
+    assert parse_law_html(html, "1985022.301.html")["case_number"] == "22/1985"
+
+
 def test_parse_provisions():
     result = parse_law_html(_STJORNARSKRA_EXCERPT, "1944033.html")
     provs = result["provisions"]

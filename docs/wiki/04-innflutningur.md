@@ -161,6 +161,17 @@ provisions: [{num: 218, suffix: "a", text: "...", sub: [{num: 1, text: "..."}]}]
 ```
 Hver kafli (1–48) er sín eigin „heimild" (`lagasafn_01` … `lagasafn_48`).
 
+**Lagnúmer (`case_number`).** Þetta er lesið úr hausnum: `2015  nr. 45  8. júlí` → `45/2015`. Eldri lög sleppa „nr.“ (`1993  37  30. apríl` → `37/1993`). Fyrsta `<strong>` er borðinn „Lagasafn.“, svo þáttarinn prófar allar þar til haus finnst.
+- Forn lög hafa ekkert númer (`1687    15. apríl`) og fá `NULL`. Tala sem endar á punkti er dagur, ekki númer, og talan í skráarnafninu er innra auðkenni Alþingis.
+- Skráarnafnið (`ááááNNN`) er aðeins notað ef enginn haus finnst.
+- `sync_lagasafn.py` þáttar líka óbreyttar skrár og lagfærir `case_number` ef þáttarinn les það öðruvísi en geymt er. Þá er aðeins númerið uppfært, `fts_is` núllað og `backfill_fts_is.py` keyrt á eftir. Fyrir 4.11.2026 vantaði númer á 422 lög, þar á meðal stjórnsýslulög og stjórnarskrá.
+- **Brottfallin lög.** Lög sem detta úr ZIP-skránni eru felld brott.
+  - Sync tilkynnir þau.
+  - `--prune` eyðir þeim. Fyrst er tekið JSONL-afrit af skjölunum og efnisgreinum þeirra í `{DATA_DIR}/snapshots/lagasafn_prune_<dags>/`. Efnisgreinar, tengingar og útfarandi tilvitnanir eyðast með (cascade), en innfarandi tilvitnanir fá `to_doc_id = NULL`.
+  - Sync neitar að eyða ef það á við um fleiri en 5% laganna, því þá er ZIP-skráin líklega ófullkomin.
+  - 4.11.2026 voru 11 lög felld brott handvirkt, t.d. 19/1997 og 88/2011. Afrit þeirra er í `snapshots/lagasafn_brottfallin_2026-11-04/`: `*.jsonl` er hrein JSONL, en `*.copytext` er upphaflega COPY-útgáfan, sem tvöfaldar bakstrik. Eftir þetta eru 915 skjöl í gagnagrunninum, jafnmörg og í ZIP-skránni.
+  - Keyrðu `uv run --env-file .env python scripts/sync_lagasafn.py --force --prune`.
+
 ### Stjornarradid
 
 `sync_stjornarradid.py` + `import_stjornarradid.py --source X [--cid N]`. Ein sameiginleg skripta fyrir ~17 ráðuneytis-/nefndarheimildir sem allar deila sama vefkerfi. Merktar með `stjornarradid_source=True` í `SourceConfig`.

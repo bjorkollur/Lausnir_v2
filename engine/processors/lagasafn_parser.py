@@ -48,15 +48,34 @@ def _parse_date(text: str) -> date | None:
     return date(year, _MONTHS_IS[month_str], day)
 
 # ── Case-number extraction ─────────────────────────────────────────────────────
-# Title format: "1944  nr. 33  17. júní" → "33/1944"
-_NR_RE = re.compile(r'(\d{4})\s+nr\.\s*(\d+)', re.IGNORECASE)
+# Header format: "2015  nr. 45  8. júlí" → "45/2015". Older laws omit "nr.":
+# "1993  37  30. apríl" → "37/1993". The oldest acts have no number at all and are
+# identified by date ("1687    15. apríl"), so a number followed by "." is a day, not a
+# law number. Anchored at the start so banner text such as "Íslensk lög 1. október
+# 2026" can never match.
+_HEADER_RE = re.compile(r'^\s*(\d{4})\s+(?:(?:nr\.\s*)?(\d+)(?![\d.]))?', re.IGNORECASE)
+# File stem: year + 3-digit number, optionally a variant suffix ("1985022.301").
+_FILENAME_NR_RE = re.compile(r'^(\d{4})(\d{3})(?:\.\d+)?$')
+
+
+def _parse_header(text: str) -> tuple[bool, str | None]:
+    """Returns (is_law_header, case_number). case_number is None for unnumbered acts."""
+    m = _HEADER_RE.search(text.replace('\xa0', ' '))
+    if not m:
+        return False, None
+    year, nr = m.group(1), m.group(2)
+    return True, (f"{int(nr)}/{year}" if nr else None)
+
 
 def _parse_case_number(strong_text: str) -> str | None:
-    m = _NR_RE.search(strong_text)
+    return _parse_header(strong_text)[1]
+
+
+def _case_number_from_filename(external_id: str) -> str | None:
+    m = _FILENAME_NR_RE.match(external_id)
     if not m:
         return None
-    year, nr = m.group(1), m.group(2)
-    return f"{int(nr)}/{year}"
+    return f"{int(m.group(2))}/{m.group(1)}"
 
 # ── HTML stripping ─────────────────────────────────────────────────────────────
 _IMG_RE = re.compile(r'<img[^>]*>', re.IGNORECASE)
@@ -180,13 +199,21 @@ def parse_law_html(html_bytes: bytes, filename: str) -> dict[str, Any]:
     # Verdict type
     verdict_type = _detect_verdict_type(law_name)
 
-    # Case number from <strong> or <title> (some files have "Lagasafn." in <strong>)
-    strong = soup.find('strong')
-    case_number = _parse_case_number(strong.get_text()) if strong else None
-    if case_number is None:
-        title = soup.find('title')
-        if title:
-            case_number = _parse_case_number(title.get_text())
+    # Case number from the header <strong> or <title>; the first <strong> is often the
+    # "Lagasafn." banner, so take the first one that looks like a law header. An
+    # unnumbered act keeps None (its file-name number is an internal Alþingi id). Only
+    # when no header exists at all do we fall back to the file name (ááááNNN).
+    headers = [s.get_text() for s in soup.find_all('strong')]
+    title = soup.find('title')
+    if title:
+        headers.append(title.get_text())
+    found_header, case_number = False, None
+    for text in headers:
+        found_header, case_number = _parse_header(text)
+        if found_header:
+            break
+    if not found_header:
+        case_number = _case_number_from_filename(external_id)
 
     # Effective date — search inside <small> tags for "Tók/Tóku gildi"
     document_date: date | None = None
