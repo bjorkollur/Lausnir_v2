@@ -4,7 +4,11 @@ Checks Last-Modified header of ZIP. If unchanged → exits immediately.
 If changed → downloads ZIP, MD5-hashes each HTML file, compares with
 stored raw_api_data["md5"]. Re-imports only changed files.
 
-Laws that have dropped out of the ZIP (repealed) are reported; --prune deletes them
+The laws in force are those in Alþingi's number index (lagas.nr.html); the chapter
+indexes only decide the chapter. A new law not yet in any chapter goes to lagasafn_00
+and is moved to its chapter source by a later sync.
+
+Laws that have dropped out of the number index (repealed) are reported; --prune deletes them
 after writing a JSONL snapshot of the rows and their passages to
 {DATA_DIR}/snapshots/lagasafn_prune_<date>/.
 
@@ -13,6 +17,7 @@ Usage:
     uv run python scripts/sync_lagasafn.py --force   # ignore Last-Modified check
     uv run python scripts/sync_lagasafn.py --zip-file /tmp/lagasafn.zip --force
     uv run python scripts/sync_lagasafn.py --force --prune   # also delete repealed laws
+    uv run python scripts/sync_lagasafn.py --force --dry-run # report only, write nothing
 """
 from __future__ import annotations
 
@@ -32,10 +37,10 @@ import httpx
 from sqlalchemy import select, text
 
 import engine.database.connection as _db
-from engine.config.sources import RAW_DIR
+from engine.config.sources import RAW_DIR, SOURCE_REGISTRY
 from engine.database.connection import init_db
 from engine.database.models import Document, Source
-from engine.processors.lagasafn_parser import build_chapter_map, parse_law_html
+from engine.processors.lagasafn_parser import UNCHAPTERED, build_law_map, parse_law_html
 
 ZIP_URL = "https://www.althingi.is/lagasafn/zip/nuna/allt.zip"
 LAST_MODIFIED_FILE = Path("/tmp/lagasafn_last_modified.txt")
@@ -86,6 +91,32 @@ async def prune_removed(session, ext_ids: list[str]) -> int:
     return result.rowcount
 
 
+async def ensure_sources(session) -> dict[str, str]:
+    """Returns {short_name: source_id} for every lagasafn source in SOURCE_REGISTRY,
+    creating missing rows (lagasafn_00 on first use)."""
+    rows = dict((await session.execute(
+        select(Source.short_name, Source.id).where(Source.short_name.like("lagasafn_%"))
+    )).all())
+    for short_name, cfg in SOURCE_REGISTRY.items():
+        if short_name.startswith("lagasafn_") and short_name not in rows:
+            src = Source(short_name=short_name, display_name=cfg.display_name, base_url=ZIP_URL)
+            session.add(src)
+            await session.flush()
+            rows[short_name] = src.id
+            log.info(f"Created source: {short_name}")
+    await session.commit()
+    return {sn: str(sid) for sn, sid in rows.items()}
+
+
+async def move_law(session, ext_id: str, from_source_id: str, to_source_id: str) -> None:
+    """Re-file an unchanged law under another chapter source (e.g. lagasafn_00 → its
+    chapter once Alþingi assigns one). Passages and citations follow the document id."""
+    await session.execute(
+        text("UPDATE documents SET source_id = :to WHERE source_id = :from AND external_id = :ext"),
+        {"to": to_source_id, "from": from_source_id, "ext": ext_id},
+    )
+
+
 async def fix_case_number(session, source_id: str, parsed: dict) -> None:
     """Metadata-only update for a law whose HTML is unchanged but whose case_number
     the parser now reads differently (e.g. older headers without "nr.")."""
@@ -102,10 +133,15 @@ async def fix_case_number(session, source_id: str, parsed: dict) -> None:
     existing.fts_is = None
 
 
-async def sync_law(session, parsed: dict, source_id: str, zip_last_modified: str) -> None:
+async def sync_law(
+    session, parsed: dict, source_id: str, zip_last_modified: str,
+    stored_source_id: str | None = None,
+) -> None:
+    """Insert or update one law under source_id. stored_source_id is where the law is
+    filed now, if it exists; a different source_id moves it to that chapter."""
     existing = (await session.execute(
         select(Document).where(
-            Document.source_id == source_id,
+            Document.source_id == (stored_source_id or source_id),
             Document.external_id == parsed["external_id"],
         )
     )).scalar_one_or_none()
@@ -133,6 +169,7 @@ async def sync_law(session, parsed: dict, source_id: str, zip_last_modified: str
         )
         session.add(doc)
     else:
+        existing.source_id = source_id
         existing.raw_api_data = raw
         existing.case_number = parsed["case_number"]
         existing.document_date = parsed["document_date"]
@@ -144,7 +181,9 @@ async def sync_law(session, parsed: dict, source_id: str, zip_last_modified: str
         existing.fts_is = None
 
 
-async def main(force: bool = False, zip_file: str | None = None, prune: bool = False) -> None:
+async def main(
+    force: bool = False, zip_file: str | None = None, prune: bool = False, dry_run: bool = False,
+) -> None:
     await init_db()
 
     # 1. Check Last-Modified header (skip if using local file)
@@ -172,42 +211,58 @@ async def main(force: bool = False, zip_file: str | None = None, prune: bool = F
         log.info(f"Using local ZIP file: {zip_file}")
         zip_bytes = Path(zip_file).read_bytes()
 
-    # 3. Build chapter map
-    chapter_map = build_chapter_map(zip_bytes)
+    # 3. Laws in force → chapter (0 = not yet in a chapter)
+    law_map = build_law_map(zip_bytes)
+    unchaptered = [f for f, k in law_map.items() if k == UNCHAPTERED]
+    if unchaptered:
+        log.info(f"{len(unchaptered)} laws in force not yet in a chapter → lagasafn_00: {', '.join(unchaptered)}")
 
-    # 4. Load stored MD5s
+    # 4. Load stored MD5s and the source rows
     async with _db.AsyncSessionLocal() as session:
         stored = await get_stored_md5s(session)
-        # Get source_id map
-        src_rows = (await session.execute(
-            select(Source.short_name, Source.id).where(Source.short_name.like("lagasafn_%"))
-        )).all()
-        source_map = {sn: str(sid) for sn, sid in src_rows}
+        if dry_run:
+            source_map = {sn: str(sid) for sn, sid in (await session.execute(
+                select(Source.short_name, Source.id).where(Source.short_name.like("lagasafn_%"))
+            )).all()}
+        else:
+            source_map = await ensure_sources(session)
+    source_name = {sid: sn for sn, sid in source_map.items()}
 
     # 5. Compute MD5 for every HTML file and find changes. Unchanged files are still
-    # parsed so that parser fixes to case_number reach rows imported earlier.
+    # parsed so that parser fixes to case_number reach rows imported earlier, and
+    # checked for a chapter change.
     changed: list[str] = []
     renumbered: list[tuple[str, dict]] = []
+    moved: list[tuple[str, str, str]] = []   # (external_id, from source_id, to short_name)
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-        law_names = [n for n in zf.namelist() if n.endswith('.html') and n in chapter_map]
+        law_names = [n for n in zf.namelist() if n in law_map]
         for fname in law_names:
             raw_bytes = zf.read(fname)
             md5 = hashlib.md5(raw_bytes).hexdigest()
             ext_id = fname.removesuffix('.html')
-            stored_md5, _, stored_case_number = stored.get(ext_id, ("", "", None))
+            stored_md5, stored_source_id, stored_case_number = stored.get(ext_id, ("", "", None))
             if md5 != stored_md5:
                 changed.append(fname)
                 continue
+            target = f"lagasafn_{law_map[fname]:02d}"
+            if source_name.get(stored_source_id) != target:
+                moved.append((ext_id, stored_source_id, target))
             parsed = parse_law_html(raw_bytes, fname)
             if parsed["case_number"] != stored_case_number:
                 renumbered.append((fname, parsed))
 
-    log.info(f"Changed laws: {len(changed)} / {len(law_names)}; case_number fixes: {len(renumbered)}")
+    new = [f for f in changed if f.removesuffix('.html') not in stored]
+    log.info(
+        f"Changed laws: {len(changed)} / {len(law_names)} ({len(new)} new); "
+        f"case_number fixes: {len(renumbered)}; chapter moves: {len(moved)}"
+    )
+    for ext_id, from_sid, to_sn in moved:
+        log.info(f"  move {ext_id}: {source_name.get(from_sid)} → {to_sn}")
 
-    # Laws stored in the DB but absent from the ZIP have been repealed.
+    # Laws stored in the DB but no longer in force (absent from the number index).
     removed = sorted(set(stored) - {n.removesuffix('.html') for n in law_names})
     if removed:
-        log.info(f"{len(removed)} laws no longer in the ZIP: {', '.join(removed[:20])}")
+        log.info(f"{len(removed)} laws no longer in force: {', '.join(removed[:20])}")
         if not prune:
             log.warning("Repealed laws are still in the DB; rerun with --prune to delete them.")
         elif len(removed) > PRUNE_MAX_FRACTION * len(stored):
@@ -215,11 +270,17 @@ async def main(force: bool = False, zip_file: str | None = None, prune: bool = F
                 f"Refusing to prune {len(removed)} of {len(stored)} laws "
                 f"(> {PRUNE_MAX_FRACTION:.0%}); is the ZIP complete?"
             )
+        elif dry_run:
+            log.info(f"Would prune {len(removed)} laws.")
         else:
             async with _db.AsyncSessionLocal() as session:
                 deleted = await prune_removed(session, removed)
                 await session.commit()
             log.info(f"Pruned {deleted} repealed laws.")
+    if dry_run:
+        log.info("Dry run: nothing written.")
+        return
+
     if renumbered:
         async with _db.AsyncSessionLocal() as session:
             for fname, parsed in renumbered:
@@ -227,12 +288,18 @@ async def main(force: bool = False, zip_file: str | None = None, prune: bool = F
                 await fix_case_number(session, source_id, parsed)
             await session.commit()
         log.info(f"Fixed case_number on {len(renumbered)} laws.")
+    if moved:
+        async with _db.AsyncSessionLocal() as session:
+            for ext_id, from_sid, to_sn in moved:
+                await move_law(session, ext_id, from_sid, source_map[to_sn])
+            await session.commit()
+        log.info(f"Moved {len(moved)} laws to another chapter.")
 
     if not changed:
         if zip_last_modified:
             LAST_MODIFIED_FILE.write_text(zip_last_modified)
         log.info("No content changes. Done.")
-        if renumbered:
+        if renumbered or moved:
             log.info("Run 'uv run python scripts/backfill_fts_is.py' to update FTS index.")
         return
 
@@ -241,15 +308,13 @@ async def main(force: bool = False, zip_file: str | None = None, prune: bool = F
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
         async with _db.AsyncSessionLocal() as session:
             for i, fname in enumerate(changed, 1):
-                kafli_num = chapter_map[fname]
-                short_name = f"lagasafn_{kafli_num:02d}"
-                source_id = source_map.get(short_name)
-                if not source_id:
-                    continue
+                short_name = f"lagasafn_{law_map[fname]:02d}"
+                source_id = source_map[short_name]
+                stored_source_id = stored.get(fname.removesuffix('.html'), ("", None))[1]
                 try:
                     raw_bytes = zf.read(fname)
                     parsed = parse_law_html(raw_bytes, fname)
-                    await sync_law(session, parsed, source_id, zip_last_modified)
+                    await sync_law(session, parsed, source_id, zip_last_modified, stored_source_id)
                     updated += 1
                 except Exception as e:
                     log.error(f"Error syncing {fname}: {e}")
@@ -262,7 +327,10 @@ async def main(force: bool = False, zip_file: str | None = None, prune: bool = F
     if zip_last_modified:
         LAST_MODIFIED_FILE.write_text(zip_last_modified)
     log.info(f"Sync complete. {updated} laws updated.")
-    log.info("Run 'uv run python scripts/backfill_fts_is.py' to update FTS index.")
+    log.info(
+        "Run 'uv run python scripts/backfill_passages.py' (new/changed laws) and "
+        "'uv run python scripts/backfill_fts_is.py' to update the search indexes."
+    )
 
 
 if __name__ == "__main__":
@@ -270,5 +338,6 @@ if __name__ == "__main__":
     parser.add_argument("--force", action="store_true", help="Ignore Last-Modified check")
     parser.add_argument("--zip-file", default=None, help="Use local ZIP file instead of downloading")
     parser.add_argument("--prune", action="store_true", help="Delete laws no longer in the ZIP (repealed), after a JSONL snapshot")
+    parser.add_argument("--dry-run", action="store_true", help="Report what would change; write nothing")
     args = parser.parse_args()
-    asyncio.run(main(force=args.force, zip_file=args.zip_file, prune=args.prune))
+    asyncio.run(main(force=args.force, zip_file=args.zip_file, prune=args.prune, dry_run=args.dry_run))

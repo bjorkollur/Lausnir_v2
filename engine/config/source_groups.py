@@ -29,8 +29,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from engine.config.sources import (
     JOURNAL_SOURCES,
-    LAGASAFN_KAFLAR as _LAGASAFN_KAFLAR,
+    LAGASAFN_KAFLAR,
+    LAGASAFN_UTAN_KAFLA,
     SOURCE_REGISTRY,
+    lagasafn_label,
 )
 from engine.database.models import Source
 
@@ -45,6 +47,8 @@ _STJORNSYSLA_SOURCES = [
 ]
 _BAEKUR_SOURCES = ["logfraediritgerdir", "logfraedibaekur"]
 _TIMARIT_SOURCES = list(JOURNAL_SOURCES)
+# Unchaptered new laws (lagasafn_00) list after the 48 chapters.
+_LAGASAFN_KAFLAR = [*LAGASAFN_KAFLAR, LAGASAFN_UTAN_KAFLA]
 _LAGASAFN_SOURCES = [f"lagasafn_{n:02d}" for n, _ in _LAGASAFN_KAFLAR]
 
 # Nefndir = everything else (self-maintaining: a new tribunal source lands here
@@ -122,7 +126,7 @@ SCOPE_TREE: list[dict] = [
         "children": [
             {
                 "key": f"lagasafn_{n:02d}",
-                "label": f"{n}. {label}",
+                "label": lagasafn_label(n, label),
                 "sources": [f"lagasafn_{n:02d}"],
             }
             for n, label in _LAGASAFN_KAFLAR

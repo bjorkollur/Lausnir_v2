@@ -1,7 +1,10 @@
 """Tests for lagasafn HTML parser."""
 import hashlib
 from pathlib import Path
-from engine.processors.lagasafn_parser import parse_law_html, build_chapter_map
+import io
+import zipfile
+
+from engine.processors.lagasafn_parser import parse_law_html, build_chapter_map, build_law_map
 
 # Minimal law HTML fixture (iso-8859-1 encoded)
 _STJORNARSKRA_EXCERPT = b"""
@@ -163,3 +166,27 @@ def test_no_provisions_gives_raw_body():
     assert result["body_text"].strip() != ""
     # provisions may be empty for ancient laws without span ids
     assert isinstance(result["provisions"], list)
+
+
+def _zip(files: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, body in files.items():
+            zf.writestr(name, body.encode("iso-8859-1"))
+    return buf.getvalue()
+
+
+def test_law_map_number_index_decides_what_is_in_force():
+    zip_bytes = _zip({
+        # Chapter 31 links a repealed base law (1966080) from an amending act.
+        "31.html": '<a href="1969048.html">nr. 48</a> <a href="1966080.html">l. nr. 80/1966</a>',
+        "lagas.nr.html": '<a href="2026077.html">2026 nr. 77</a> <a href="1969048.html">1969 nr. 48</a>',
+        "1969048.html": "", "1966080.html": "", "2026077.html": "",
+    })
+    # A new law in force but in no chapter maps to 0 (lagasafn_00).
+    assert build_law_map(zip_bytes) == {"1969048.html": 31, "2026077.html": 0}
+
+
+def test_law_map_without_number_index_uses_chapters():
+    zip_bytes = _zip({"05.html": '<a href="1991091.html">x</a>', "1991091.html": ""})
+    assert build_law_map(zip_bytes) == {"1991091.html": 5}

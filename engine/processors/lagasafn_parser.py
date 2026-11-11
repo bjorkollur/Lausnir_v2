@@ -283,3 +283,28 @@ def build_chapter_map(zip_bytes: bytes) -> dict[str, int]:
                 if fname.endswith('.html') and fname not in (idx_name,):
                     result[fname] = kafli_num
     return result
+
+
+# Alþingi's index of laws in force, by number. New acts appear here before any chapter
+# index lists them.
+NUMBER_INDEX = "lagas.nr.html"
+UNCHAPTERED = 0
+
+
+def build_law_map(zip_bytes: bytes) -> dict[str, int]:
+    """Returns {html_filename → kafli_num} for the laws in force, 0 for unchaptered ones.
+
+    The number index decides which laws are in force; the chapter indexes only supply
+    the chapter. Chapter indexes also link some repealed laws (an amending act names its
+    repealed base law, or a stale entry lingers), so they cannot decide on their own.
+    Falls back to the chapter map if the ZIP has no number index.
+    """
+    chapters = build_chapter_map(zip_bytes)
+    href_re = re.compile(r'href=["\']([^"\'/]+\.html)["\']')
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        if NUMBER_INDEX not in zf.namelist():
+            return chapters
+        raw = zf.read(NUMBER_INDEX).decode('iso-8859-1', errors='replace')
+        in_zip = set(zf.namelist())
+    current = {f for f in href_re.findall(raw) if f in in_zip}
+    return {f: chapters.get(f, UNCHAPTERED) for f in sorted(current)}

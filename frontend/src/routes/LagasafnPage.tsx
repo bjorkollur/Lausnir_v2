@@ -8,13 +8,15 @@ export default function LagasafnPage() {
   const { data, isPending, isError } = useSources();
   const lagasafnNode = data?.catalog.find((n) => n.key === "lagasafn");
   const chapters = lagasafnNode?.children ?? [];
+  // lagasafn_00 holds new laws not yet placed in a chapter; it is not a chapter itself.
+  const chapterCount = chapters.filter((ch) => ch.key !== "lagasafn_00").length;
 
   return (
     <PageShell
       title="Lagasafn Alþingis"
       subtitle={
         lagasafnNode
-          ? `${formatCount(lagasafnNode.count)} lög í ${chapters.length} köflum`
+          ? `${formatCount(lagasafnNode.count)} lög í ${chapterCount} köflum`
           : undefined
       }
     >
