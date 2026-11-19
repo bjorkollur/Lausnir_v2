@@ -987,6 +987,24 @@ for _kafli_num, _kafli_label in [*LAGASAFN_KAFLAR, LAGASAFN_UTAN_KAFLA]:
 del _kafli_num, _kafli_label, _sn
 
 
+# ── Reglugerðasafn ────────────────────────────────────────────────────────────
+# One source for every regulation, in force or repealed (documents.in_force). The text
+# is consolidated where api.reglugerd.is has it; documents.text_status says how far.
+# See docs/reglugerdir-aaetlun.md.
+SOURCE_REGISTRY["reglugerdir"] = SourceConfig(
+    short_name="reglugerdir",
+    display_name="Reglugerðasafn",
+    abbreviation="Rg.",
+    instance_tier=0,
+    has_lower_court=False,
+    parse_parties="none",
+    verdict_type_default="Reglugerð",
+    verdict_types_allowed=["Reglugerð", "Breytingarreglugerð"],
+    case_number_prefix="",
+    pdf_crop=None,
+)
+
+
 def get_config(short_name: str) -> SourceConfig:
     try:
         return SOURCE_REGISTRY[short_name]
