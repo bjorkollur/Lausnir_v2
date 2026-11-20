@@ -229,3 +229,11 @@ def test_mcp_search_result_flags_repealed_and_unconsolidated():
     assert "in_force" not in compact_search_result({**base, "in_force": True, "text_status": "unamended"})
     r = compact_search_result({**base, "in_force": False, "text_status": "pending"})
     assert r["in_force"] is False and r["text_status"] == "pending"
+
+
+def test_names_with_letter_suffix():
+    # "Viðaukar 1-9 við reglugerð nr. 162/1998" is published as 162V/1998
+    assert case_number("162V/1998") == "162V/1998"
+    assert external_id("162V/1998") == "0162V-1998"
+    from engine.processors.reglugerd_parser import sort_key
+    assert sorted(["162V/1998", "162/1998", "5/1999"], key=sort_key) == ["162/1998", "162V/1998", "5/1999"]

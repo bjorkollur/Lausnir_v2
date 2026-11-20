@@ -26,16 +26,33 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 # ── Names and numbers ──────────────────────────────────────────────────────────
 
 
+_NAME_RE = re.compile(r"^\s*0*(\d+)([A-Za-z]*)\s*[/-]\s*(\d{4})\s*$")
+
+
+def _name_parts(name: str) -> tuple[int, str, str]:
+    """'0540/2020' → (540, '', '2020'); '162V/1998' (appendices published as their own
+    number) → (162, 'V', '1998')."""
+    m = _NAME_RE.match(name)
+    if not m:
+        raise ValueError(f"Not a regulation number: {name!r}")
+    return int(m.group(1)), m.group(2), m.group(3)
+
+
 def case_number(name: str) -> str:
     """'0540/2020' or '0540-2020' → '540/2020'."""
-    nr, year = re.split(r"[/-]", name.strip())
-    return f"{int(nr)}/{year}"
+    nr, suffix, year = _name_parts(name)
+    return f"{nr}{suffix}/{year}"
 
 
 def external_id(name: str) -> str:
     """'540/2020' → '0540-2020' (api.reglugerd.is's own zero-padded form)."""
-    nr, year = re.split(r"[/-]", name.strip())
-    return f"{int(nr):04d}-{year}"
+    nr, suffix, year = _name_parts(name)
+    return f"{nr:04d}{suffix}-{year}"
+
+
+def sort_key(name: str) -> tuple[int, int, str]:
+    nr, suffix, year = _name_parts(name)
+    return int(year), nr, suffix
 
 
 def _date(value: str | None) -> date | None:

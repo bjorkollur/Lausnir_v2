@@ -62,10 +62,7 @@ log = logging.getLogger("fetch_reglugerdir")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
-def ext_id(name: str) -> str:
-    """'540/2020' or '0540/2020' → '0540-2020' (the API's own zero-padded form)."""
-    nr, year = name.split("/")
-    return f"{int(nr):04d}-{year}"
+from engine.processors.reglugerd_parser import external_id as ext_id, sort_key  # noqa: E402
 
 
 class Host:
@@ -197,8 +194,8 @@ def catalog_order() -> list[str]:
     def key(name: str) -> tuple:
         r = rows[name]
         group = (0 if r.get("type") == "base" else 1) if name in current else 2
-        nr, year = name.split("/")
-        return group, -int(year), -int(nr)
+        year, nr, _ = sort_key(name)
+        return group, -year, -nr
 
     return sorted(rows, key=key)
 

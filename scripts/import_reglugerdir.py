@@ -42,6 +42,7 @@ from engine.processors.reglugerd_parser import (
     parse_api,
     parse_eplica,
     parse_stjt,
+    sort_key,
     verdict_type,
     _date,
 )
@@ -158,7 +159,7 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
         "published_date": str(parsed["published_date"] or row.get("publishedDate") or "") or None,
         "signature_date": str(parsed["signature_date"] or "") or None,
         "pdf_url": parsed["pdf_url"] or (stjt_meta or {}).get("pdf_url"),
-        "amended_by": sorted(amended_by, key=lambda n: (n.split("/")[1], int(n.split("/")[0]))),
+        "amended_by": sorted(amended_by, key=sort_key),
     }
     return {
         "external_id": e,
@@ -215,8 +216,7 @@ async def upsert(session, source_id: str, data: dict) -> str:
 async def main(dry_run: bool, only: list[str] | None) -> None:
     rows, current = load_catalog()
     index = amendment_index()
-    names = [case_number(n) for n in only] if only else sorted(
-        rows, key=lambda n: (int(n.split("/")[1]), int(n.split("/")[0])))
+    names = [case_number(n) for n in only] if only else sorted(rows, key=sort_key)
     log.info(f"Catalog: {len(rows)} regulations, {len(current)} in force; importing {len(names)}")
 
     stats: collections.Counter = collections.Counter()
