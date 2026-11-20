@@ -212,6 +212,13 @@ def test_assemble_prefers_api_and_marks_original(tmp_path, monkeypatch):
 
     assert imp.assemble("1/2001", {"name": "0001/2001"}, False, set()) is None
 
+    # Stjórnartíðindi text alone is not enough while api.reglugerd.is has not answered.
+    (tmp_path / "stjt").mkdir()
+    (tmp_path / "stjt" / "0260-2012.json").write_text(json.dumps({"advert": {
+        "title": "REGLUGERÐ um úðabrúsa.", "document": {"html": "<p>" + "Texti reglugerðar. " * 30 + "</p>"}}}),
+        encoding="utf-8")
+    assert imp.assemble("260/2012", {"name": "0260/2012"}, True, set()) is None
+
 
 def test_status_note():
     from engine.search.queries import status_note

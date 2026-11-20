@@ -123,7 +123,11 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
     eplica_meta = _read_json(ROOT / "eplica" / f"{e}.meta.json")
     eplica_html = ROOT / "eplica" / f"{e}.html"
 
-    parsed = parse_api(api_body) if isinstance(api_body, dict) else None
+    if not isinstance(api_body, dict):
+        # Not fetched from api.reglugerd.is yet: it may hold consolidated text, and
+        # only it says whether the published text is current, so wait for it.
+        return None
+    parsed = parse_api(api_body)
     if parsed is None and isinstance(stjt_body, dict):
         parsed = parse_stjt(stjt_body)
     if parsed is None and eplica_html.exists():
