@@ -918,6 +918,19 @@ def _journal_block(cfg, row) -> dict[str, Any] | None:
     }
 
 
+def status_note(in_force: bool | None, text_status: str | None, pending: list[str] | None) -> str | None:
+    """One Icelandic sentence for a statute or regulation whose text must not be read
+    as the law in force without qualification; None when there is nothing to say."""
+    notes = []
+    if in_force is False:
+        notes.append("Fellt úr gildi: textinn er ekki gildandi réttur.")
+    if text_status == "pending":
+        notes.append("Ekki er búið að færa allar breytingar inn: " + ", ".join(pending or []) + ".")
+    elif text_status == "original":
+        notes.append("Frumtexti: breytingar hafa ekki verið færðar inn.")
+    return " ".join(notes) or None
+
+
 async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[str, Any] | None:
     """Fetch one document with its full text, parties, appeal links and citations."""
     try:
@@ -931,7 +944,8 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
                d.verdict_type, d.instance_tier, d.case_type, d.verdict_filename,
                d.plaintiffs, d.defendants, d.keywords, d.summary,
                d.body_text, d.lower_body_text, d.raw_api_data,
-               d.volume, d.issue, d.page_start, d.page_end, d.lang, ji.label AS issue_label
+               d.volume, d.issue, d.page_start, d.page_end, d.lang, ji.label AS issue_label,
+               d.in_force, d.text_status, d.pending_amendments
         FROM documents d JOIN sources s ON s.id = d.source_id
         LEFT JOIN journal_issues ji ON ji.id = d.journal_issue_id
         WHERE d.id = :id
@@ -1037,6 +1051,12 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         "page_start": row["page_start"],
         "page_end": row["page_end"],
         "lang": row["lang"],
+        # Statutes and regulations only (NULL elsewhere): repealed acts are kept with
+        # in_force = false, and text_status says how far amendments are worked in.
+        "in_force": row.get("in_force"),
+        "text_status": row.get("text_status"),
+        "pending_amendments": row.get("pending_amendments") or [],
+        "status_note": status_note(row.get("in_force"), row.get("text_status"), row.get("pending_amendments")),
         "journal": _journal_block(cfg, row),
         "appeal_links": appeal_links,
         "citations_out": out["items"],

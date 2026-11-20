@@ -211,3 +211,21 @@ def test_assemble_prefers_api_and_marks_original(tmp_path, monkeypatch):
     assert d["in_force"] is False and d["url"].startswith("https://www.reglugerd.is/")
 
     assert imp.assemble("1/2001", {"name": "0001/2001"}, False, set()) is None
+
+
+def test_status_note():
+    from engine.search.queries import status_note
+    assert status_note(None, None, None) is None
+    assert status_note(True, "consolidated", []) is None
+    assert status_note(False, None, None) == "Fellt úr gildi: textinn er ekki gildandi réttur."
+    assert status_note(True, "pending", ["504/2025", "1152/2025"]) == (
+        "Ekki er búið að færa allar breytingar inn: 504/2025, 1152/2025.")
+    assert status_note(True, "original", []) == "Frumtexti: breytingar hafa ekki verið færðar inn."
+
+
+def test_mcp_search_result_flags_repealed_and_unconsolidated():
+    from engine.mcp.shaping import compact_search_result
+    base = {"id": "x", "urlausn": "Rg. 1/2020", "keywords": []}
+    assert "in_force" not in compact_search_result({**base, "in_force": True, "text_status": "unamended"})
+    r = compact_search_result({**base, "in_force": False, "text_status": "pending"})
+    assert r["in_force"] is False and r["text_status"] == "pending"

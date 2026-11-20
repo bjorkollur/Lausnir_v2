@@ -416,6 +416,7 @@ async def search_by_passages(
                d.court, d.case_number, d.document_date, d.verdict_type,
                d.summary, d.keywords, d.plaintiffs, d.defendants,
                d.volume, d.issue, d.page_start, d.page_end, {DATE_PRECISION_SQL},
+               d.in_force, d.text_status,
                h.best_rank, h.match_count, h.tier,
                bp.id AS passage_id, bp.layer, bp.section_kind, bp.section_path,
                bp.para_from, bp.para_to, bp.page_from, bp.page_to, bp.ordinal,
@@ -461,6 +462,8 @@ async def search_by_passages(
                                      page_from=r["page_from"], page_to=r["page_to"]),
             "section_kind": r["section_kind"], "layer": r["layer"], "match_count": r["match_count"],
             "match_tier": r["tier"],
+            # statutes and regulations only; NULL elsewhere
+            "in_force": r.get("in_force"), "text_status": r.get("text_status"),
         })
     return SearchResults(total=total, page=page, page_size=page_size, results=results,
                          strict_total=strict_total, relaxed=relax_params is not None)

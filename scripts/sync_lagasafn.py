@@ -8,15 +8,14 @@ The laws in force are those in Alþingi's number index (lagas.nr.html); the chap
 indexes only decide the chapter. A new law not yet in any chapter goes to lagasafn_00
 and is moved to its chapter source by a later sync.
 
-Laws that have dropped out of the number index (repealed) are reported; --prune deletes them
-after writing a JSONL snapshot of the rows and their passages to
-{DATA_DIR}/snapshots/lagasafn_prune_<date>/.
+Laws that drop out of the number index have been repealed. They are kept, with
+documents.in_force = false (alembic 0006), because older rulings cite them; a law that
+comes back into the index gets in_force = true again.
 
 Usage:
     uv run python scripts/sync_lagasafn.py
     uv run python scripts/sync_lagasafn.py --force   # ignore Last-Modified check
     uv run python scripts/sync_lagasafn.py --zip-file /tmp/lagasafn.zip --force
-    uv run python scripts/sync_lagasafn.py --force --prune   # also delete repealed laws
     uv run python scripts/sync_lagasafn.py --force --dry-run # report only, write nothing
 """
 from __future__ import annotations
@@ -28,7 +27,6 @@ import io
 import logging
 import sys
 import zipfile
-from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -37,32 +35,32 @@ import httpx
 from sqlalchemy import select, text
 
 import engine.database.connection as _db
-from engine.config.sources import RAW_DIR, SOURCE_REGISTRY
+from engine.config.sources import SOURCE_REGISTRY
 from engine.database.connection import init_db
 from engine.database.models import Document, Source
 from engine.processors.lagasafn_parser import UNCHAPTERED, build_law_map, parse_law_html
 
 ZIP_URL = "https://www.althingi.is/lagasafn/zip/nuna/allt.zip"
 LAST_MODIFIED_FILE = Path("/tmp/lagasafn_last_modified.txt")
-SNAPSHOT_DIR = Path(RAW_DIR).parent / "snapshots"
-# A truncated or broken ZIP must not wipe the lagasafn: refuse to prune more than this
-# share of the stored laws in one run (a normal session repeals a handful).
-PRUNE_MAX_FRACTION = 0.05
+# A truncated or broken ZIP must not mark the whole lagasafn repealed: refuse to mark
+# more than this share of the laws in force in one run (a session repeals a handful).
+REPEAL_MAX_FRACTION = 0.05
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger(__name__)
 
 
-async def get_stored_md5s(session) -> dict[str, tuple[str, str, str | None]]:
-    """Returns {external_id: (md5, source_id, case_number)} for all lagasafn documents."""
+async def get_stored_md5s(session) -> dict[str, tuple[str, str, str | None, bool | None]]:
+    """Returns {external_id: (md5, source_id, case_number, in_force)} for all lagasafn documents."""
     rows = (await session.execute(
-        select(Document.external_id, Document.raw_api_data, Document.source_id, Document.case_number)
+        select(Document.external_id, Document.raw_api_data, Document.source_id, Document.case_number,
+               Document.in_force)
         .join(Source, Source.id == Document.source_id)
         .where(Source.short_name.like("lagasafn_%"))
     )).all()
     return {
-        ext_id: (raw.get("md5", ""), str(src_id), case_number)
-        for ext_id, raw, src_id, case_number in rows
+        ext_id: (raw.get("md5", ""), str(src_id), case_number, in_force)
+        for ext_id, raw, src_id, case_number, in_force in rows
         if raw
     }
 
@@ -73,21 +71,10 @@ _LAGASAFN_DOCS = """
 """
 
 
-async def prune_removed(session, ext_ids: list[str]) -> int:
-    """Snapshot, then delete lagasafn documents no longer in the ZIP. Passages,
-    document_links and outgoing citations cascade; incoming citations are set NULL."""
-    out_dir = SNAPSHOT_DIR / f"lagasafn_prune_{date.today().isoformat()}"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    params = {"ext_ids": ext_ids}
-    for name, sql in (
-        ("documents", f"SELECT row_to_json(d)::text FROM documents d WHERE d.id IN ({_LAGASAFN_DOCS})"),
-        ("passages", f"SELECT row_to_json(p)::text FROM passages p WHERE p.document_id IN ({_LAGASAFN_DOCS})"),
-    ):
-        rows = (await session.execute(text(sql), params)).scalars().all()
-        with open(out_dir / f"{name}.jsonl", "a", encoding="utf-8") as f:
-            f.writelines(r + "\n" for r in rows)
-    result = await session.execute(text(f"DELETE FROM documents WHERE id IN ({_LAGASAFN_DOCS})"), params)
-    log.info(f"Snapshot written to {out_dir}")
+async def set_in_force(session, ext_ids: list[str], value: bool) -> int:
+    """Mark lagasafn laws repealed (False) or back in force (True). Text is kept."""
+    result = await session.execute(text(f"UPDATE documents SET in_force = :v WHERE id IN ({_LAGASAFN_DOCS})"),
+                                   {"v": value, "ext_ids": ext_ids})
     return result.rowcount
 
 
@@ -166,6 +153,7 @@ async def sync_law(
             body_text=parsed["body_text"],
             provisions=parsed["provisions"],
             summary=parsed["law_name"],
+            in_force=True,
         )
         session.add(doc)
     else:
@@ -177,12 +165,13 @@ async def sync_law(
         existing.body_text = parsed["body_text"]
         existing.provisions = parsed["provisions"]
         existing.summary = parsed["law_name"]
+        existing.in_force = True
         # Null out fts_is so backfill re-indexes it
         existing.fts_is = None
 
 
 async def main(
-    force: bool = False, zip_file: str | None = None, prune: bool = False, dry_run: bool = False,
+    force: bool = False, zip_file: str | None = None, dry_run: bool = False,
 ) -> None:
     await init_db()
 
@@ -234,19 +223,23 @@ async def main(
     changed: list[str] = []
     renumbered: list[tuple[str, dict]] = []
     moved: list[tuple[str, str, str]] = []   # (external_id, from source_id, to short_name)
+    reinstated: list[str] = []                # repealed laws back in the number index
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
         law_names = [n for n in zf.namelist() if n in law_map]
         for fname in law_names:
             raw_bytes = zf.read(fname)
             md5 = hashlib.md5(raw_bytes).hexdigest()
             ext_id = fname.removesuffix('.html')
-            stored_md5, stored_source_id, stored_case_number = stored.get(ext_id, ("", "", None))
+            stored_md5, stored_source_id, stored_case_number, stored_in_force = stored.get(
+                ext_id, ("", "", None, None))
             if md5 != stored_md5:
                 changed.append(fname)
                 continue
             target = f"lagasafn_{law_map[fname]:02d}"
             if source_name.get(stored_source_id) != target:
                 moved.append((ext_id, stored_source_id, target))
+            if stored_in_force is False:
+                reinstated.append(ext_id)
             parsed = parse_law_html(raw_bytes, fname)
             if parsed["case_number"] != stored_case_number:
                 renumbered.append((fname, parsed))
@@ -259,27 +252,30 @@ async def main(
     for ext_id, from_sid, to_sn in moved:
         log.info(f"  move {ext_id}: {source_name.get(from_sid)} → {to_sn}")
 
-    # Laws stored in the DB but no longer in force (absent from the number index).
-    removed = sorted(set(stored) - {n.removesuffix('.html') for n in law_names})
-    if removed:
-        log.info(f"{len(removed)} laws no longer in force: {', '.join(removed[:20])}")
-        if not prune:
-            log.warning("Repealed laws are still in the DB; rerun with --prune to delete them.")
-        elif len(removed) > PRUNE_MAX_FRACTION * len(stored):
-            log.error(
-                f"Refusing to prune {len(removed)} of {len(stored)} laws "
-                f"(> {PRUNE_MAX_FRACTION:.0%}); is the ZIP complete?"
-            )
-        elif dry_run:
-            log.info(f"Would prune {len(removed)} laws.")
-        else:
-            async with _db.AsyncSessionLocal() as session:
-                deleted = await prune_removed(session, removed)
-                await session.commit()
-            log.info(f"Pruned {deleted} repealed laws.")
+    # Laws stored as in force but absent from the number index have been repealed.
+    in_index = {n.removesuffix('.html') for n in law_names}
+    in_force_now = [e for e, v in stored.items() if v[3] is not False]
+    repealed = sorted(e for e in in_force_now if e not in in_index)
+    if repealed:
+        log.info(f"{len(repealed)} laws no longer in force: {', '.join(repealed[:20])}")
+    if reinstated:
+        log.info(f"{len(reinstated)} repealed laws back in force: {', '.join(reinstated[:20])}")
+    if len(repealed) > REPEAL_MAX_FRACTION * max(len(in_force_now), 1):
+        log.error(
+            f"Refusing to mark {len(repealed)} of {len(in_force_now)} laws repealed "
+            f"(> {REPEAL_MAX_FRACTION:.0%}); is the ZIP complete?"
+        )
+        repealed = []
     if dry_run:
         log.info("Dry run: nothing written.")
         return
+
+    if repealed or reinstated:
+        async with _db.AsyncSessionLocal() as session:
+            n_off = await set_in_force(session, repealed, False) if repealed else 0
+            n_on = await set_in_force(session, reinstated, True) if reinstated else 0
+            await session.commit()
+        log.info(f"in_force: {n_off} marked repealed, {n_on} back in force.")
 
     if renumbered:
         async with _db.AsyncSessionLocal() as session:
@@ -337,7 +333,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--force", action="store_true", help="Ignore Last-Modified check")
     parser.add_argument("--zip-file", default=None, help="Use local ZIP file instead of downloading")
-    parser.add_argument("--prune", action="store_true", help="Delete laws no longer in the ZIP (repealed), after a JSONL snapshot")
     parser.add_argument("--dry-run", action="store_true", help="Report what would change; write nothing")
     args = parser.parse_args()
-    asyncio.run(main(force=args.force, zip_file=args.zip_file, prune=args.prune, dry_run=args.dry_run))
+    asyncio.run(main(force=args.force, zip_file=args.zip_file, dry_run=args.dry_run))
