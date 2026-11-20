@@ -20,7 +20,7 @@ Drög 19.11.2026, uppfærð sama dag eftir svör við opnu spurningunum. Byggt �
 
 api.reglugerd.is og eldri vefurinn **skipta reglugerðunum á milli sín**. Eldri vefurinn áframsendir (302) þær sem hafa verið fluttar á island.is, og API-ið skilar `redirectUrl` fyrir hinar. Í úrtaki fannst hver reglugerð á öðrum hvorum staðnum.
 
-**Frumtexti frá 2001 kemur úr Stjórnartíðindum, ekki af eldri vefnum.** Eldri vefurinn geymir líka aðeins frumtexta, svo Stjórnartíðindi gefa sama innihald, en með betri lýsigögnum og án 5 sekúndna biðar. Eldri vefurinn þarf þá aðeins fyrir reglugerðir frá því fyrir 2001 sem ekki eru í api.reglugerd.is (um 3.000 af um 3.600 eldri reglugerðum, þar af um 500 gildandi).
+**Frumtexti frá um 2005 kemur úr Stjórnartíðindum, ekki af eldri vefnum.** Eldri vefurinn geymir líka aðeins frumtexta, svo Stjórnartíðindi gefa sama innihald, en með betri lýsigögnum og án 5 sekúndna biðar. Í ljós kom við söfnunina (20.11.2026) að **auglýsingar Stjórnartíðinda frá 2001–2004 hafa engan HTML-texta**, aðeins línuna „B deild - Útgáfud.: …“; textinn er þá bara í PDF. Frá 2005–2006 er textinn í HTML. Eldri vefurinn þarf því fyrir reglugerðir frá því fyrir ~2005 sem ekki eru í api.reglugerd.is.
 
 ## Staða textans: hve margar fá allar breytingar
 
@@ -78,7 +78,7 @@ Hrágögn á disk: `Lausnir_Data/raw/reglugerdir/{external_id}.json` (api.reglug
 - **Eldri brottfallin lög:** um 810 brottfallin lög hafa skrá í ZIP-skránni, en aðeins með brottfallstilvísun, ekki texta. Texti þeirra fengist úr eldri útgáfum lagasafnsins eða úr A-deild Stjórnartíðinda (frá 2001). Það er sér verkefni og ekki hluti af þessari áætlun.
 - **Leit og lagaspjald:** gildandi lög eru sjálfgefin, og brottfallin lög eru sýnd með borða: „Felld úr gildi“.
 
-**Tengingar** (`document_links`), nýjar `relation`-tegundir:
+**Tengingar** (`document_links`), nýjar `relation`-tegundir. **Bíða áfanga 5:** leitin og lesandinn telja í dag öll tengsl önnur en `cites` sem áfrýjunartengsl (`has_appeal_links`, „Tengd mál“), svo þau þurfa eigin meðferð þar fyrst. Upplýsingarnar eru í `raw_api_data` (`api.history`, `api.effects`, `amended_by`, `eplica.rinfo`).
 - `amends`: breytingarreglugerð → stofnreglugerð (úr `history`, `effects` og `rinfo`)
 - `repealed_by`: brottfallin → sú sem felldi hana brott
 - `authorized_by`: reglugerð → lög sem hún er sett með stoð í („sett með heimild í 6. gr. laga nr. 68/2023“). Þá getur lagaspjaldið sýnt „Reglugerðir settar með stoð í lögunum“.
@@ -92,12 +92,17 @@ Fyrst eru hrágögnin sótt og vistuð á disk. Síðan er þáttað og flutt in
 | Skrá: `/years`, `/search?year=Y&iA=true&iR=true` síðuflett, `/regulations/all/current/minimal` | ~500 | 1/s | ~10 mín |
 | Texti úr API: `/regulation/{nr}/current` | ~14.700 | 1/s | ~4 klst |
 | Stjórnartíðindi: allar `b-deild-reglugerd` frá 2001, upptalning og síðan hver auglýsing | ~11.200 | 1/s | ~3 klst |
-| Eldri vefur: reglugerðir frá því fyrir 2001 sem api.reglugerd.is vísar frá | ~3.000 | 1 á 5,5 s | ~5 klst |
+| Eldri vefur: reglugerðir frá því fyrir ~2005 sem api.reglugerd.is vísar frá | ~4.000–5.000 | 1 á 5,5 s | ~6–8 klst |
 | PDF úr Stjórnartíðindum (`originalDoc` eða PDF-hlekkur á eldri vef) | ~11.000 | 1/s | ~3 klst, ~3 GB |
 
 Öll söfnun heldur stöðu (checkpoint) og má halda áfram eftir rof. Notandaauðkenni auðkennir Lausnir.
 
 **PDF.** Opinbera B-deildar-útgáfan er vistuð sem varanlegt hrágagn. PDF-skráin sem API-ið býr til er ekki vistuð, aðeins hlekkurinn (`pdfVersion`), því hún verður til úr textanum og breytist með hverri uppfærslu.
+
+**Gildrur sem komu í ljós við söfnunina (20.11.2026):**
+- Leitin í Stjórnartíðindum (`/adverts-lean`) skilar mest 10.000 færslum. Eftir síðu 100 (pageSize 100) endurtekur hún síðustu síðuna með `hasNextPage: true`. Upptalningin fer því ár fyrir ár og hættir við reiknaðan síðufjölda. `fetch_reglugerdir.py catalog` ver sig á sama hátt fyrir `/regulations/newest`: síða með engu nýju stöðvar upptalninguna og leit eftir árum fyllir í.
+- api.reglugerd.is: leitin (`/search`) hefur fasta síðustærð 30.
+- Postgres á ytri disknum missti aðgang að gagnaskránum sínum 13.11.2026 („Interrupted system call“) og var endurræstur 20.11.2026 með `pg_ctl stop -m fast`; launchd ræsti hann aftur.
 
 ## Tilvitnanir úr dómum og úrskurðum
 
@@ -123,7 +128,7 @@ Fyrst eru hrágögnin sótt og vistuð á disk. Síðan er þáttað og flutt in
 | 2 | Gildandi breytingareglugerðir. Þær sem vantar í api.reglugerd.is koma úr Stjórnartíðindum (frá 2001) eða af eldri vef | Já, fyrir upptalninguna |
 | 3 | PDF úr Stjórnartíðindum | Nei (en eðlilegt að bíða) |
 | 4 | Brottfallnar reglugerðir: frá 2001 úr Stjórnartíðindum, eldri af eldri vef | Já, fyrir upptalninguna úr API |
-| 4b | `in_force` í lagasafni og endurheimt þeirra 13 brottföllnu laga | Nei |
+| 4b | `in_force` í lagasafni og endurheimt þeirra 13 brottföllnu laga. **Lokið 20.11.2026** | Nei |
 | 5 | Tengingar (`amends`, `repealed_by`, `authorized_by`) og `kind: "rg"` í tilvitnunum | Nei |
 | 6 | Vikuleg sync, framendi (flokkur, síur, borðar) og uppfærsla á `lausnir-leit` í Úrvinnslu | Nei |
 
