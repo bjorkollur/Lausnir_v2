@@ -97,6 +97,8 @@ _APPENDIX_RE = re.compile(
 _SIG_CLASSES = ("signature", "additional_member", "FHUndirskr", "Dags")
 _BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 _DOUBLE_BR_RE = re.compile(r"(?:<br\s*/?>\s*){2,}", re.IGNORECASE)
+# Only as text right after a tag, never an attribute inside one.
+_TAG_TAIL_RE = re.compile(r"(?<=>)(\s*)[a-z-]+=(?:'|&#39;)[^<>'&]*(?:'|&#39;)\s*&gt;")
 
 
 def _align(el: Tag) -> str | None:
@@ -499,7 +501,8 @@ def parse_eplica(page: str) -> dict[str, Any] | None:
         if isinstance(child, Tag) and "buttons" in _classes(child):
             break
         parts.append(str(child))
-    provisions, body_text = build(html_blocks("".join(parts)))
+    # Some pages carry the tail of a truncated tag as text: "yle='text-align:center'>".
+    provisions, body_text = build(html_blocks(_TAG_TAIL_RE.sub(r"\1", "".join(parts))))
     return {
         "origin": "eplica",
         "title": clean_title(title),

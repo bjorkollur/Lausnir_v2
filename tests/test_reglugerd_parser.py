@@ -169,6 +169,13 @@ def test_eplica_word_html():
     assert "Prenta" not in bt
 
 
+def test_eplica_drops_truncated_tag_tail():
+    page = _EPLICA.replace('<div align="center">\nI. KAFLI', "<div class=\"Section1\">\nyle=&#39;text-align:center&#39;&gt;I. KAFLI")
+    r = parse_eplica(page)
+    assert "yle=" not in r["body_text"] and "text-align" not in r["body_text"]
+    assert r["provisions"][0]["num"] == 1
+
+
 def test_stjt_short_html_has_no_text():
     advert = {"advert": {"title": "REGLUGERÐ um x.", "document": {
         "html": '<p align="center">\n<strong>B\ndeild\n-\nÚtgáfud.:\n9.\njanúar\n2001</strong>\n</p>'}}}
