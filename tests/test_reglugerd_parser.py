@@ -176,6 +176,14 @@ def test_eplica_drops_truncated_tag_tail():
     assert r["provisions"][0]["num"] == 1
 
 
+def test_eplica_keeps_appendix_parts_apart():
+    page = _EPLICA.replace('<span class="nr">1003/2009 </span>',
+                           '<span class="nr">365/1998V2 </span><a href="#">V</a></li><li><span class="nr">1003/2009 </span>')
+    r = parse_eplica(page)
+    assert r["eplica_meta"]["amended_by"] == ["1003/2009"]
+    assert r["eplica_meta"]["unparsed"] == ["365/1998V2"]
+
+
 def test_stjt_short_html_has_no_text():
     advert = {"advert": {"title": "REGLUGERÐ um x.", "document": {
         "html": '<p align="center">\n<strong>B\ndeild\n-\nÚtgáfud.:\n9.\njanúar\n2001</strong>\n</p>'}}}

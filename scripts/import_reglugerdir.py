@@ -226,7 +226,13 @@ async def main(dry_run: bool, only: list[str] | None) -> None:
     stats: collections.Counter = collections.Counter()
     assembled = []
     for name in names:
-        data = assemble(name, rows.get(name, {"name": name}), name in current, index.get(name, set()))
+        try:
+            data = assemble(name, rows.get(name, {"name": name}), name in current, index.get(name, set()))
+        except ValueError as exc:
+            # One malformed page must not stop the whole import; it is counted and logged.
+            log.warning(f"{name}: {exc}")
+            stats["parse error"] += 1
+            continue
         if data is None:
             stats["no text yet"] += 1
             continue

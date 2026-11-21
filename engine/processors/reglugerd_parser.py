@@ -483,8 +483,16 @@ def parse_eplica(page: str) -> dict[str, Any] | None:
             key = _RINFO_HEADS.get(_text(h3).rstrip(":").lower())
             ul = h3.find_next_sibling("ul")
             if key and ul:
-                meta.setdefault(key, []).extend(
-                    case_number(_text(s)) for s in ul.find_all("span", class_="nr") if "/" in _text(s))
+                for s in ul.find_all("span", class_="nr"):
+                    nr = _text(s)
+                    if "/" not in nr:
+                        continue
+                    try:
+                        meta.setdefault(key, []).append(case_number(nr))
+                    except ValueError:
+                        # Old-site appendix parts such as "365/1998V2": no regulation
+                        # of their own in the catalog, kept as printed.
+                        meta.setdefault("unparsed", []).append(nr)
         for a in rinfo.find_all("a", href=True):
             if a["href"].startswith("https://adverts.stjornartidindi.is/"):
                 pdf_url = a["href"]
