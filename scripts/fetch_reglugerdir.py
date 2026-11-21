@@ -296,6 +296,21 @@ def _has_text(path: Path, key: str) -> bool:
     return len(re.sub(r"<[^>]+>|\s+", "", html)) >= 200
 
 
+_EXTERNALID_RE = re.compile(rb'class="externalid[^"]*"[^>]*>\s*([^<]+?)\s*<')
+EPLICA_KNOWN_GOOD = "0122-2004"
+
+
+def _is_page_of(html: bytes, e: str) -> bool:
+    """True if an old-site page is the page of regulation `e` (its number is printed)."""
+    m = _EXTERNALID_RE.search(html)
+    if not m:
+        return False
+    try:
+        return ext_id(m.group(1).decode("utf-8", errors="replace")) == e
+    except ValueError:
+        return False
+
+
 def step_eplica(limit: int | None) -> None:
     """Old-site pages for regulations neither API has text for. Run after api and stjt."""
     host = Host(5.5)
@@ -320,12 +335,19 @@ def step_eplica(limit: int | None) -> None:
             log_error("eplica", e, "no response")
             continue
         # When its backend is struggling the site answers 200 with the bare page frame
-        # (no <h1>, no text). Not stored, so a later run fetches it again.
-        if resp.status_code == 200 and b"<h1" not in resp.content:
-            log_error("eplica", e, "empty page")
+        # or with its "Nýlegar reglugerðir" list. A page is only stored when it names
+        # the regulation asked for; otherwise it is logged and a later run tries again.
+        # A few pages are empty even when the site is well, so a run of empty pages
+        # stops the fetch only if a page known to have text comes back empty too.
+        if resp.status_code == 200 and not _is_page_of(resp.content, e):
+            log_error("eplica", e, "empty or wrong page")
             empty_run += 1
             if empty_run >= MAX_EMPTY_PAGES:
-                sys.exit(f"{MAX_EMPTY_PAGES} empty pages in a row; stopping (site backend down?)")
+                check = host.get(f"{EPLICA}/{EPLICA_KNOWN_GOOD}")
+                if check is None or not _is_page_of(check.content, EPLICA_KNOWN_GOOD):
+                    sys.exit(f"{MAX_EMPTY_PAGES} empty pages in a row and {EPLICA_KNOWN_GOOD} "
+                             "is empty too; stopping (site backend down?)")
+                empty_run = 0
             continue
         empty_run = 0
         meta = {"status": resp.status_code, "location": resp.headers.get("location")}
