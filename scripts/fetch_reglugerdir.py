@@ -56,6 +56,7 @@ HEADERS = {
     "Accept": "application/json, text/html, application/pdf, */*",
 }
 MAX_CONSECUTIVE_FAILURES = 10
+MAX_EMPTY_PAGES = 5
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("fetch_reglugerdir")
@@ -312,11 +313,21 @@ def step_eplica(limit: int | None) -> None:
     if limit:
         todo = todo[:limit]
     log.info(f"eplica: {len(todo)} to fetch (~{len(todo) * 5.8 / 3600:.1f} h)")
+    empty_run = 0
     for i, e in enumerate(todo, 1):
         resp = host.get(f"{EPLICA}/{e}")
         if resp is None:
             log_error("eplica", e, "no response")
             continue
+        # When its backend is struggling the site answers 200 with the bare page frame
+        # (no <h1>, no text). Not stored, so a later run fetches it again.
+        if resp.status_code == 200 and b"<h1" not in resp.content:
+            log_error("eplica", e, "empty page")
+            empty_run += 1
+            if empty_run >= MAX_EMPTY_PAGES:
+                sys.exit(f"{MAX_EMPTY_PAGES} empty pages in a row; stopping (site backend down?)")
+            continue
+        empty_run = 0
         meta = {"status": resp.status_code, "location": resp.headers.get("location")}
         if resp.status_code == 200:
             html = resp.content
