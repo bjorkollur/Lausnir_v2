@@ -259,3 +259,102 @@ def test_names_with_letter_suffix():
     assert external_id("162V/1998") == "0162V-1998"
     from engine.processors.reglugerd_parser import sort_key
     assert sorted(["162V/1998", "162/1998", "5/1999"], key=sort_key) == ["162/1998", "162V/1998", "5/1999"]
+
+
+def _pdf(tmp_path, lines):
+    """A one-page B-deild style PDF from (x, y, text, mode) lines. The text area is
+    90.5-487.5 pt: mode 'c' centres on 289 ('H' too, set large like an advert heading),
+    'r' ends at 487.5, 'f' (a justified line) runs from x to 487.5, 'l' starts at x."""
+    import fitz
+    doc = fitz.open()
+    page = doc.new_page(width=612, height=792)
+    for x, y, text, mode in lines:
+        size = 16.0 if mode == "H" else 10.5
+        w = fitz.get_text_length(text, fontsize=size)
+        if mode == "f":
+            size *= (487.5 - x) / w
+        elif mode in ("c", "H"):
+            x = 289 - w / 2
+        elif mode == "r":
+            x = 487.5 - w
+        page.insert_text((x, y), text, fontsize=size)
+    path = tmp_path / "r.pdf"
+    doc.save(path)
+    return path
+
+
+def test_pdf_articles_paragraphs_and_hyphenation(tmp_path):
+    from engine.processors.reglugerd_parser import parse_pdf
+    path = _pdf(tmp_path, [
+        (90.5, 55, "Nr. 602", "l"), (431.6, 55, "23. júní 2005", "l"),
+        (0, 130, "REGLUGERÐ", "H"),
+        (0, 150, "um skilyrði undanþágu frá greiðslu olíugjalds.", "c"),
+        (0, 175, "1. gr.", "c"),
+        (110.3, 190, "Sala á olíu er undanþegin gjaldskyldu olíugjalds í eftir-", "f"),
+        (90.5, 202, "farandi tilvikum, sem nánar er kveðið á um í reglugerð Austur-", "f"),
+        (90.5, 214, "Atlantshafs.", "l"),
+        (110.3, 226, "Litaða olíu má ekki nota í öðrum tilvikum.", "l"),
+        (0, 250, "2. gr.", "c"),
+        (0, 262, "Gildistaka.", "c"),
+        (110.3, 276, "Reglugerð þessi öðlast gildi 1. júlí 2005.", "l"),
+        (0, 300, "Fjármálaráðuneytinu, 23. júní 2005.", "c"),
+        (0, 312, "Vala R. Þorsteinsdóttir.", "r"),
+    ])
+    r = parse_pdf(path)
+    assert r["origin"] == "pdf"
+    p1, p2 = r["provisions"]
+    assert p1["num"] == 1 and len(p1["sub"]) == 2
+    assert p1["sub"][0]["text"] == ("Sala á olíu er undanþegin gjaldskyldu olíugjalds í eftirfarandi tilvikum, "
+                                    "sem nánar er kveðið á um í reglugerð Austur-Atlantshafs.")
+    assert p2["title"] == "Gildistaka."
+    assert "Nr. 602" not in r["body_text"] and "REGLUGERÐ" not in r["body_text"]
+    assert "olíugjalds." not in r["body_text"].split("1. gr.")[0]   # title is not preamble
+    assert r["body_text"].rstrip().endswith("Fjármálaráðuneytinu, 23. júní 2005.\nVala R. Þorsteinsdóttir.")
+
+
+def test_pdf_without_text_is_none(tmp_path):
+    from engine.processors.reglugerd_parser import parse_pdf
+    assert parse_pdf(_pdf(tmp_path, [])) is None
+
+
+def test_pdf_takes_own_advert_and_joins_hanging_list_items(tmp_path):
+    from engine.processors.reglugerd_parser import parse_pdf
+    path = _pdf(tmp_path, [
+        (90.5, 140, "Nr. 575", "l"),
+        (0, 160, "REGLUGERÐ", "H"),
+        (0, 175, "1. gr.", "c"),
+        (110.3, 190, "Undanþegið er í eftirfarandi tilvikum:", "l"),
+        (110.3, 202, "1. til nota á ökutæki sem ætluð eru til sérstakra nota og falla", "f"),
+        (119.0, 214, "undir vörulið 8705,", "l"),
+        (110.3, 226, "2. til nota á skip.", "l"),
+        (0, 250, "Ráðuneytinu, 13. júlí 2001.", "c"),
+        (90.5, 300, "Nr. 576  13. júlí 2001", "l"),
+        (0, 320, "AUGLÝSING", "H"),
+        (110.3, 340, "Breyting á aðalskipulagi Hafnarfjarðar.", "l"),
+    ])
+    r = parse_pdf(path, "575")
+    assert [s["text"] for s in r["provisions"][0]["sub"]] == [
+        "Undanþegið er í eftirfarandi tilvikum:",
+        "1. til nota á ökutæki sem ætluð eru til sérstakra nota og falla undir vörulið 8705,",
+        "2. til nota á skip."]
+    assert "Hafnarfjarðar" not in r["body_text"] and "Nr. 576" not in r["body_text"]
+
+
+def test_assemble_falls_back_to_pdf(tmp_path, monkeypatch):
+    import scripts.import_reglugerdir as imp
+    monkeypatch.setattr(imp, "ROOT", tmp_path)
+    for d in ("api", "stjt", "eplica"):
+        (tmp_path / d).mkdir()
+    url = "https://adverts.stjornartidindi.is/B_nr_675_2001.pdf"
+    (tmp_path / "api" / "0675-2001.json").write_text(json.dumps(
+        {"name": "0675/2001", "redirectUrl": "https://www.reglugerd.is/x", "originalDoc": url}), encoding="utf-8")
+    _pdf(tmp_path, [
+        (0, 130, "REGLUGERÐ", "H"), (0, 150, "um breytingu á reglugerð nr. 456/1994.", "c"),
+        (0, 175, "1. gr.", "c"),
+        (110.3, 190, "Felld er úr gildi reglugerð nr. 662/2000 um breytingu á reglugerð nr. 456/1994.", "l"),
+    ]).rename(tmp_path / "0675-2001.pdf")
+    d = imp.assemble("675/2001", {"name": "0675/2001", "title": "Reglugerð um breytingu á reglugerð nr. 456/1994."},
+                     False, set())
+    assert d["raw_api_data"]["origin"] == "pdf" and d["url"] == url
+    assert d["provisions"][0]["num"] == 1 and d["text_status"] == "unamended"
+    assert d["summary"] == "Reglugerð um breytingu á reglugerð nr. 456/1994."

@@ -1,14 +1,16 @@
 """Parse Icelandic regulations (reglugerðir) into structured Document data.
 
-Three sources, one output shape (see scripts/fetch_reglugerdir.py for where they live):
+Four sources, one output shape (see scripts/fetch_reglugerdir.py for where they live):
   api.reglugerd.is       consolidated text: <h2 class="chapter__title">, <h3 class="article__title">
   api.stjornartidindi.is the text as published in B-deild; newer adverts use the same
                          classes, older ones are Word HTML with one word per line
   www.reglugerd.is       old Eplica site, the published text; either the same classes or
                          Word HTML with centred headings ("I. KAFLI", "1. gr.") in a <div>
                          or <p>, lines separated by <br>
+  official B-deild PDF   last resort for regulations no site has text for; the
+                         layout (indent, centring) gives paragraphs and headings
 
-All three are reduced to a flat list of blocks (chapter, article, para, heading,
+All four are reduced to a flat list of blocks (chapter, article, para, heading,
 appendix, sig), which become `provisions` in the lagasafn shape
 ({num, suffix, text, sub: [{num, text}]}, plus title/chapter/provisional) and a
 `body_text` with "N. gr. M. mgr." prefixes, so passages, the law panel and
@@ -527,4 +529,142 @@ def parse_eplica(page: str) -> dict[str, Any] | None:
         "pending_amendments": [],
         "pdf_url": pdf_url,
         "eplica_meta": meta,
+    }
+
+
+# ── Official PDF (adverts.stjornartidindi.is) ──────────────────────────────────
+# Two layouts: from 2005 one advert per file with "Nr. 602 ... 23. júní 2005" on top of
+# each page; before that, pages cut from the printed issue, with a running header,
+# margins that alternate between odd and even pages, and neighbouring adverts at the
+# start or end. Every advert opens with a large heading (REGLUGERÐ, AUGLÝSING, ...)
+# just under its "Nr. 575" label.
+_DOC_HEADING_RE = re.compile(r"^(REGLUGERÐ|REGLUR|AUGLÝSING|GJALDSKRÁ|SAMÞYKKT)\b")
+_PDF_HEAD_RE = re.compile(r"^(Nr\.\s*\d+\w*\b.*|\d{1,2}\.\s+\w+\s+\d{4}|\d{1,5})$")
+_PDF_DATE = r"\d{1,2}\.\s+\w+\s+\d{4}"
+_PDF_NR_RE = re.compile(rf"^(?:{_PDF_DATE}\s+)?Nr\.\s*(\d+\w*)(?:\s+{_PDF_DATE})?$")
+_PDF_FOOT_RE = re.compile(r"^(Stjórnartíðindi B\b.*Útgáfudagur|Gutenberg$)")
+_PDF_TOP = 125          # page headers sit above this
+_HEADING_SIZE = 13.0    # advert headings are ~16 pt, text ~10.5 pt
+
+
+def _join_wrapped(text: str, nxt: str) -> str:
+    """Join a wrapped line: 'eftir-' + 'farandi' -> 'eftirfarandi', 'Austur-' + 'Atlantshafs'
+    keeps its hyphen, otherwise a space."""
+    if re.search(r"\w-$", text):
+        return text[:-1] + nxt if nxt[:1].islower() else text + nxt
+    return f"{text} {nxt}"
+
+
+def _pdf_rows(path) -> list[dict]:
+    """Physical lines of every page, page headers and footers dropped, with page-relative
+    geometry: {'page', 'x0', 'x1', 'left', 'right', 'size', 'text', 'nr'}."""
+    import fitz
+    rows: list[dict] = []
+    with fitz.open(path) as doc:
+        for pn, page in enumerate(doc):
+            by_y: dict[int, list] = {}
+            for block in page.get_text("dict")["blocks"]:
+                for line in block.get("lines", []):
+                    t = "".join(sp["text"] for sp in line["spans"]).strip()
+                    if not t:
+                        continue
+                    x0, y0, x1, _ = line["bbox"]
+                    size = max(sp["size"] for sp in line["spans"])
+                    by_y.setdefault(round(y0 / 3), []).append((x0, x1, t, size, y0))
+            page_rows = []
+            for key in sorted(by_y):
+                parts = sorted(by_y[key])
+                text = "  ".join(p[2] for p in parts)
+                y0 = min(p[4] for p in parts)
+                nr = _PDF_NR_RE.match(text)
+                if _PDF_FOOT_RE.match(text):
+                    continue
+                if y0 < _PDF_TOP and _PDF_HEAD_RE.match(re.sub(r"\s+", " ", text)):
+                    # The "Nr. 575" label of an advert that starts on this page is kept as
+                    # a marker; running headers are dropped.
+                    if not nr:
+                        continue
+                page_rows.append({"page": pn, "x0": parts[0][0], "x1": parts[-1][1], "text": text,
+                                  "size": max(p[3] for p in parts), "nr": nr.group(1) if nr else None})
+            body = [r for r in page_rows if not r["nr"]]
+            left = min((r["x0"] for r in body), default=0)
+            right = max((r["x1"] for r in body), default=0)
+            for r in page_rows:
+                r["left"], r["right"] = left, right
+            rows += page_rows
+    return rows
+
+
+def _own_advert(rows: list[dict], number: str | None) -> list[dict]:
+    """The rows of the advert numbered `number` (the first one if none is labelled so)."""
+    starts = [i for i, r in enumerate(rows) if r["size"] > _HEADING_SIZE and _DOC_HEADING_RE.match(r["text"])]
+    if not starts:
+        return [r for r in rows if not r["nr"]]
+    segments = []
+    for k, i in enumerate(starts):
+        label = next((rows[j]["nr"] for j in range(i - 1, max(i - 4, -1), -1) if rows[j]["nr"]), None)
+        end = starts[k + 1] if k + 1 < len(starts) else len(rows)
+        segments.append((label, rows[i:end]))
+    chosen = next((seg for label, seg in segments if number and label and label.lstrip("0") == number.lstrip("0")),
+                  segments[0][1])
+    # Drop the next advert's label at the end of the segment.
+    return [r for r in chosen if not r["nr"]]
+
+
+def pdf_lines(path, number: str | None = None) -> list[tuple[str, bool]]:
+    """Logical lines (text, centred) of one advert in a native-text B-deild PDF.
+    A line at paragraph indent opens a paragraph; flush-left and hanging lines continue
+    the paragraph above if its last line ran to the right margin; centred lines stand alone."""
+    rows = _own_advert(_pdf_rows(path), number)
+    indents = [round(r["x0"] - r["left"]) for r in rows if 10 <= r["x0"] - r["left"] <= 30]
+    para_indent = max(set(indents), key=indents.count) if indents else 20
+    out: list[list] = []
+    prev_full = False
+    for r in rows:
+        indent = r["x0"] - r["left"]
+        centre = (r["left"] + r["right"]) / 2
+        centred = indent > 40 and (abs((r["x0"] + r["x1"]) / 2 - centre) < 30 or r["right"] - r["x1"] < 3)
+        full = r["right"] - r["x1"] < 12
+        if centred:
+            out.append([r["text"], True])
+            prev_full = False
+            continue
+        if out and prev_full and not out[-1][1] and abs(indent - para_indent) > 3:
+            out[-1][0] = _join_wrapped(out[-1][0], r["text"])
+        else:
+            out.append([r["text"], False])
+        prev_full = full
+    return [(t, c) for t, c in out]
+
+
+def parse_pdf(path, number: str | None = None) -> dict[str, Any] | None:
+    """The text of regulation `number` ('602') in an official B-deild PDF. None if the
+    file has no text layer."""
+    lines = pdf_lines(path, number)
+    # Drop the document heading ("REGLUGERÐ") and the centred title under it.
+    if lines and _DOC_HEADING_RE.match(lines[0][0]):
+        lines = lines[1:]
+        while lines and lines[0][1] and not _ARTICLE_RE.match(lines[0][0]) and not _CHAPTER_RE.match(lines[0][0]):
+            lines = lines[1:]
+    if len("".join(t for t, _ in lines)) < 50:
+        return None
+    blocks = _Lines()
+    for t, centred in lines:
+        blocks.line(t, centred=centred)
+    provisions, body_text = build(blocks.blocks)
+    return {
+        "origin": "pdf",
+        "title": "",
+        "reg_type": None,
+        "effective_date": None,
+        "published_date": None,
+        "signature_date": None,
+        "repealed": None,
+        "ministry": None,
+        "law_chapters": [],
+        "provisions": provisions,
+        "body_text": body_text,
+        "text_status": None,
+        "pending_amendments": [],
+        "pdf_url": None,
     }

@@ -9,6 +9,7 @@ Text, best first:
                         consolidated / pending)
   2. Stjórnartíðindi    as published (text_status 'original' if amendments are known)
   3. www.reglugerd.is   as published, the old site (same rule)
+  4. the official PDF   as published, for what none of the sites has text for
 A regulation none of them has text for yet is skipped and counted.
 
 Usage:
@@ -41,6 +42,7 @@ from engine.processors.reglugerd_parser import (
     external_id,
     parse_api,
     parse_eplica,
+    parse_pdf,
     parse_stjt,
     sort_key,
     verdict_type,
@@ -122,6 +124,7 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
     stjt_body = _read_json(ROOT / "stjt" / f"{e}.json")
     eplica_meta = _read_json(ROOT / "eplica" / f"{e}.meta.json")
     eplica_html = ROOT / "eplica" / f"{e}.html"
+    pdf_path = ROOT / f"{e}.pdf"
 
     if not isinstance(api_body, dict):
         # Not fetched from api.reglugerd.is yet: it may hold consolidated text, and
@@ -132,6 +135,8 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
         parsed = parse_stjt(stjt_body)
     if parsed is None and eplica_html.exists():
         parsed = parse_eplica(eplica_html.read_text(encoding="utf-8", errors="replace"))
+    if parsed is None and pdf_path.exists():
+        parsed = parse_pdf(pdf_path, name.split("/")[0])
     if parsed is None or not parsed["body_text"].strip():
         return None
 
@@ -146,8 +151,11 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
         or parsed["published_date"] or _date(row.get("publishedDate"))
         or (stjt_meta or {}).get("published_date") or parsed["signature_date"]
     )
+    pdf_url = parsed["pdf_url"] or (stjt_meta or {}).get("pdf_url") or api_body.get("originalDoc")
     if parsed["origin"] == "eplica":
         url = f"https://www.reglugerd.is/reglugerdir/allar/nr/{e}"
+    elif parsed["origin"] == "pdf" and pdf_url:
+        url = pdf_url     # island.is only redirects to an old-site page with no text
     else:
         url = f"https://island.is/reglugerdir/nr/{e}"
     ministry = parsed["ministry"] or (row.get("ministry") or {}).get("name") or (stjt_meta or {}).get("ministry")
@@ -162,7 +170,7 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
         "effective_date": str(parsed["effective_date"] or row.get("effectiveDate") or "") or None,
         "published_date": str(parsed["published_date"] or row.get("publishedDate") or "") or None,
         "signature_date": str(parsed["signature_date"] or "") or None,
-        "pdf_url": parsed["pdf_url"] or (stjt_meta or {}).get("pdf_url"),
+        "pdf_url": pdf_url,
         "amended_by": sorted(amended_by, key=sort_key),
     }
     return {
