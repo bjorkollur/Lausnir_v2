@@ -348,7 +348,7 @@ _TABLE_DESCRIPTIONS = {
     "documents": "Eitt skjal á röð (dómur, úrskurður, ákvörðun, lagakafli). NORM-dálkar + raw_api_data (RAW, stórt JSONB).",
     "passages": "Efnisgreinar skjala, leitareining orðaleitar. (document_id, ordinal) einkvæmt; fts_is er GIN-vísað.",
     "sources": "Heimildir (short_name, display_name). documents.source_id → sources.id.",
-    "document_links": "Tengingar milli skjala (t.d. málskotsbeiðni → Landsréttardómur), relation/confidence/method.",
+    "document_links": "Tengingar milli skjala, relation/confidence/method: áfrýjun (appealed_to/appealed_from, leyfisbeidni_um, leiddi_til_doms), tilvitnanir (cites), og reglugerðir (amends/amended_by, repeals/repealed_by, authorized_by/authorizes: reglugerð → lög).",
     "alembic_version": "Skemaútgáfa (alembic).",
 }
 _TABLE_NOTES = {

@@ -129,7 +129,7 @@ Fyrst eru hrágögnin sótt og vistuð á disk. Síðan er þáttað og flutt in
 | 3 | PDF úr Stjórnartíðindum | Nei (en eðlilegt að bíða) |
 | 4 | Brottfallnar reglugerðir: frá 2001 úr Stjórnartíðindum, eldri af eldri vef | Já, fyrir upptalninguna úr API |
 | 4b | `in_force` í lagasafni og endurheimt þeirra 13 brottföllnu laga. **Lokið 20.11.2026** | Nei |
-| 5 | Tengingar (`amends`, `repealed_by`, `authorized_by`) og `kind: "rg"` í tilvitnunum | Nei |
+| 5 | Tengingar (`amends`, `repealed_by`, `authorized_by`) og reglugerðatilvísanir í `cited_provisions`. **Lokið 26.11.2026**, sjá að neðan | Nei |
 | 6 | Vikuleg sync, framendi (flokkur, síur, borðar) og uppfærsla á `lausnir-leit` í Úrvinnslu | Nei |
 
 ## Ákvarðanir (19.11.2026)
@@ -138,3 +138,16 @@ Fyrst eru hrágögnin sótt og vistuð á disk. Síðan er þáttað og flutt in
 2. **Brottfallin lög og reglugerðir eru geymd** með `in_force = false`, bæði í reglugerðasafni og lagasafni.
 3. **Önnur stjórnvaldsfyrirmæli í B-deild** (gjaldskrár, samþykktir o.fl.) eru ekki hluti af þessu að sinni. Leiðbeiningar um aðgang eru í [stjornartidindi-adgangur.md](stjornartidindi-adgangur.md).
 4. **Leyfi:** beðið eftir svari við beiðni um aðgang að api.reglugerd.is.
+
+## Áfangi 5: útfærsla (26.11.2026)
+
+- **Tengingar:** `scripts/link_reglugerdir.py` (rök í `engine/processors/reglugerd_links.py`) endurbyggir öll reglugerðatengsl eftir hvern innflutning. Hver tenging er vistuð í báðar áttir: `amends`/`amended_by`, `repeals`/`repealed_by` og `authorized_by`/`authorizes` (reglugerð → lög).
+  - Breytingar og brottfall koma úr `history` og `effects` í API-inu og rinfo-reitnum á gamla vefnum.
+  - Lagastoð kemur úr texta reglugerðarinnar („Reglugerð þessi er sett með stoð í … laga nr. X/ÁÁÁÁ“, einnig eldra sniðið „nr. 18 22. apríl 1959“).
+  - Fyrsta keyrsla: 5.774 breytingar, 5.172 brottföll og 13.183 lagastoðir (9.744 reglugerðir), alls 48.258 raðir. 4.892 lagastoðir vísa á lög sem ekki eru í lagasafninu, aðallega brottfallin lög.
+- **Áfrýjunartengsl:** `has_appeal_links` og „Tengd mál“ telja nú aðeins áfrýjunartengslin fjögur, ekki allt annað en `cites`. Reglugerðatengsl koma í `regulation_links` í `/api/document/:id` og birtast sem „Tengd fyrirmæli“. `/api/law/:id` skilar `regulations` („Reglugerðir settar með stoð í lögunum“).
+- **Tilvísanir:** reglugerðatilvísun er vistuð sem `{"rg": "540/2020", "gr": 4, "mgr": 3}` í stað `{"law": …}`. Ekki var notað `kind: "rg"` eins og áætlað var, því JSONB-samanburðurinn (`@>`) í lagaákvæðasíunni gæti þá ekki útilokað reglugerðir frá leit að lögum með sama númeri.
+  - Tegundin ræðst af síðasta lykilorði á undan númerinu.
+  - ESB-gerðir („reglugerð (EB) nr. 261/2004“) haldast `law`, eins og áður.
+  - Leitarsían skilur „4. gr. reglugerðar nr. 540/2020“ og „Rg. 540/2020“.
+  - Í úrtaki 3.000 úrlausna fundust 9.341 reglugerðatilvísanir, og 91% þeirra vísa á reglugerð í safninu.

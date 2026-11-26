@@ -12,6 +12,7 @@ import { DocSearchBar } from "./DocSearchBar";
 import { Markdown } from "./Markdown";
 import { FootnoteList } from "./FootnoteList";
 import { CitationList } from "./CitationList";
+import { RegulationLinks } from "./RegulationLinks";
 import { DocOutline, DocOutlineCompact, type OutlineEntry } from "./DocOutline";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { useScrollMemory } from "../lib/useScrollMemory";
@@ -142,6 +143,7 @@ export function DocPanel({ doc }: { doc: DocumentDetail }) {
     [...citationsOut, ...citedBy].filter((c) => c.also_appeal).map((c) => c.document_id),
   );
   const relatedLinks = doc.appeal_links.filter((l) => !shownAsCitation.has(l.document_id));
+  const regulationLinks = doc.regulation_links ?? [];
   const hasCitations =
     doc.citations_out_total > 0 || doc.cited_by_total > 0 || doc.citations_unresolved_total > 0;
 
@@ -399,9 +401,11 @@ export function DocPanel({ doc }: { doc: DocumentDetail }) {
         {/* Related cases and citations used to sit at the very bottom, past a
             judgment that can run to 40.000 characters. They are navigation, so
             they belong beside the text. */}
-        {(relatedLinks.length > 0 || hasCitations) && (
+        {(relatedLinks.length > 0 || regulationLinks.length > 0 || hasCitations) && (
           <aside className="min-w-0 lg:border-l lg:border-border lg:pl-8">
             <div className="lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
+              <RegulationLinks links={regulationLinks} />
+
               {relatedLinks.length > 0 && (
                 <section className="mb-8">
                   <h2 className="mb-3 text-micro font-medium uppercase tracking-[0.12em] text-ink-faint">

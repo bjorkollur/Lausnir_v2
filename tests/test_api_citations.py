@@ -4,6 +4,7 @@ actually issued, so a swapped direction or a dropped filter fails loudly rather
 than quietly consuming the next scripted result.
 """
 import inspect
+import re
 import uuid
 from datetime import date
 
@@ -349,11 +350,13 @@ async def test_appeal_links_query_excludes_cites():
 
 
 def test_search_projections_exclude_cites_from_has_appeal_links():
-    """Both result projections: a cited (or citing) document is not thereby
-    'tengt' — has_appeal_links stays about appeal relations only."""
+    """Both result projections: a cited (or citing) document, or a regulation with
+    amendments, is not thereby 'tengt' — has_appeal_links counts the appeal
+    relations and nothing else."""
     for fn in (q.search_documents, passage_search.search_by_passages):
         src = " ".join(inspect.getsource(fn).split())
         start = src.index("EXISTS (SELECT 1 FROM document_links dl")
         clause = src[start:src.index("AS has_appeal_links", start)]
-        assert "dl.relation <> 'cites'" in clause, f"{fn.__name__}: cites leaks into has_appeal_links"
+        listed = set(re.search(r"dl\.relation IN \(([^)]*)\)", clause).group(1).replace("'", "").replace(" ", "").split(","))
+        assert listed == set(q.APPEAL_RELATIONS), f"{fn.__name__}: has_appeal_links counts {listed}"
         assert "AS cited_by_count" in src, f"{fn.__name__}: missing cited_by_count"

@@ -42,7 +42,7 @@ _PROVISION_RE = re.compile(
     r'(?P<gr_a>\d+)\.\s*gr\.'                        # article number (required)
     r'(?:\s*(?P<sfx_a>[a-záðéíóúýþæö])\.)?'         # optional suffix letter
     r'(?:\s*(?P<mgr_a2>\d+)\.\s*mgr\.)?'            # optional: mgr after gr
-    r'(?:\s+\w+){0,6}?'                              # 0-6 words (compound law name, non-greedy)
+    r'(?:\s+\(?\w+\)?){0,6}?'                        # 0-6 words (compound law name, "(EB)"; non-greedy)
     r'\s*(?:laga?|lögum|reglugerðar?)?\s*'          # optional law keyword
     r'(?:nr\.\s*)?'                                  # optional "nr."
     r'(?P<law_a>\d+/\d{4})'                          # law number (required)
@@ -92,6 +92,7 @@ def _build_provision_filter(
     gr: int | None,
     sfx: str | None,
     mgr: int | None,
+    kind: str = "law",
 ) -> tuple[str, dict]:
     """Build a JSONB containment WHERE fragment for provision search.
 
@@ -101,9 +102,12 @@ def _build_provision_filter(
     - mgr included if provided (only meaningful when gr is also provided)
     - sfx included if provided (only meaningful when gr is also provided)
 
+    `kind` 'rg' looks the number up among regulation citations, which
+    provision_extractor keys "rg" instead of "law".
+
     Returns (sql_fragment, params_dict) where sql_fragment uses :prov_filter.
     """
-    obj: dict = {"law": law}
+    obj: dict = {kind: law}
     if gr is not None:
         obj["gr"] = gr
         if sfx is not None:
@@ -118,12 +122,13 @@ def _build_provision_filter(
 
 def _resolve_provision_filter(provision: str) -> tuple[str, dict] | None:
     """Parse provision string and return (sql_frag, params) or None."""
+    kind = reference_kind(provision)
     parsed = parse_provision_query(provision)
     if parsed:
-        return _build_provision_filter(*parsed)
+        return _build_provision_filter(*parsed, kind=kind)
     bare = re.search(r'\b(\d+/\d{4})\b', provision)
     if bare:
-        return _build_provision_filter(bare.group(1), None, None, None)
+        return _build_provision_filter(bare.group(1), None, None, None, kind=kind)
     return None
 
 
@@ -148,6 +153,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engine.config.source_groups import resolve_scope
+from engine.processors.provision_extractor import reference_kind
+from engine.processors.reglugerd_links import REGULATION_RELATIONS
 from engine.config.sources import JOURNAL_SOURCES, get_config
 from engine.database.models import Document
 from engine.processors.citation_resolver import norm_case_number
@@ -571,10 +578,11 @@ async def search_documents(
                -- judgment's side would flag the judgment as having an appeal
                -- chain it is not part of; the detail query likewise follows only
                -- from_doc_id, so the judgment never lists the petition either.
-               -- 'cites' is excluded on both sides: a citation is not an appeal
-               -- relation, and the reader lists it under its own heading.
+               -- Only appeal relations count: a citation ('cites') or a regulation
+               -- link (amends, authorized_by, ...) is not an appeal chain, and the
+               -- reader lists each under its own heading.
                EXISTS (SELECT 1 FROM document_links dl
-                       WHERE dl.relation <> 'cites'
+                       WHERE dl.relation IN ('appealed_to', 'appealed_from', 'leyfisbeidni_um', 'leiddi_til_doms')
                          AND (dl.from_doc_id = d.id
                            OR (dl.to_doc_id = d.id AND dl.relation <> 'leyfisbeidni_um'))) AS has_appeal_links
         FROM hits
@@ -970,7 +978,8 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         SELECT dl.relation, dl.confidence, dl.method,
                other.id AS other_id, other.case_number AS other_case,
                other.court AS other_court, other.document_date AS other_date,
-               other.verdict_type AS other_verdict, os.short_name AS other_source
+               other.verdict_type AS other_verdict, os.short_name AS other_source,
+               other.summary AS other_title, other.in_force AS other_in_force
         FROM document_links dl
         JOIN documents other ON other.id = dl.to_doc_id
         JOIN sources os ON os.id = other.source_id
@@ -978,8 +987,23 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         ORDER BY other.document_date
     """), {"id": did})).mappings().all()
 
+    # Regulation links (amends, repealed_by, authorized_by, ...) go in their own list:
+    # they are not appeal relations, and the reader shows them as such.
     appeal_links = []
+    regulation_links = []
     for L in links:
+        if L["relation"] in REGULATION_RELATIONS:
+            regulation_links.append({
+                "relation": L["relation"],
+                "document_id": str(L["other_id"]),
+                "source": L["other_source"],
+                "is_law": L["other_source"].startswith("lagasafn_"),
+                "case_number": L["other_case"],
+                "title": L["other_title"],
+                "document_date": L["other_date"].isoformat() if L["other_date"] else None,
+                "in_force": L["other_in_force"],
+            })
+            continue
         appeal_links.append({
             "relation": L["relation"],
             "confidence": L["confidence"],
@@ -1059,6 +1083,7 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         "status_note": status_note(row.get("in_force"), row.get("text_status"), row.get("pending_amendments")),
         "journal": _journal_block(cfg, row),
         "appeal_links": appeal_links,
+        "regulation_links": regulation_links,
         "citations_out": out["items"],
         "citations_out_total": out["total"],
         "cited_by": incoming["items"],

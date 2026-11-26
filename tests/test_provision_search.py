@@ -94,3 +94,23 @@ def test_parse_bare_law_returns_none():
 
 def test_parse_empty_returns_none():
     assert parse_provision_query("") is None
+
+
+# ── Regulations (cited_provisions key "rg") ───────────────────────────────────
+import json
+
+from engine.search.queries import _resolve_provision_filter
+
+
+def test_regulation_provision_filter_uses_rg_key():
+    frag, params = _resolve_provision_filter("2. mgr. 4. gr. reglugerðar nr. 540/2020")
+    assert json.loads(params["prov_filter"]) == [{"rg": "540/2020", "gr": 4, "mgr": 2}]
+    _, params = _resolve_provision_filter("Rg. 540/2020")
+    assert json.loads(params["prov_filter"]) == [{"rg": "540/2020"}]
+
+
+def test_law_and_eu_provision_filter_keep_law_key():
+    _, params = _resolve_provision_filter("4. gr. laga nr. 540/2020")
+    assert json.loads(params["prov_filter"]) == [{"law": "540/2020", "gr": 4}]
+    _, params = _resolve_provision_filter("7. gr. reglugerðar (EB) nr. 261/2004")
+    assert json.loads(params["prov_filter"]) == [{"law": "261/2004", "gr": 7}]

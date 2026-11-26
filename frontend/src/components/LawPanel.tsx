@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowSquareOutIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import type { LawDetail, Provision } from "../api/types";
+import { LawRegulations } from "./RegulationLinks";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { formatIcelandicDate } from "../lib/formatDate";
 import { cleanLawTitle } from "../lib/lawTitle";
@@ -149,6 +150,8 @@ export function LawPanel({ law }: { law: LawDetail }) {
           ) : (
             <p className="py-8 text-body text-ink-soft">Engar greinar fundust í þessum lögum.</p>
           )}
+
+          <LawRegulations regulations={law.regulations ?? []} />
         </article>
       </div>
     </div>

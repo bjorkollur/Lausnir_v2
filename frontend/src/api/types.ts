@@ -36,6 +36,20 @@ export interface SourcesResponse { catalog: CatalogNode[]; sources: SourceFlat[]
 export type LinkRelation =
   | "appealed_to" | "appealed_from" | "leyfisbeidni_um" | "leiddi_til_doms" | "cites"
   | (string & {});
+/** A link between regulations, or between a regulation and an act (GET /api/document/:id). */
+export type RegulationRelation =
+  | "amends" | "amended_by" | "repeals" | "repealed_by" | "authorized_by" | "authorizes";
+export interface RegulationLink {
+  relation: RegulationRelation; document_id: string; source: string;
+  /** The other end is an act in lagasafn (opens on /log/:id), not a regulation. */
+  is_law: boolean;
+  case_number: string | null; title: string | null; document_date: string | null; in_force: boolean | null;
+}
+/** A regulation made under an act (GET /api/law/:id). */
+export interface LawRegulation {
+  document_id: string; case_number: string | null; title: string | null;
+  document_date: string | null; in_force: boolean | null;
+}
 export interface AppealLink { relation: LinkRelation; confidence: number | null; method: string | null; document_id: string; source: string; urlausn: string; }
 /** One resolved case-to-case citation, in either direction. */
 export interface CitationRef {
@@ -57,6 +71,8 @@ export interface DocumentDetail {
   verdict_type: string | null; instance_tier: number | null; case_type: string | null;
   plaintiffs: Party[]; defendants: Party[]; keywords: string[]; summary: string | null;
   body_text: string | null; lower_body_text: string | null; appeal_links: AppealLink[];
+  /** Regulations only: amendments, repeals and the acts it is made under. */
+  regulation_links?: RegulationLink[];
   markdown: string | null;
   /** First page of the cases this document cites, and the full count. */
   citations_out: CitationRef[]; citations_out_total: number;
@@ -120,4 +136,6 @@ export interface LawDetail {
   kafli: number;
   kafli_label: string;
   provisions: Provision[];
+  /** Regulations made under this act, in force first. */
+  regulations?: LawRegulation[];
 }

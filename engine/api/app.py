@@ -281,6 +281,14 @@ async def get_law(
 
     kafli_num = int(src.short_name.split("_")[1])  # "lagasafn_01" → 1
 
+    # Regulations made under this act (scripts/link_reglugerdir.py), in force first.
+    regs = (await session.execute(text("""
+        SELECT r.id, r.case_number, r.summary, r.document_date, r.in_force
+        FROM document_links dl JOIN documents r ON r.id = dl.to_doc_id
+        WHERE dl.from_doc_id = :id AND dl.relation = 'authorizes'
+        ORDER BY r.in_force DESC NULLS LAST, r.document_date DESC NULLS LAST
+    """), {"id": orm.id})).mappings().all()
+
     return {
         "id": str(orm.id),
         "case_number": orm.case_number,
@@ -291,6 +299,12 @@ async def get_law(
         "kafli": kafli_num,
         "kafli_label": src.display_name,
         "provisions": orm.provisions or [],
+        "regulations": [
+            {"document_id": str(r["id"]), "case_number": r["case_number"], "title": r["summary"],
+             "document_date": r["document_date"].isoformat() if r["document_date"] else None,
+             "in_force": r["in_force"]}
+            for r in regs
+        ],
     }
 
 

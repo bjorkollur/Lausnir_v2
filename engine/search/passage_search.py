@@ -421,10 +421,11 @@ async def search_by_passages(
                bp.id AS passage_id, bp.layer, bp.section_kind, bp.section_path,
                bp.para_from, bp.para_to, bp.page_from, bp.page_to, bp.ordinal,
                ts_headline('simple', bp.text, {snippet_query}, {_HEADLINE_OPTS}) AS snippet,
-               -- 'cites' is excluded on both sides: a citation is not an appeal
-               -- relation, and the reader lists it under its own heading.
+               -- Only appeal relations count: a citation ('cites') or a regulation
+               -- link (amends, authorized_by, ...) is not an appeal chain, and the
+               -- reader lists each under its own heading.
                EXISTS (SELECT 1 FROM document_links dl
-                       WHERE dl.relation <> 'cites'
+                       WHERE dl.relation IN ('appealed_to', 'appealed_from', 'leyfisbeidni_um', 'leiddi_til_doms')
                          AND (dl.from_doc_id = d.id
                            OR (dl.to_doc_id = d.id AND dl.relation <> 'leyfisbeidni_um'))) AS has_appeal_links,
                -- 'cites' is one-way (citing → cited), so this is exactly the
