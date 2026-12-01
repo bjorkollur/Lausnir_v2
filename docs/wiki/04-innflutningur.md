@@ -194,6 +194,7 @@ Söfnun og innflutningur eru aðskilin. `fetch_reglugerdir.py` skrifar aðeins �
    - Svar sem hefur breyst kemur í stað þess eldra, sem er geymt í `api/history/{id}.{dags}.json`.
    - Auglýsingar ársins í Stjórnartíðindum (í janúar líka fyrra árs) og PDF nýrra reglugerða.
 2. `import_reglugerdir.py`: allar reglugerðir. Þær sem detta af gildandi listanum fá `in_force = false`.
+   - **API-ið er á eftir Stjórnartíðindum.** Það hefur engu bætt við síðan 20.10.2026. Reglugerð sem Stjórnartíðindi birtu eftir nýjustu reglugerðina á skrá API-sins kemur inn með birtum texta og telst gildandi (`stjt_lag_rows`). Þegar API-ið nær henni tekur texti þess við. Tengsl slíkra reglugerða við aðrar reglugerðir (`amends`) koma ekki fyrr en þá, því þau eru lesin úr API-inu.
 3. `link_reglugerdir.py`: tengslin (`amends`, `repeals`, `authorized_by`) byggð upp aftur.
 4. `backfill_cited_provisions.py --source reglugerdir`.
 
