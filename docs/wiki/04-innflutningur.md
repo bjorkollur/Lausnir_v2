@@ -180,6 +180,25 @@ Hver kafli (1–48) er sín eigin „heimild" (`lagasafn_01` … `lagasafn_48`).
   - Á eftir þarf `backfill_passages.py` (fyrir ný og breytt lög) og `backfill_fts_is.py`. Sync tilgreinir hvort þarf.
   - Úr möppu af HTML-skrám (t.d. niðurhalaðri útgáfu): þjappaðu fyrst í zip (`cd mappa && zip -qr /tmp/l.zip .`) og keyrðu með `--zip-file`.
 
+### Reglugerðir
+
+Söfnun og innflutningur eru aðskilin. `fetch_reglugerdir.py` skrifar aðeins á disk (`{RAW_DIR}/reglugerdir/`), og `import_reglugerdir.py` les allt af disknum í hvert sinn (~2 mín). Áætlunin og saga söfnunarinnar eru í `docs/reglugerdir-aaetlun.md`.
+
+**Bil milli beiðna er skilyrði leyfisins:** api.reglugerd.is 5 s, www.reglugerd.is 5,5 s, Stjórnartíðindi 1 s. Aldrei fleiri en ein keyrsla á hvern hýsil í einu.
+
+**Vikuleg samstilling:** `update_all.py --only reglugerdir` (eða í heildarkeyrslunni) keyrir `sync_reglugerdir.py`:
+1. `fetch_reglugerdir.py sync`:
+   - Listi gildandi reglugerða sóttur aftur. Sá fyrri er geymdur í `catalog/history/`. Ef nýi listinn er meira en 5% styttri er hætt, því það er brotið svar en ekki brottfall.
+   - `/regulations/newest` lesið þar til tvær síður í röð hafa ekkert nýtt.
+   - API-ið spurt um: nýjar reglugerðir; þær sem nýju reglugerðirnar breyta eða fella brott (`effects`); gildandi reglugerðir með ófærðar breytingar (`pending`); nýlegar (90 dagar) sem API-ið hefur ekki enn texta fyrir; og fjórðung hinna gildandi án API-texta (dreift eftir númeri, svo hver kemur aftur á fjögurra vikna fresti). Samtals ~550 beiðnir, ~50 mín.
+   - Svar sem hefur breyst kemur í stað þess eldra, sem er geymt í `api/history/{id}.{dags}.json`.
+   - Auglýsingar ársins í Stjórnartíðindum (í janúar líka fyrra árs) og PDF nýrra reglugerða.
+2. `import_reglugerdir.py`: allar reglugerðir. Þær sem detta af gildandi listanum fá `in_force = false`.
+3. `link_reglugerdir.py`: tengslin (`amends`, `repeals`, `authorized_by`) byggð upp aftur.
+4. `backfill_cited_provisions.py --source reglugerdir`.
+
+Síðan sér `update_all.py` um `fts_is`, efnisgreinar og tilvitnanir eins og fyrir aðrar heimildir.
+
 ### Stjornarradid
 
 `sync_stjornarradid.py` + `import_stjornarradid.py --source X [--cid N]`. Ein sameiginleg skripta fyrir ~17 ráðuneytis-/nefndarheimildir sem allar deila sama vefkerfi. Merktar með `stjornarradid_source=True` í `SourceConfig`.

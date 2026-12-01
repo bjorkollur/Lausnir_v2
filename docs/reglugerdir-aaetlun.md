@@ -113,6 +113,9 @@ Fyrst eru hrágögnin sótt og vistuð á disk. Síðan er þáttað og flutt in
 
 ## Sync (vikulega)
 
+Útfært 30.11.2026 (`fetch_reglugerdir.py sync` + `sync_reglugerdir.py`). Frávik frá drögunum hér að neðan: lið 3 er stýrt af `effects` nýrra reglugerða, því skráin yfir gildandi reglugerðir ber ekki `lastAmendDate`. Liður 4 er leystur með því að spyrja API-ið aftur um gildandi reglugerðir án texta, fjórðung þeirra í viku, í stað þess að spyrja eldri vefinn.
+
+
 1. `/regulations/newest`, flett þar til komið er að þekktum reglugerðum: nýjar reglugerðir.
 2. `/regulations/all/current/minimal` borið saman við `in_force`: nýbrottfallnar fá `in_force = false` (ekki eytt).
 3. Sótt aftur: allar með `text_status` `pending` eða `original`, og þær sem hafa nýrri `lastAmendDate`.
@@ -130,7 +133,8 @@ Fyrst eru hrágögnin sótt og vistuð á disk. Síðan er þáttað og flutt in
 | 4 | Brottfallnar reglugerðir: frá 2001 úr Stjórnartíðindum, eldri af eldri vef | Já, fyrir upptalninguna úr API |
 | 4b | `in_force` í lagasafni og endurheimt þeirra 13 brottföllnu laga. **Lokið 20.11.2026** | Nei |
 | 5 | Tengingar (`amends`, `repealed_by`, `authorized_by`) og reglugerðatilvísanir í `cited_provisions`. **Lokið 26.11.2026**, sjá að neðan | Nei |
-| 6 | Vikuleg sync, framendi (flokkur, síur, borðar) og uppfærsla á `lausnir-leit` í Úrvinnslu | Nei |
+| 6a | Vikuleg sync. **Lokið 30.11.2026**: `scripts/sync_reglugerdir.py`, keyrð af `update_all.py`; sjá `docs/wiki/04-innflutningur.md` § Reglugerðir | Nei |
+| 6b | Framendi (flokkur, síur, borðar) og uppfærsla á `lausnir-leit` í Úrvinnslu | Nei |
 
 ## Ákvarðanir (19.11.2026)
 

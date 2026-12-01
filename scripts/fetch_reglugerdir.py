@@ -20,6 +20,8 @@ Layout under {RAW_DIR}/reglugerdir/:
   eplica/{0540-2020}.meta.json status / redirect target of that request
   {0540-2020}.pdf              official PDF from Stjórnartíðindi
   errors/{step}.jsonl          failed requests, retried on the next run
+  api/history/{id}.{day}.json  an API answer the weekly sync replaced with a newer one
+  catalog/history/             earlier lists of regulations in force
 
 Usage:
     uv run python scripts/fetch_reglugerdir.py catalog      # ~490 requests, ~45 min
@@ -28,6 +30,7 @@ Usage:
     uv run python scripts/fetch_reglugerdir.py eplica       # after api + stjt
     uv run python scripts/fetch_reglugerdir.py pdf          # after api + stjt
     uv run python scripts/fetch_reglugerdir.py status       # counts, no requests
+    uv run python scripts/fetch_reglugerdir.py sync         # weekly; see scripts/sync_reglugerdir.sh
 """
 from __future__ import annotations
 
@@ -37,6 +40,7 @@ import logging
 import re
 import sys
 import time
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -63,7 +67,7 @@ log = logging.getLogger("fetch_reglugerdir")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
-from engine.processors.reglugerd_parser import external_id as ext_id, sort_key  # noqa: E402
+from engine.processors.reglugerd_parser import case_number, external_id as ext_id, sort_key  # noqa: E402
 
 
 class Host:
@@ -231,28 +235,39 @@ def step_stjt(limit: int | None) -> None:
         for year in range(2001, int(time.strftime("%Y")) + 1):
             if year in done_years:
                 continue
-            page, items = 1, []
-            while True:
-                resp = host.get(
-                    f"{STJT_API}/adverts-lean?department=b-deild&type=b-deild-reglugerd"
-                    f"&year={year}&pageSize=100&page={page}&sortBy=publicationDate&direction=asc"
-                )
-                if resp is None or resp.status_code != 200:
-                    sys.exit(f"stjt: listing failed for {year} page {page}; rerun to resume")
-                body = resp.json()
-                items += body["adverts"]
-                if page >= body["paging"]["totalPages"]:
-                    break
-                page += 1
-            total = body["paging"]["totalItems"]
-            if total > 10_000 or len({a["id"] for a in items}) != total:
-                sys.exit(f"stjt: {year} listed {len({a['id'] for a in items})} of {total}; stopping")
+            items = list_stjt_year(host, year)
             with open(out, "a", encoding="utf-8") as f:
                 for item in items:
                     f.write(json.dumps({**item, "_year": year}, ensure_ascii=False) + "\n")
-            log.info(f"stjt listing: {year}: {total}")
+            log.info(f"stjt listing: {year}: {len(items)}")
         (CATALOG / "stjt.complete").write_text(time.strftime("%Y-%m-%d"))
+    fetch_stjt_adverts(host, limit)
 
+
+def list_stjt_year(host: Host, year: int) -> list[dict]:
+    """Every B-deild REGLUGERÐ advert of one year."""
+    page, items = 1, []
+    while True:
+        resp = host.get(
+            f"{STJT_API}/adverts-lean?department=b-deild&type=b-deild-reglugerd"
+            f"&year={year}&pageSize=100&page={page}&sortBy=publicationDate&direction=asc"
+        )
+        if resp is None or resp.status_code != 200:
+            sys.exit(f"stjt: listing failed for {year} page {page}; rerun to resume")
+        body = resp.json()
+        items += body["adverts"]
+        if page >= body["paging"]["totalPages"]:
+            break
+        page += 1
+    total = body["paging"]["totalItems"]
+    if total > 10_000 or len({a["id"] for a in items}) != total:
+        sys.exit(f"stjt: {year} listed {len({a['id'] for a in items})} of {total}; stopping")
+    return items
+
+
+def fetch_stjt_adverts(host: Host, limit: int | None) -> None:
+    """Fetch every listed advert not on disk yet."""
+    out = CATALOG / "stjt.jsonl"
     adverts = read_jsonl(out)
     todo = []
     for a in adverts:
@@ -412,6 +427,197 @@ def step_pdf(limit: int | None) -> None:
             log.info(f"pdf: {i}/{len(todo)}")
 
 
+# ── weekly sync ────────────────────────────────────────────────────────────────
+# A regulation in force that api.reglugerd.is has no text for (it redirects to the
+# old site) is asked again once every this many weeks; the ~1.300 of them are spread
+# evenly over the weeks by their number, so no week carries them all.
+NO_TEXT_RECHECK_WEEKS = 4
+# A newly published one is asked every week until the API has its text.
+NEW_RECHECK_DAYS = 90
+# A list of regulations in force much shorter than the last one is a broken answer,
+# not a wave of repeals.
+CURRENT_MIN_FRACTION = 0.95
+NEWEST_KNOWN_PAGES = 2
+
+
+def effect_targets(body: dict) -> set[str]:
+    """Regulations an API body says this one amended or repealed ('540/2020')."""
+    out = set()
+    for e in body.get("effects") or []:
+        if e.get("effect") in ("amend", "repeal") and e.get("name"):
+            try:
+                out.add(case_number(e["name"]))
+            except ValueError:
+                pass
+    return out
+
+
+def refetch_candidates(current: set[str], rows: dict[str, dict], api_dir: Path, now: float) -> list[str]:
+    """Regulations in force whose API answer may have changed since it was fetched:
+    consolidation still pending (every week), no text yet and newly published (every
+    week), no text and this regulation's turn in the NO_TEXT_RECHECK_WEEKS rotation."""
+    turn = int(now // (7 * 86400)) % NO_TEXT_RECHECK_WEEKS
+    pending, fresh, stale = [], [], []
+    for name in sorted(current, key=sort_key):
+        path = api_dir / f"{ext_id(name)}.json"
+        if not path.exists():
+            continue                          # new; fetched as such
+        try:
+            body = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            stale.append(name)
+            continue
+        if "redirectUrl" not in body and body.get("text"):
+            if any(h.get("status") == "pending" for h in body.get("history") or []):
+                pending.append(name)
+            continue
+        published = (rows.get(name) or {}).get("publishedDate") or ""
+        if published and published >= time.strftime("%Y-%m-%d", time.localtime(now - NEW_RECHECK_DAYS * 86400)):
+            fresh.append(name)
+        elif zlib.crc32(name.encode()) % NO_TEXT_RECHECK_WEEKS == turn:
+            stale.append(name)
+    return pending + fresh + stale
+
+
+def store_api(path: Path, content: bytes, day: str) -> bool:
+    """Write an API answer. If it differs from the one on disk, the old one is kept as
+    api/history/{id}.{day}.json (RAW is never thrown away). True if it changed."""
+    if path.exists():
+        old = path.read_bytes()
+        try:
+            same = json.loads(old) == json.loads(content)
+        except ValueError:
+            same = old == content
+        if same:
+            return False
+        write_atomic(path.parent / "history" / f"{path.stem}.{day}.json", old)
+    write_atomic(path, content)
+    return True
+
+
+def _normalise(name: str) -> str | None:
+    try:
+        return case_number(name)
+    except ValueError:
+        return None
+
+
+def step_sync(limit: int | None) -> None:
+    """Weekly: new regulations, the list in force, changed consolidations, new
+    Stjórnartíðindi adverts and their PDFs. Writes only to disk; import after."""
+    day = time.strftime("%Y-%m-%d")
+    host = Host(5.0)
+
+    # 1. The list in force. Repeals show up as names that drop out of it.
+    resp = host.get(f"{REG_API}/regulations/all/current/minimal")
+    if resp is None or resp.status_code != 200:
+        sys.exit("sync: could not fetch the list of regulations in force")
+    new_current = resp.json()
+    old_path = CATALOG / "current.json"
+    old_current = json.loads(old_path.read_text()) if old_path.exists() else []
+    if len(new_current) < CURRENT_MIN_FRACTION * len(old_current):
+        sys.exit(f"sync: {len(new_current)} in force against {len(old_current)} last time; stopping")
+    old_names = {_normalise(r["name"]) for r in old_current}
+    new_names = {_normalise(r["name"]) for r in new_current}
+    if old_current:
+        write_atomic(CATALOG / "history" / f"current.{day}.json", old_path.read_bytes())
+    write_atomic(old_path, resp.content)
+    log.info(f"sync: {len(new_names)} in force; {len(new_names - old_names)} new to the list, "
+             f"{len(old_names - new_names)} dropped out")
+
+    # 2. Newly published: page through /regulations/newest until pages hold nothing new.
+    out = CATALOG / "newest.jsonl"
+    seen = {_normalise(r["name"]) for r in read_jsonl(out)} | {
+        _normalise(r["name"]) for r in read_jsonl(CATALOG / "search_years.jsonl")}
+    added, known_pages, page = [], 0, 1
+    while known_pages < NEWEST_KNOWN_PAGES:
+        resp = host.get(f"{REG_API}/regulations/newest?page={page}")
+        if resp is None or resp.status_code != 200:
+            sys.exit(f"sync: newest page {page} failed")
+        body = resp.json()
+        fresh = [item for item in body["data"] if _normalise(item["name"]) not in seen]
+        known_pages = 0 if fresh else known_pages + 1
+        for item in fresh:
+            seen.add(_normalise(item["name"]))
+            added.append({**item, "_page": None, "_synced": day})
+        if page >= body["totalPages"]:
+            break
+        page += 1
+    with open(out, "a", encoding="utf-8") as f:
+        for item in added:
+            f.write(json.dumps(item, ensure_ascii=False) + "\n")
+    log.info(f"sync: {len(added)} newly published (read {page} pages of newest)")
+
+    # 3. api.reglugerd.is: new ones first, then what they amended or repealed, then
+    #    the in-force ones whose answer may have changed.
+    rows, _ = _catalog_rows()
+    api_dir = ROOT / "api"
+    new = [n for n in sorted(new_names | {_normalise(r["name"]) for r in added}, key=sort_key)
+           if n and not (api_dir / f"{ext_id(n)}.json").exists()]
+    queue = list(dict.fromkeys(new))
+    if limit:
+        queue = queue[:limit]
+    stats = {"fetched": 0, "changed": 0, "failed": 0}
+
+    def fetch(name: str) -> dict | None:
+        e = ext_id(name)
+        resp = host.get(f"{REG_API}/regulation/{e}/current")
+        if resp is None or resp.status_code not in (200, 500):
+            log_error("api", name, str(resp and resp.status_code))
+            stats["failed"] += 1
+            return None
+        stats["fetched"] += 1
+        stats["changed"] += store_api(api_dir / f"{e}.json", resp.content, day)
+        try:
+            return resp.json()
+        except ValueError:
+            return None
+
+    targets: list[str] = []
+    for name in queue:
+        body = fetch(name)
+        if isinstance(body, dict):
+            targets += sorted(effect_targets(body), key=sort_key)
+    done = set(queue)
+    rest = [n for n in dict.fromkeys(targets + refetch_candidates(new_names, rows, api_dir, time.time()))
+            if n not in done]
+    if limit:
+        rest = rest[:max(0, limit - len(queue))]
+    log.info(f"sync: api: {len(queue)} new, {len(rest)} to ask again (~{len(rest) * 5.3 / 60:.0f} min)")
+    for i, name in enumerate(rest, 1):
+        fetch(name)
+        if i % 100 == 0:
+            log.info(f"sync: api: {i}/{len(rest)}")
+    log.info(f"sync: api: {stats}")
+
+    # 4. Stjórnartíðindi: this year's adverts (and last year's in January).
+    stjt = Host(1.0)
+    years = [int(day[:4])] + ([int(day[:4]) - 1] if day[5:7] == "01" else [])
+    known = {r["id"] for r in read_jsonl(CATALOG / "stjt.jsonl")}
+    with open(CATALOG / "stjt.jsonl", "a", encoding="utf-8") as f:
+        for year in years:
+            items = [a for a in list_stjt_year(stjt, year) if a["id"] not in known]
+            for item in items:
+                f.write(json.dumps({**item, "_year": year}, ensure_ascii=False) + "\n")
+            log.info(f"sync: stjt {year}: {len(items)} new adverts")
+    fetch_stjt_adverts(stjt, None)
+
+    # 5. Official PDFs of anything new.
+    step_pdf(None)
+    log.info("sync: done. Next: import_reglugerdir.py, link_reglugerdir.py and the backfills "
+             "(scripts/sync_reglugerdir.sh runs them all)")
+
+
+def _catalog_rows() -> tuple[dict[str, dict], set[str]]:
+    rows: dict[str, dict] = {}
+    for r in read_jsonl(CATALOG / "search_years.jsonl") + read_jsonl(CATALOG / "newest.jsonl"):
+        n = _normalise(r["name"])
+        if n:
+            rows[n] = r
+    current = {_normalise(r["name"]) for r in json.loads((CATALOG / "current.json").read_text())}
+    return rows, current
+
+
 def step_status() -> None:
     n_catalog = len({r["name"] for r in read_jsonl(CATALOG / "newest.jsonl")}
                     | {r["name"] for r in read_jsonl(CATALOG / "search_years.jsonl")})
@@ -430,7 +636,7 @@ def step_status() -> None:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["catalog", "api", "stjt", "eplica", "pdf", "status"])
+    ap.add_argument("step", choices=["catalog", "api", "stjt", "eplica", "pdf", "sync", "status"])
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
     CATALOG.mkdir(parents=True, exist_ok=True)
@@ -444,5 +650,7 @@ if __name__ == "__main__":
         step_eplica(args.limit)
     elif args.step == "pdf":
         step_pdf(args.limit)
+    elif args.step == "sync":
+        step_sync(args.limit)
     else:
         step_status()

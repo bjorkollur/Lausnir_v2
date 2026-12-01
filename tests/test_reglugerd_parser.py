@@ -358,3 +358,41 @@ def test_assemble_falls_back_to_pdf(tmp_path, monkeypatch):
     assert d["raw_api_data"]["origin"] == "pdf" and d["url"] == url
     assert d["provisions"][0]["num"] == 1 and d["text_status"] == "unamended"
     assert d["summary"] == "Reglugerð um breytingu á reglugerð nr. 456/1994."
+
+
+def test_stjt_lag_rows_takes_only_what_is_newer_than_the_api():
+    import scripts.import_reglugerdir as imp
+    rows = {"1107/2026": {"name": "1107/2026", "publishedDate": "2026-10-20"},
+            "1/2001": {"name": "1/2001", "publishedDate": "2001-01-05"}}
+
+    def advert(full, day, title="REGLUGERÐ um x."):
+        return {"publicationNumber": {"full": full}, "publicationDate": f"{day}T15:47:31.137Z", "title": title}
+
+    lag = imp.stjt_lag_rows(rows, [
+        advert("1312/2026", "2026-11-30"),
+        advert("1107/2026", "2026-11-30"),     # known to the API: not replaced
+        advert("1100/2026", "2026-10-20"),     # same day as the newest the API lists: API's call
+        advert("5/2002", "2002-02-01"),        # old, unknown to the API: left out as before
+        advert(None, "2026-11-30"),
+    ])
+    assert list(lag) == ["1312/2026"]
+    assert lag["1312/2026"]["_stjt_only"] and lag["1312/2026"]["publishedDate"] == "2026-11-30"
+    assert imp.stjt_lag_rows({}, [advert("1312/2026", "2026-11-30")]) == {}
+
+
+def test_assemble_stjt_only_needs_no_api_answer(tmp_path, monkeypatch):
+    import scripts.import_reglugerdir as imp
+    monkeypatch.setattr(imp, "ROOT", tmp_path)
+    for d in ("api", "stjt", "eplica"):
+        (tmp_path / d).mkdir()
+    words = " ".join(["Reglugerð þessi gildir um úðabrúsa sem ætlaðir eru til notkunar."] * 5)
+    html = '<h3 class="article__title">\n1.\ngr.\n</h3>\n<p>\n' + words + "\n</p>"
+    (tmp_path / "stjt" / "1312-2026.json").write_text(json.dumps({"advert": {
+        "title": "REGLUGERÐ um úðabrúsa.", "publicationDate": "2026-11-30T15:47:50.927Z",
+        "document": {"html": html, "pdfUrl": "https://adverts.stjornartidindi.is/B_nr_1312_2026.pdf"}}}),
+        encoding="utf-8")
+    row = {"name": "1312/2026", "publishedDate": "2026-11-30", "_stjt_only": True}
+    d = imp.assemble("1312/2026", row, True, set())
+    assert d["raw_api_data"]["origin"] == "stjt" and d["in_force"] is True
+    assert d["text_status"] == "unamended" and d["document_date"].isoformat() == "2026-11-30"
+    assert imp.assemble("1312/2026", {"name": "1312/2026"}, True, set()) is None   # API's call otherwise

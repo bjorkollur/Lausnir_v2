@@ -84,7 +84,35 @@ def load_catalog() -> tuple[dict[str, dict], set[str]]:
     current = {case_number(r["name"]) for r in (_read_json(CATALOG / "current.json") or [])}
     for name in current - rows.keys():
         rows[name] = {"name": name}
+    lag = stjt_lag_rows(rows, _read_jsonl(CATALOG / "stjt.jsonl"))
+    rows.update(lag)
+    current |= lag.keys()
     return rows, current
+
+
+def stjt_lag_rows(rows: dict[str, dict], adverts: list[dict]) -> dict[str, dict]:
+    """Regulations Stjórnartíðindi has published since the newest one api.reglugerd.is
+    lists. The API lags the official gazette (in late 2026 by six weeks); until it
+    catches up these are imported from the published text and taken to be in force,
+    as nothing can have repealed them yet. Older adverts the API does not know are
+    left out, as before: only the API can say whether they are still in force."""
+    newest = max((r.get("publishedDate") or "" for r in rows.values()), default="")
+    if not newest:
+        return {}
+    out: dict[str, dict] = {}
+    for a in adverts:
+        pn = a.get("publicationNumber") or {}
+        full = pn.get("full") if isinstance(pn, dict) else pn
+        published = (a.get("publicationDate") or "")[:10]
+        if not full or published <= newest:
+            continue
+        try:
+            name = case_number(str(full))
+        except ValueError:
+            continue
+        if name not in rows:
+            out[name] = {"name": name, "title": a.get("title"), "publishedDate": published, "_stjt_only": True}
+    return out
 
 
 def amendment_index() -> dict[str, set[str]]:
@@ -127,9 +155,11 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
     pdf_path = ROOT / f"{e}.pdf"
 
     if not isinstance(api_body, dict):
-        # Not fetched from api.reglugerd.is yet: it may hold consolidated text, and
-        # only it says whether the published text is current, so wait for it.
-        return None
+        if not row.get("_stjt_only"):
+            # Not fetched from api.reglugerd.is yet: it may hold consolidated text, and
+            # only it says whether the published text is current, so wait for it.
+            return None
+        api_body = {}           # newer than anything the API lists (stjt_lag_rows)
     parsed = parse_api(api_body)
     if parsed is None and isinstance(stjt_body, dict):
         parsed = parse_stjt(stjt_body)
