@@ -74,7 +74,7 @@ async def search(session: AsyncSession, *, q: str, mode: str = "keyword",
                  scope: list[str] | None = None, date_from: str | None = None,
                  date_to: str | None = None, sort: str = "relevance",
                  section_kind: list[str] | None = None, page: int = 1,
-                 page_size: int = PAGE_SIZE_DEFAULT) -> dict:
+                 page_size: int = PAGE_SIZE_DEFAULT, include_repealed: bool = False) -> dict:
     page = _clamp(page, 1, 10_000, 1)
     page_size = _clamp(page_size, 1, PAGE_SIZE_MAX, PAGE_SIZE_DEFAULT)
     d_from, d_to = _date(date_from, "date_from"), _date(date_to, "date_to")
@@ -87,7 +87,8 @@ async def search(session: AsyncSession, *, q: str, mode: str = "keyword",
     try:
         res = await search_documents(session, q=q or "", mode=mode, scope=scope,
                                      date_from=d_from, date_to=d_to, sort=sort,
-                                     page=page, page_size=page_size, section_kind=section_kind)
+                                     page=page, page_size=page_size, section_kind=section_kind,
+                                     include_repealed=include_repealed)
     except SearchError as exc:
         raise ToolInputError(f"Ógilt inntak: {exc}")
     if hint is None and res.relaxed:

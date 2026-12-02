@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { LawRegulation, RegulationLink, RegulationRelation } from "../api/types";
+import { cleanLawTitle } from "../lib/lawTitle";
 
 /** Reading order in the reader's side column: what the regulation rests on, what it
  *  did to others, then what others did to it. */
@@ -30,7 +31,11 @@ function LinkItem({ l }: { l: RegulationLink }) {
         {ref}
       </Link>
       <Repealed inForce={l.in_force} />
-      {l.title && <span className="block text-micro text-ink-soft line-clamp-2">{l.title}</span>}
+      {l.title && (
+        <span className="block text-micro text-ink-soft line-clamp-2">
+          {l.is_law ? cleanLawTitle(l.title) : l.title}
+        </span>
+      )}
     </li>
   );
 }

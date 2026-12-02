@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { LinkSimpleIcon, QuotesIcon } from "@phosphor-icons/react";
 import type { SearchResult, Party } from "../api/types";
 import { markHtml } from "../lib/sanitize";
+import { statusTag } from "./DocStatus";
 
 const partyLine = (ps: Party[]) => ps.map((p) => p.name).join(", ");
 
@@ -29,6 +30,7 @@ export function ResultCard({ r }: { r: SearchResult }) {
   const isTitle = Boolean(r.case_number_is_title && r.case_number);
   const heading = isTitle ? r.case_number : r.urlausn;
   const year = isTitle ? r.document_date?.slice(0, 4) : null;
+  const status = statusTag(r.in_force, r.text_status);
 
   return (
     <article className="group -mx-3 rounded px-3 py-5 transition-colors hover:bg-surface">
@@ -44,6 +46,14 @@ export function ResultCard({ r }: { r: SearchResult }) {
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-ink-faint">
         <span>{r.source_display}</span>
         {year && <span className="tabular">{year}</span>}
+        {status && (
+          <span
+            data-testid="status-tag"
+            className={r.in_force === false ? "font-medium text-danger" : "text-ink-soft"}
+          >
+            {status}
+          </span>
+        )}
         {r.has_appeal_links && (
           <span className="inline-flex items-center gap-1" title="Hefur áfrýjunartengingar">
             <LinkSimpleIcon size={13} aria-hidden />

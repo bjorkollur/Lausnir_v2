@@ -396,3 +396,27 @@ def test_assemble_stjt_only_needs_no_api_answer(tmp_path, monkeypatch):
     assert d["raw_api_data"]["origin"] == "stjt" and d["in_force"] is True
     assert d["text_status"] == "unamended" and d["document_date"].isoformat() == "2026-11-30"
     assert imp.assemble("1312/2026", {"name": "1312/2026"}, True, set()) is None   # API's call otherwise
+
+
+def test_regulation_markdown_reads_as_chapters_articles_and_paragraphs():
+    from types import SimpleNamespace
+    from engine.config.sources import SOURCE_REGISTRY
+    from engine.processors.renderer import to_markdown
+
+    provisions = [
+        {"num": 1, "title": "Gildissvið.", "chapter": "I. KAFLI Almennt.",
+         "sub": [{"num": 1, "text": "Fyrsta mgr."}, {"num": 2, "text": "Önnur mgr."}]},
+        {"num": 2, "sub": [{"num": 1, "text": "Eftirtaldar gerðir:"}, {"num": 2, "text": "1. Gerð."}]},
+    ]
+    body = ("I. KAFLI Almennt.\n\n1. gr. Gildissvið.\n1. gr. 1. mgr.\nFyrsta mgr.\n1. gr. 2. mgr.\nÖnnur mgr.\n\n"
+            "2. gr. 1. mgr.\nEftirtaldar gerðir:\n2. gr. 2. mgr.\n1. Gerð.")
+    doc = SimpleNamespace(url="https://island.is/reglugerdir/nr/0540-2020", case_number="540/2020",
+                          verdict_type="Reglugerð", court="Rg.", document_date=None, keywords=["Fiskeldi o.fl."],
+                          summary="Reglugerð um fiskeldi.", body_text=body, provisions=provisions,
+                          plaintiffs=[], defendants=[], lower_body_text=None)
+    md = to_markdown(doc, SOURCE_REGISTRY["reglugerdir"])
+    assert "# Reglugerð nr. 540/2020\n" in md and "Reglugerð Rg." not in md
+    assert md.endswith(
+        "## I. KAFLI Almennt.\n\n### 1. gr. Gildissvið.\n\nFyrsta mgr.\n\nÖnnur mgr.\n\n"
+        "### 2. gr.\n\nEftirtaldar gerðir:\n\n1\\. Gerð.\n")
+    assert "mgr.\n" not in md.split("### Reifun")[1].replace("Fyrsta mgr.", "").replace("Önnur mgr.", "")

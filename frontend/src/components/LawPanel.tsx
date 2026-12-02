@@ -5,6 +5,8 @@ import { LawRegulations } from "./RegulationLinks";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { formatIcelandicDate } from "../lib/formatDate";
 import { cleanLawTitle } from "../lib/lawTitle";
+import { StatusBanner } from "./DocStatus";
+
 
 function grLabel(p: Provision): string {
   let label = `${p.num}. gr.`;
@@ -141,6 +143,7 @@ export function LawPanel({ law }: { law: LawDetail }) {
                 <ArrowSquareOutIcon size={13} aria-hidden />
               </a>
             )}
+            <StatusBanner inForce={law.in_force} kind="law" />
           </header>
 
           {law.provisions.length > 0 ? (

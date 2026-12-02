@@ -7,7 +7,7 @@ export function useFacets(s: SearchState) {
   return useQuery({
     queryKey: [
       "facets", s.q, s.mode, s.date_from, s.date_to,
-      s.regex_fields, s.proximity_n,
+      s.regex_fields, s.proximity_n, s.include_repealed,
     ],
     queryFn: () =>
       fetchFacets({
@@ -17,6 +17,7 @@ export function useFacets(s: SearchState) {
         date_to: s.date_to,
         regex_fields: s.regex_fields,
         proximity_n: s.proximity_n,
+        include_repealed: s.include_repealed,
       }),
   });
 }

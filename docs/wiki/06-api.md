@@ -49,6 +49,7 @@ Flokkunartréð með skjalatölum + flatur heimildalisti.
 | `provision` | — | T.d. `"218. gr. 19/1940"` |
 | `keyword` | — | Sía eingöngu á `keywords`-dálkinn, hlutastrengur |
 | `section_kind` | — | Endurtekið. Þrengir `keyword`/`proximity` við tilteknar efnisgreinategundir: `reifun`, `malsmedferd`, `malsatvik`, `malsastaedur`, `nidurstada`, `domsord`, `annad`. Óþekkt gildi → HTTP 400. |
+| `include_repealed` | `false` | Brottfallin lög og reglugerðir (`in_force = false`) eru undanskilin nema `true`. Gildir líka um `/api/facets` og MCP-`search`. Úrlausnir (`in_force` NULL) síast aldrei. |
 
 ```json
 {

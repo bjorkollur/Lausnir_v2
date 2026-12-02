@@ -38,6 +38,7 @@ function searchQs(p: SearchParams): URLSearchParams {
   }
   if (p.provision) qs.set("provision", p.provision);
   if (p.keyword) qs.set("keyword", p.keyword);
+  if (p.include_repealed) qs.set("include_repealed", "true");
   return qs;
 }
 
@@ -55,6 +56,7 @@ export function fetchFacets(
   if (p.proximity_n !== undefined && p.proximity_n !== 5) {
     qs.set("proximity_n", String(p.proximity_n));
   }
+  if (p.include_repealed) qs.set("include_repealed", "true");
   return getJson<FacetsResponse>("/api/facets", qs);
 }
 

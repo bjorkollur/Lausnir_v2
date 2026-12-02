@@ -22,7 +22,12 @@ export interface SearchResult {
   match_tier: number;
   /** True for theses/books: case_number holds the title, parties hold authors. */
   case_number_is_title?: boolean;
+  /** Statutes and regulations only: false once repealed; null for everything else. */
+  in_force?: boolean | null;
+  text_status?: TextStatus | null;
 }
+/** How far a regulation's text has its amendments worked in. */
+export type TextStatus = "unamended" | "consolidated" | "pending" | "original";
 // GET /api/facets?q&mode&date_from&date_to&regex_fields  → {catalog, total}
 export interface CatalogNode { key: string; label: string; count: number; children?: CatalogNode[]; }
 export interface FacetsResponse { catalog: CatalogNode[]; total: number; }
@@ -73,6 +78,12 @@ export interface DocumentDetail {
   body_text: string | null; lower_body_text: string | null; appeal_links: AppealLink[];
   /** Regulations only: amendments, repeals and the acts it is made under. */
   regulation_links?: RegulationLink[];
+  /** Statutes and regulations only (null elsewhere): repealed, and whether the
+   *  text has every amendment worked in. status_note says it in one sentence. */
+  in_force?: boolean | null;
+  text_status?: TextStatus | null;
+  pending_amendments?: string[];
+  status_note?: string | null;
   markdown: string | null;
   /** First page of the cases this document cites, and the full count. */
   citations_out: CitationRef[]; citations_out_total: number;
@@ -111,6 +122,8 @@ export interface SearchParams {
   date_from?: string; date_to?: string; sort: Sort;
   page?: number; page_size?: number; regex_fields?: string[];
   proximity_n?: number; provision?: string; keyword?: string;
+  /** Also repealed statutes and regulations (left out by default). */
+  include_repealed?: boolean;
 }
 
 // GET /api/law/:id
@@ -133,6 +146,8 @@ export interface LawDetail {
   verdict_type: string | null;
   document_date: string | null;
   url: string | null;
+  /** false once the act is repealed (kept because older rulings cite it). */
+  in_force?: boolean | null;
   kafli: number;
   kafli_label: string;
   provisions: Provision[];

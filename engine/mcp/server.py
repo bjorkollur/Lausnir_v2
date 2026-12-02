@@ -132,13 +132,17 @@ def build_server() -> MCPServer:
         "(≤25) skjölum með bestu efnisgrein hvers (passage_id, anchor, snippet). scope: heiti úr "
         "list_sources (t.d. 'domstolar', 'haestirettur', 'landsrettur_domar') eða 'all'. section_kind: "
         "reifun, malsmedferd, malsatvik, malsastaedur, nidurstada, domsord, annad. sort: relevance "
-        "(sjálfgefið), newest eða oldest. Dagsetningar ISO."))
+        "(sjálfgefið), newest eða oldest. Dagsetningar ISO. Brottfallin lög og reglugerðir eru "
+        "sjálfgefið undanskilin; include_repealed=true tekur þau með (t.d. reglugerð sem gilti á "
+        "dómsdegi)."))
     async def search(q: str, mode: SearchMode = "keyword", scope: list[str] | None = None,
                      date_from: str | None = None, date_to: str | None = None,
                      sort: SortOrder = "relevance",
-                     section_kind: list[str] | None = None, page: int = 1, page_size: int = 10) -> dict:
+                     section_kind: list[str] | None = None, page: int = 1, page_size: int = 10,
+                     include_repealed: bool = False) -> dict:
         return await _run(tools.search, q=q, mode=mode, scope=scope, date_from=date_from, date_to=date_to,
-                          sort=sort, section_kind=section_kind, page=page, page_size=page_size)
+                          sort=sort, section_kind=section_kind, page=page, page_size=page_size,
+                          include_repealed=include_repealed)
 
     @server.tool(annotations=_RO, description=(
         "Efnisgreinarnar í kringum eina efnisgrein (passage_id úr search). before/after 0–10."))

@@ -134,7 +134,7 @@ Fyrst eru hrágögnin sótt og vistuð á disk. Síðan er þáttað og flutt in
 | 4b | `in_force` í lagasafni og endurheimt þeirra 13 brottföllnu laga. **Lokið 20.11.2026** | Nei |
 | 5 | Tengingar (`amends`, `repealed_by`, `authorized_by`) og reglugerðatilvísanir í `cited_provisions`. **Lokið 26.11.2026**, sjá að neðan | Nei |
 | 6a | Vikuleg sync. **Lokið 30.11.2026**: `scripts/sync_reglugerdir.py`, keyrð af `update_all.py`; sjá `docs/wiki/04-innflutningur.md` § Reglugerðir | Nei |
-| 6b | Framendi (flokkur, síur, borðar) og uppfærsla á `lausnir-leit` í Úrvinnslu | Nei |
+| 6b | Framendi (flokkur, síur, borðar) og uppfærsla á `lausnir-leit` í Úrvinnslu. **Lokið 2.12.2026**, sjá að neðan | Nei |
 
 ## Ákvarðanir (19.11.2026)
 
@@ -155,3 +155,12 @@ Fyrst eru hrágögnin sótt og vistuð á disk. Síðan er þáttað og flutt in
   - ESB-gerðir („reglugerð (EB) nr. 261/2004“) haldast `law`, eins og áður.
   - Leitarsían skilur „4. gr. reglugerðar nr. 540/2020“ og „Rg. 540/2020“.
   - Í úrtaki 3.000 úrlausna fundust 9.341 reglugerðatilvísanir, og 91% þeirra vísa á reglugerð í safninu.
+
+## Framendi og leit (áfangi 6b, 2.12.2026)
+
+- **Leit:** brottfallin lög og reglugerðir (`in_force = false`) eru sjálfgefið undanskilin í `/api/search`, `/api/facets` og MCP-`search`. `include_repealed=true` tekur þau með; í vefnum er það gátreiturinn „Taka með brottfallin lög og reglugerðir“ undir „Gildi“ (`repealed=1` í slóð). Úrlausnir hafa `in_force = NULL` og síast aldrei.
+- **Niðurstöðulisti:** merkið „brottfallin“ (rautt), „breytingar ófærðar“ eða „frumtexti“.
+- **Lesandi:** borði ofan við texta (`DocStatus.tsx`): fallin úr gildi (með hlekk á reglugerðina sem felldi hana brott), ófærðar breytingar (`pending_amendments`, með hlekkjum, fyrstu 12 sýndar), frumtexti (breytingareglugerðir taldar upp). Lagasíðan sýnir sama borða fyrir brottfallin lög. Fyrirsögnin er „Reglugerð nr. 540/2020“, og hliðardálkurinn hefur hlekk á úrlausnir sem vísa í reglugerðina (`provision=Rg. 540/2020`).
+- **Texti:** `renderer.to_markdown` hefur eigin framsetningu fyrir reglugerðir: kaflar `##`, greinar `###`, málsgreinamerkin („1. gr. 2. mgr.“) falin og hver lína sér málsgrein. Áður rann textinn saman og „1. gr.“ varð númeraður listi.
+- **`lausnir-leit`** í Úrvinnslu lýsir reglugerðum, `text_status`, tengslum og `{"rg": …}`-tilvísunum. Þar kemur fram hvað virkar strax (SQL) og hvað bíður sameiningar (`scope=["reglugerdir"]`, `include_repealed`, `regulation_links`).
+- **Ekki gert:** síur eftir lagakafla og ráðuneyti innan reglugerðasafnsins, og vistun eldri útgáfa reglugerða.

@@ -390,6 +390,7 @@ async def search_documents(
     provision: str | None = None,
     keyword: str | None = None,
     section_kind: list[str] | None = None,
+    include_repealed: bool = False,
 ) -> SearchResults:
     """Run a search and return one page of results plus the total match count."""
     if mode not in VALID_MODES:
@@ -415,6 +416,11 @@ async def search_documents(
         frag, sparams = scope_filter.to_sql()
         where.append(frag)
         params.update(sparams)
+    if not include_repealed:
+        # Repealed statutes and regulations are kept, as older rulings cite them,
+        # but a search shows the law in force unless asked otherwise. NULL (every
+        # ruling) is not repealed.
+        where.append(NOT_REPEALED_SQL)
     if date_from is not None:
         where.append("d.document_date >= :date_from")
         params["date_from"] = date_from
@@ -566,6 +572,7 @@ async def search_documents(
                d.court, d.case_number, d.document_date, d.verdict_type,
                d.summary, d.keywords, d.plaintiffs, d.defendants,
                d.volume, d.issue, d.page_start, d.page_end, {DATE_PRECISION_SQL},
+               d.in_force, d.text_status,
                {snippet_select},
                {body_head_select},
                -- 'cites' is one-way (citing → cited), so this is exactly the
@@ -618,6 +625,7 @@ async def search_documents(
             "cited_by_count": r["cited_by_count"],
             "passage_id": None, "anchor": None, "section_kind": None, "layer": None, "match_count": None,
             "match_tier": 0,
+            "in_force": r.get("in_force"), "text_status": r.get("text_status"),
         })
 
     # I1: every mode that reaches here (regex/exact/prefix/substring/any, and a
@@ -636,6 +644,7 @@ async def facet_counts(
     date_to: date | None = None,
     regex_fields: list[str] | None = None,
     proximity_n: int = 5,
+    include_repealed: bool = False,
 ) -> tuple[dict[str, int], dict[tuple[str, str], int]]:
     """Per-source (and per-source+verdict_type) counts for the active query.
 
@@ -650,6 +659,11 @@ async def facet_counts(
     where: list[str] = []
     params: dict[str, Any] = {}
 
+    if not include_repealed:
+        # Repealed statutes and regulations are kept, as older rulings cite them,
+        # but a search shows the law in force unless asked otherwise. NULL (every
+        # ruling) is not repealed.
+        where.append(NOT_REPEALED_SQL)
     if date_from is not None:
         where.append("d.document_date >= :date_from")
         params["date_from"] = date_from
@@ -924,6 +938,9 @@ def _journal_block(cfg, row) -> dict[str, Any] | None:
         # None: not recorded.
         "date_precision": raw.get("date_precision"),
     }
+
+
+NOT_REPEALED_SQL = "d.in_force IS NOT FALSE"
 
 
 def status_note(in_force: bool | None, text_status: str | None, pending: list[str] | None) -> str | None:
