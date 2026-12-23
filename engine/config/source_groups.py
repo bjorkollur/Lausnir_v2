@@ -1,6 +1,6 @@
 """Hierarchical scope catalog for the search picker (Fons Juris layout).
 
-Six top-level categories, mirroring the reference site:
+Top-level categories, mirroring the reference site:
   - Dómstólar            — courts, with Hæstiréttur / Landsréttur / Héraðsdómar
                            each drilled into Dómar / Úrskurðir (by verdict_type),
                            plus Málskotsbeiðnir under Hæstiréttur.
@@ -9,6 +9,7 @@ Six top-level categories, mirroring the reference site:
   - Bækur og fræðiskrif  — academic writing (Skemman theses).
   - Tímarit og fræðigreinar — journals and standalone articles (``kind="journal"``).
   - Lagasafn Alþingis    — the 48 chapters of the consolidated statutes.
+  - Lögskýringargögn     — bills with explanatory notes, and committee opinions.
 
 A selection ("scope") is a list of node *keys*. ``resolve_scope`` turns those
 into a :class:`ScopeFilter` — a set of SQL clauses combining source IDs with an
@@ -51,13 +52,14 @@ _TIMARIT_SOURCES = list(JOURNAL_SOURCES)
 _LAGASAFN_KAFLAR = [*LAGASAFN_KAFLAR, LAGASAFN_UTAN_KAFLA]
 _LAGASAFN_SOURCES = [f"lagasafn_{n:02d}" for n, _ in _LAGASAFN_KAFLAR]
 _REGLUGERDIR_SOURCES = ["reglugerdir"]
+_LOGSKYRINGARGOGN_SOURCES = ["logskyringargogn"]
 
 # Nefndir = everything else (self-maintaining: a new tribunal source lands here
 # automatically until explicitly reassigned), sorted by display name for the UI.
 _ASSIGNED = (
     set(_DOMSTOLAR_SOURCES) | set(_STJORNSYSLA_SOURCES)
     | set(_BAEKUR_SOURCES) | set(_TIMARIT_SOURCES) | set(_LAGASAFN_SOURCES)
-    | set(_REGLUGERDIR_SOURCES)
+    | set(_REGLUGERDIR_SOURCES) | set(_LOGSKYRINGARGOGN_SOURCES)
 )
 _NEFNDIR_SOURCES = sorted(
     (s for s in SOURCE_REGISTRY if s not in _ASSIGNED),
@@ -146,6 +148,15 @@ SCOPE_TREE: list[dict] = [
              "sources": ["reglugerdir"], "verdict_types": ["Breytingarreglugerð"]},
         ],
     },
+    {
+        "key": "logskyringargogn", "label": "Lögskýringargögn Alþingis",
+        "children": [
+            {"key": "logskyringargogn_frumvorp", "label": "Frumvörp",
+             "sources": ["logskyringargogn"], "verdict_types": ["Frumvarp"]},
+            {"key": "logskyringargogn_nefndaralit", "label": "Nefndarálit",
+             "sources": ["logskyringargogn"], "verdict_types": ["Nefndarálit"]},
+        ],
+    },
 ]
 
 
@@ -224,6 +235,7 @@ def validate_catalog() -> None:
         "timarit": _TIMARIT_SOURCES,
         "lagasafn": _LAGASAFN_SOURCES,
         "reglugerdir": _REGLUGERDIR_SOURCES,
+        "logskyringargogn": _LOGSKYRINGARGOGN_SOURCES,
     }
     seen: dict[str, str] = {}
     for cat, shorts in cats.items():

@@ -471,6 +471,16 @@ def _regulation_body(body_text: str, provisions: list[dict] | None) -> str:
     return "\n\n".join(out)
 
 
+def _thingskjal_body(body: str) -> str:
+    """A bill or committee opinion as markdown that reads as printed: '3. gr. laganna orðast
+    svo' is not item 3 of a list, and the lines of a lettered list stay apart."""
+    parts = re.split(r"(^```\n.*?^```$)", body, flags=re.M | re.S)
+    for i in range(0, len(parts), 2):                    # odd parts are preformatted tables
+        t = re.sub(r"(?m)^(\d{1,3})\.(?=\s+[a-záðéíóúýþæö])", r"\1\\.", parts[i])
+        parts[i] = re.sub(r"(?<=[^\n])\n(?=[^\n])", "  \n", t)
+    return "".join(parts)
+
+
 def to_markdown(doc: "Document", config: "SourceConfig") -> str:
     """Build the full .md string from DB columns."""
     if config.kind == "journal":
@@ -535,6 +545,11 @@ def to_markdown(doc: "Document", config: "SourceConfig") -> str:
         header = f"{url_line}{title_line}{date_line}\n\n{keywords_block}\n{reifun_block}\n"
         body = _regulation_body(doc.body_text or "", doc.provisions) if (doc.body_text or "").strip() else ""
         return header + body + "\n"
+    if config.short_name == "logskyringargogn":
+        # The body opens with its own title ("## Frumvarp til laga um …").
+        title_line = f"# {vt}, þskj. {case_nr}\n"
+        header = f"{url_line}{title_line}{date_line}\n\n{keywords_block}\n{reifun_block}\n"
+        return header + _thingskjal_body((doc.body_text or "").strip()) + "\n"
     if doc.body_text and doc.body_text.strip():
         body_text = doc.body_text.strip()
         if config.h1_use_display_name:

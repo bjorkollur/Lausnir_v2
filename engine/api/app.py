@@ -291,6 +291,21 @@ async def get_law(
         ORDER BY r.in_force DESC NULLS LAST, r.document_date DESC NULLS LAST
     """), {"id": orm.id})).mappings().all()
 
+    # Alþingi's preparatory works (scripts/link_althingi.py): the bill the act began as and
+    # the bills that amended it, each with the committee opinions on it.
+    bills = (await session.execute(text("""
+        SELECT b.id, b.case_number, b.document_date, b.raw_api_data->>'title' AS title,
+               b.raw_api_data->>'act' AS act, dl.relation = 'enacted_from' AS original,
+               coalesce(b.raw_api_data->'case'->>'status', '') LIKE 'Samþykkt sem lög%' AS became_law,
+               (SELECT json_agg(json_build_object('document_id', o.id, 'case_number', o.case_number)
+                                ORDER BY o.document_date, o.external_id)
+                FROM document_links ol JOIN documents o ON o.id = ol.to_doc_id
+                WHERE ol.from_doc_id = b.id AND ol.relation = 'has_opinion') AS opinions
+        FROM document_links dl JOIN documents b ON b.id = dl.to_doc_id
+        WHERE dl.from_doc_id = :id AND dl.relation IN ('enacted_from', 'change_proposed_by')
+        ORDER BY original DESC, b.document_date DESC, b.external_id
+    """), {"id": orm.id})).mappings().all()
+
     return {
         "id": str(orm.id),
         "case_number": orm.case_number,
@@ -307,6 +322,13 @@ async def get_law(
              "document_date": r["document_date"].isoformat() if r["document_date"] else None,
              "in_force": r["in_force"]}
             for r in regs
+        ],
+        "bills": [
+            {"document_id": str(b["id"]), "case_number": b["case_number"], "title": b["title"],
+             "document_date": b["document_date"].isoformat() if b["document_date"] else None,
+             "act": b["act"], "original": b["original"], "became_law": b["became_law"],
+             "opinions": b["opinions"] or []}
+            for b in bills
         ],
     }
 

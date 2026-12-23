@@ -16,9 +16,10 @@ def test_categories_partition_registry():
     validate_catalog()  # raises on duplicate / unknown / missing
 
 
-def test_tree_has_seven_categories():
+def test_tree_has_eight_categories():
     keys = [c["key"] for c in catalog()]
-    assert keys == ["domstolar", "stjornsysla", "nefndir", "baekur", "timarit", "lagasafn", "reglugerdir"]
+    assert keys == ["domstolar", "stjornsysla", "nefndir", "baekur", "timarit", "lagasafn", "reglugerdir",
+                    "logskyringargogn"]
 
 
 def test_every_source_reachable_from_tree():

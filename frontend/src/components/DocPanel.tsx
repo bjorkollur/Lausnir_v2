@@ -250,6 +250,8 @@ export function DocPanel({ doc }: { doc: DocumentDetail }) {
     ? doc.case_number
     : doc.source === "reglugerdir" && doc.case_number
     ? `${doc.verdict_type ?? "Reglugerð"} nr. ${doc.case_number}`
+    : doc.source === "logskyringargogn" && doc.case_number
+    ? `${doc.verdict_type ?? "Þingskjal"}, þskj. ${doc.case_number}`
     : [doc.source_display, doc.case_number && `mál nr. ${doc.case_number}`]
         .filter(Boolean)
         .join(", ");
