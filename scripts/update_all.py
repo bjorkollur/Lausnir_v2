@@ -53,6 +53,10 @@ _NEW_ONLY_CAPABLE: set[str] = {
     "kaeruna_voruthjonusta",     # sequential order — filters to last 2 years
     "samgongustofa",             # sequential order — filters to last 1 year by year section
     "fjarskiptastofa",           # Playwright scrape — restricts to current year only
+    "neytendastofa",             # two newest year pages + the appeals list; known PDFs skipped
+    "nefndir",                   # only yearly summary files not imported yet
+    "efta_domstollinn",          # JSON API; known cases skipped unless an Icelandic text appears
+    "mde",                       # HUDOC, respondent Iceland; known rulings skipped unless a translation appears
     # stjornarradid sources already skip existing docs by default
 }
 
@@ -78,6 +82,13 @@ _DEDICATED_SCRIPTS: dict[str, str] = {
     "kaeruna_voruthjonusta":  "import_kaeruna_voruthjonusta.py",
     "urskurdarnefnd_logmanna":"import_urskurdarnefnd_logmanna.py",
     "logfraediritgerdir":     "import_logfraediritgerdir.py",
+    # One script for both neytendastofa.is sources, so the host never sees two
+    # importers at once; it also imports afryjunarnefnd_neytendamala.
+    "neytendastofa":          "import_neytendastofa.py",
+    # Both nefndir.is committees (urnefnd_vatrygg, urnefnd_fjarmal) in one script.
+    "nefndir":                "import_nefndir.py",
+    "efta_domstollinn":       "import_efta.py",
+    "mde":                    "import_mde.py",
 }
 
 def _stjornarradid_sources() -> list[str]:

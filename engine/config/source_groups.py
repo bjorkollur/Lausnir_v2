@@ -37,11 +37,11 @@ from engine.database.models import Source
 # ── Category → source membership (the partition of all sources) ────────────────
 _DOMSTOLAR_SOURCES = [
     "haestirettur", "malskotsbeidnir", "landsrettur", "heradsdomstolar",
-    "landsdomar", "felagsdomur", "endurupptokudomur",
+    "landsdomar", "felagsdomur", "endurupptokudomur", "efta_domstollinn", "mde",
 ]
 _STJORNSYSLA_SOURCES = [
     "fjarskiptastofa", "fjolmidlanefnd", "personuvernd", "samgongustofa",
-    "samkeppni", "umbodsmadur", "hugverkastofa",
+    "samkeppni", "umbodsmadur", "hugverkastofa", "neytendastofa",
 ]
 _BAEKUR_SOURCES = ["logfraediritgerdir", "logfraedibaekur"]
 _TIMARIT_SOURCES = list(JOURNAL_SOURCES)
@@ -99,6 +99,9 @@ SCOPE_TREE: list[dict] = [
             {"key": "felagsdomur", "label": "Félagsdómur", "sources": ["felagsdomur"]},
             {"key": "endurupptokudomur", "label": "Endurupptökudómur",
              "sources": ["endurupptokudomur"]},
+            {"key": "efta_domstollinn", "label": "EFTA-dómstóllinn",
+             "sources": ["efta_domstollinn"]},
+            {"key": "mde", "label": "Mannréttindadómstóll Evrópu", "sources": ["mde"]},
         ],
     },
     {
