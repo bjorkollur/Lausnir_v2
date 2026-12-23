@@ -136,15 +136,19 @@ async def backfill(*, source: str | None, limit: int | None, all_docs: bool, wor
 
     log.info("Done: %d docs, %s passages, %d errors in %.0fs", done, f"{written:,}", errors, time.monotonic() - t0)
 
+    # Count passages per document before joining: joining raw passage rows evaluated
+    # STALE_WHERE's md5 over the full text once per passage (~1.9M times) and took
+    # 20+ min; aggregated it is one md5 per document, ~10 s (2026-10-20).
     async with engine.connect() as conn:
         cov = (await conn.execute(text(f"""
             SELECT s.short_name,
-                   count(DISTINCT d.id) FILTER (WHERE d.body_text IS NOT NULL OR d.summary IS NOT NULL) AS with_text,
-                   count(DISTINCT p.document_id) AS with_passages,
-                   count(p.id) AS passages,
-                   count(DISTINCT d.id) FILTER (WHERE {STALE_WHERE}) AS stale
+                   count(*) FILTER (WHERE d.body_text IS NOT NULL OR d.summary IS NOT NULL) AS with_text,
+                   count(p.document_id) AS with_passages,
+                   coalesce(sum(p.n), 0)::bigint AS passages,
+                   count(*) FILTER (WHERE {STALE_WHERE}) AS stale
             FROM documents d JOIN sources s ON s.id = d.source_id
-            LEFT JOIN passages p ON p.document_id = d.id
+            LEFT JOIN (SELECT document_id, count(*) AS n FROM passages GROUP BY document_id) p
+                   ON p.document_id = d.id
             {"WHERE s.short_name = :sn" if source else ""}
             GROUP BY s.short_name ORDER BY passages DESC"""), params)).all()
         log.info("%-24s %10s %14s %10s %6s", "source", "with_text", "with_passages", "passages", "stale")

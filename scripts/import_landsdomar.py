@@ -1,6 +1,6 @@
 """Import Landsdómur rulings into lausnir_v2.
 
-Source: https://xn--landsdmur-b7a.is/domar-og-urskurdir/index.html
+Source: https://xn--landsdmur-b7a.is/domar-og-urskurdir/
 5 rulings total (2 Dómar + 3 Úrskurðir), 2 cases, 2011–2012.
 
 All data collected from listing page (date, title, verdict_type, parties).
@@ -53,7 +53,8 @@ from engine.processors.validator import validate
 log = logging.getLogger(__name__)
 
 _BASE = "https://xn--landsdmur-b7a.is"
-_LISTING_URL = f"{_BASE}/domar-og-urskurdir/index.html"
+# The site 307-redirects index.html to the bare directory (since Oct 2026).
+_LISTING_URL = f"{_BASE}/domar-og-urskurdir/"
 _CHECKPOINT_DIR = Path("checkpoints")
 _CHECKPOINT_FILE = _CHECKPOINT_DIR / "landsdomar.json"
 _HEADERS = {

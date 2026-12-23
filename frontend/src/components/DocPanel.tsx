@@ -12,6 +12,8 @@ import { DocSearchBar } from "./DocSearchBar";
 import { Markdown } from "./Markdown";
 import { FootnoteList } from "./FootnoteList";
 import { CitationList } from "./CitationList";
+import { RegulationLinks } from "./RegulationLinks";
+import { StatusBanner } from "./DocStatus";
 import { DocOutline, DocOutlineCompact, type OutlineEntry } from "./DocOutline";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { useScrollMemory } from "../lib/useScrollMemory";
@@ -142,6 +144,12 @@ export function DocPanel({ doc }: { doc: DocumentDetail }) {
     [...citationsOut, ...citedBy].filter((c) => c.also_appeal).map((c) => c.document_id),
   );
   const relatedLinks = doc.appeal_links.filter((l) => !shownAsCitation.has(l.document_id));
+  const regulationLinks = doc.regulation_links ?? [];
+  const isRegulation = doc.source === "reglugerdir";
+  // A regulation's rulings are found by the provision filter, which reads "Rg. 540/2020".
+  const citingSearch = isRegulation && doc.case_number
+    ? `/?provision=${encodeURIComponent(`Rg. ${doc.case_number}`)}`
+    : null;
   const hasCitations =
     doc.citations_out_total > 0 || doc.cited_by_total > 0 || doc.citations_unresolved_total > 0;
 
@@ -237,8 +245,11 @@ export function DocPanel({ doc }: { doc: DocumentDetail }) {
   // One heading line that names the document: court plus case number. The court
   // used to sit above it as a small-caps kicker, which is decoration where the
   // heading can simply carry the whole identity.
+  // A regulation is named by its number, as it is cited: "Reglugerð nr. 540/2020".
   const heading = doc.case_number_is_title
     ? doc.case_number
+    : doc.source === "reglugerdir" && doc.case_number
+    ? `${doc.verdict_type ?? "Reglugerð"} nr. ${doc.case_number}`
     : [doc.source_display, doc.case_number && `mál nr. ${doc.case_number}`]
         .filter(Boolean)
         .join(", ");
@@ -300,12 +311,21 @@ export function DocPanel({ doc }: { doc: DocumentDetail }) {
             )}
           </header>
 
+          <StatusBanner
+            inForce={doc.in_force}
+            textStatus={doc.text_status}
+            pending={doc.pending_amendments}
+            links={regulationLinks}
+            kind={isRegulation ? "regulation" : "law"}
+          />
+
           <DocOutlineCompact segments={segments} activeText={activeHeading} onJump={jumpToHeading} />
 
           {doc.summary && (
             <section className="border-b border-border py-6">
               <h2 className="mb-2 text-micro font-medium uppercase tracking-[0.12em] text-ink-faint">
-                Reifun
+                {/* A regulation's summary column holds its title, not a digest. */}
+                {isRegulation ? "Heiti" : "Reifun"}
               </h2>
               <p className="font-serif text-[1.0625rem] leading-relaxed text-ink-soft">
                 {doc.summary}
@@ -399,9 +419,18 @@ export function DocPanel({ doc }: { doc: DocumentDetail }) {
         {/* Related cases and citations used to sit at the very bottom, past a
             judgment that can run to 40.000 characters. They are navigation, so
             they belong beside the text. */}
-        {(relatedLinks.length > 0 || hasCitations) && (
+        {(relatedLinks.length > 0 || regulationLinks.length > 0 || hasCitations || citingSearch) && (
           <aside className="min-w-0 lg:border-l lg:border-border lg:pl-8">
             <div className="lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
+              {citingSearch && (
+                <p className="mb-6 text-meta">
+                  <Link to={citingSearch} className="text-accent hover:underline underline-offset-2">
+                    Úrlausnir sem vísa í reglugerðina →
+                  </Link>
+                </p>
+              )}
+              <RegulationLinks links={regulationLinks} />
+
               {relatedLinks.length > 0 && (
                 <section className="mb-8">
                   <h2 className="mb-3 text-micro font-medium uppercase tracking-[0.12em] text-ink-faint">

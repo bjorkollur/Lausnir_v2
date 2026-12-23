@@ -11,6 +11,8 @@ export interface SearchState {
   proximity_n: number;
   provision?: string;
   keyword?: string;
+  /** Also repealed statutes and regulations; the law in force is the default. */
+  include_repealed?: boolean;
 }
 
 export const DEFAULT_STATE: SearchState = {
@@ -43,6 +45,7 @@ export function parseSearchState(sp: URLSearchParams): SearchState {
     proximity_n,
     provision: sp.get("provision") ?? undefined,
     keyword: sp.get("keyword") ?? undefined,
+    include_repealed: sp.get("repealed") === "1" || undefined,
   };
 }
 
@@ -59,6 +62,7 @@ export function toSearchParams(s: SearchState): URLSearchParams {
   }
   if (s.provision) sp.set("provision", s.provision);
   if (s.keyword) sp.set("keyword", s.keyword);
+  if (s.include_repealed) sp.set("repealed", "1");
   for (const x of s.scope) sp.append("scope", x);
   for (const f of s.regex_fields) sp.append("regex_fields", f);
   return sp;

@@ -44,7 +44,7 @@ Sex töflur + `alembic_version` (`journal_issues` bættist við með alembic 000
 | `summary` | text | Reifun; fyrir lagasafn: heiti laga |
 | `body_text` | text | Meginmál núverandi dómstóls |
 | `lower_body_text` | text | Innfelldur texti lægra dómstigs (NULL ef enginn) |
-| `provisions` | jsonb | `[{num, suffix, text, sub:[{num,text}]}]` — **aðeins lagasafn** (915 skjöl) |
+| `provisions` | jsonb | `[{num, suffix, text, sub:[{num,text}]}]` — **aðeins lagasafn** (917 skjöl) |
 | `isbn` | text | **Aðeins `logfraedibaekur`** |
 | `publisher` | text | **Aðeins `logfraedibaekur`** |
 | `volume` | smallint | **Árgangur tímarits** (alembic 0005); NULL utan tímarita og þegar árgangur er óþekktur |
@@ -231,13 +231,13 @@ svo tilvitnun og efnisgrein eru alltaf í samræmi, óháð því hvenær hvor t
 | Mæling | Tala |
 |---|---|
 | Skjöl alls | 91.152 |
-| — þar af lagasafn | 915 (48 kaflar) |
+| — þar af lagasafn | 917 (48 kaflar + `lagasafn_00`) |
 | — þar af annað | 90.237 (63 heimildir) |
 | Heimildir án skjala | 0 |
 | `fts_is` fyllt | 91.152 (100%) |
 | `embedding` fyllt | 0 |
 | `cited_provisions` fyllt | 83.638 |
-| `provisions` fyllt | 915 (aðeins lagasafn) |
+| `provisions` fyllt | 917 (aðeins lagasafn) |
 | Með staðfestingarvillur | 25.546 |
 
 ### Sundurliðun staðfestingarvillna

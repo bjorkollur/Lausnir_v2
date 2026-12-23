@@ -161,6 +161,45 @@ provisions: [{num: 218, suffix: "a", text: "...", sub: [{num: 1, text: "..."}]}]
 ```
 Hver kafli (1–48) er sín eigin „heimild" (`lagasafn_01` … `lagasafn_48`).
 
+**Hvaða lög eru gildandi.** Listi Alþingis yfir lög eftir númeri (`lagas.nr.html`) ræður því hvaða lög eru gildandi. Kaflayfirlitin (`01.html`–`48.html`) ráða aðeins kaflanum (`build_law_map()`).
+- Kaflayfirlitin tengja líka á sum brottfallin lög. Breytingalög geta t.d. vísað til brottfallinna grunnlaga (1966080 í 31. kafla), og stundum stendur gömul færsla eftir (2005132 í 38. kafla). Þess vegna dugar kaflakortið ekki eitt og sér.
+- Ný lög birtast á númeralistanum áður en þau fá kafla. Þau fara í `lagasafn_00` („Ný lög utan kafla“). Sync færir þau sjálfkrafa í rétta kaflaheimild þegar Alþingi raðar þeim, líka ef HTML-skráin er óbreytt (`move_law`).
+- Heimildarröðin `lagasafn_00` er stofnuð sjálfkrafa við fyrstu notkun (`ensure_sources`).
+- 11.11.2026 bættust þannig við fjögur ný lög, 54/2026, 77/2026, 85/2026 og 76/2024, og tvö brottfallin lög, 80/1966 og 132/2005, voru felld brott. Eftir það eru 917 lög í gagnagrunninum, jafnmörg og á númeralistanum í útgáfu 158a.
+
+**Lagnúmer (`case_number`).** Þetta er lesið úr hausnum: `2015  nr. 45  8. júlí` → `45/2015`. Eldri lög sleppa „nr.“ (`1993  37  30. apríl` → `37/1993`). Fyrsta `<strong>` er borðinn „Lagasafn.“, svo þáttarinn prófar allar þar til haus finnst.
+- Forn lög hafa ekkert númer (`1687    15. apríl`) og fá `NULL`. Tala sem endar á punkti er dagur, ekki númer, og talan í skráarnafninu er innra auðkenni Alþingis.
+- Skráarnafnið (`ááááNNN`) er aðeins notað ef enginn haus finnst.
+- `sync_lagasafn.py` þáttar líka óbreyttar skrár og lagfærir `case_number` ef þáttarinn les það öðruvísi en geymt er. Þá er aðeins númerið uppfært, `fts_is` núllað og `backfill_fts_is.py` keyrt á eftir. Fyrir 4.11.2026 vantaði númer á 422 lög, þar á meðal stjórnsýslulög og stjórnarskrá.
+- **Brottfallin lög.** Lög sem detta af númeralistanum eru felld brott.
+  - Sync tilkynnir þau.
+  - `--prune` eyðir þeim. Fyrst er tekið JSONL-afrit af skjölunum og efnisgreinum þeirra í `{DATA_DIR}/snapshots/lagasafn_prune_<dags>/`. Efnisgreinar, tengingar og útfarandi tilvitnanir eyðast með (cascade), en innfarandi tilvitnanir fá `to_doc_id = NULL`.
+  - Sync neitar að eyða ef það á við um fleiri en 5% laganna, því þá er ZIP-skráin líklega ófullkomin.
+  - 4.11.2026 voru 11 lög felld brott handvirkt, t.d. 19/1997 og 88/2011. Afrit þeirra er í `snapshots/lagasafn_brottfallin_2026-11-04/`: `*.jsonl` er hrein JSONL, en `*.copytext` er upphaflega COPY-útgáfan, sem tvöfaldar bakstrik. Eftir þetta eru 915 skjöl í gagnagrunninum, jafnmörg og í ZIP-skránni.
+  - Keyrðu `uv run --env-file .env python scripts/sync_lagasafn.py --force --prune`. Með `--dry-run` er aðeins tilkynnt hvað myndi breytast.
+  - Á eftir þarf `backfill_passages.py` (fyrir ný og breytt lög) og `backfill_fts_is.py`. Sync tilgreinir hvort þarf.
+  - Úr möppu af HTML-skrám (t.d. niðurhalaðri útgáfu): þjappaðu fyrst í zip (`cd mappa && zip -qr /tmp/l.zip .`) og keyrðu með `--zip-file`.
+
+### Reglugerðir
+
+Söfnun og innflutningur eru aðskilin. `fetch_reglugerdir.py` skrifar aðeins á disk (`{RAW_DIR}/reglugerdir/`), og `import_reglugerdir.py` les allt af disknum í hvert sinn (~2 mín). Áætlunin og saga söfnunarinnar eru í `docs/reglugerdir-aaetlun.md`.
+
+**Bil milli beiðna er skilyrði leyfisins:** api.reglugerd.is 5 s, www.reglugerd.is 5,5 s, Stjórnartíðindi 1 s. Aldrei fleiri en ein keyrsla á hvern hýsil í einu.
+
+**Vikuleg samstilling:** `update_all.py --only reglugerdir` (eða í heildarkeyrslunni) keyrir `sync_reglugerdir.py`:
+1. `fetch_reglugerdir.py sync`:
+   - Listi gildandi reglugerða sóttur aftur. Sá fyrri er geymdur í `catalog/history/`. Ef nýi listinn er meira en 5% styttri er hætt, því það er brotið svar en ekki brottfall.
+   - `/regulations/newest` lesið þar til tvær síður í röð hafa ekkert nýtt.
+   - API-ið spurt um: nýjar reglugerðir; þær sem nýju reglugerðirnar breyta eða fella brott (`effects`); gildandi reglugerðir með ófærðar breytingar (`pending`); nýlegar (90 dagar) sem API-ið hefur ekki enn texta fyrir; og fjórðung hinna gildandi án API-texta (dreift eftir númeri, svo hver kemur aftur á fjögurra vikna fresti). Samtals ~550 beiðnir, ~50 mín.
+   - Svar sem hefur breyst kemur í stað þess eldra, sem er geymt í `api/history/{id}.{dags}.json`.
+   - Auglýsingar ársins í Stjórnartíðindum (í janúar líka fyrra árs) og PDF nýrra reglugerða.
+2. `import_reglugerdir.py`: allar reglugerðir. Þær sem detta af gildandi listanum fá `in_force = false`.
+   - **API-ið er á eftir Stjórnartíðindum.** Það hefur engu bætt við síðan 20.10.2026. Reglugerð sem Stjórnartíðindi birtu eftir nýjustu reglugerðina á skrá API-sins kemur inn með birtum texta og telst gildandi (`stjt_lag_rows`). Þegar API-ið nær henni tekur texti þess við. Tengsl slíkra reglugerða við aðrar reglugerðir (`amends`) koma ekki fyrr en þá, því þau eru lesin úr API-inu.
+3. `link_reglugerdir.py`: tengslin (`amends`, `repeals`, `authorized_by`) byggð upp aftur.
+4. `backfill_cited_provisions.py --source reglugerdir`.
+
+Síðan sér `update_all.py` um `fts_is`, efnisgreinar og tilvitnanir eins og fyrir aðrar heimildir.
+
 ### Stjornarradid
 
 `sync_stjornarradid.py` + `import_stjornarradid.py --source X [--cid N]`. Ein sameiginleg skripta fyrir ~17 ráðuneytis-/nefndarheimildir sem allar deila sama vefkerfi. Merktar með `stjornarradid_source=True` í `SourceConfig`.
