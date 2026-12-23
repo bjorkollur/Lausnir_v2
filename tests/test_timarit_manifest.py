@@ -867,3 +867,41 @@ def test_coverage_of_a_page_window_is_measured_from_the_window_not_from_the_whol
     m = _covering(pages=376, pdf_window=[204, 375])
     m.articles[0].pdf_pages = pdf_pages
     assert issue_status(m) == expected
+
+
+def test_extra_pages_and_start_at_round_trip_and_are_omitted_when_unset(tmp_path):
+    """An article that continues on the first page of the next file (Úlfljótur 1995/1996) names those pages in
+    `extra_pages`; `start_at` is where its own text begins on its first page. Manifests that use neither stay
+    byte-for-byte as before (no `null` keys)."""
+    plain = tmp_path / "plain.yaml"
+    save_manifest(_m(), plain)
+    assert "extra_pages" not in plain.read_text(encoding="utf-8") and "start_at" not in plain.read_text(encoding="utf-8")
+    m = _m()
+    m.articles[0].extra_pages = [["Úlfljótur/254.pdf", 0, 0], [None, 3, 4]]
+    m.articles[0].start_at = "TILURÐ REGLNA"
+    p = tmp_path / "m.yaml"
+    save_manifest(m, p)
+    back = load_manifest(p)
+    assert back.articles[0].extra_pages == [["Úlfljótur/254.pdf", 0, 0], [None, 3, 4]]
+    assert back.articles[0].start_at == "TILURÐ REGLNA"
+    assert back == m
+
+
+@pytest.mark.parametrize("bad", ["x", [["a.pdf", 0]], [["a.pdf", 3, 1]], [["a.pdf", -1, 0]], [[7, 0, 0]], ["a.pdf"]])
+def test_extra_pages_must_be_file_first_last_triples(tmp_path, bad):
+    p = tmp_path / "m.yaml"
+    save_manifest(_m(), p)
+    data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    data["articles"][0]["extra_pages"] = bad
+    p.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(ValueError, match="extra_pages"):
+        load_manifest(p)
+
+
+def test_user_set_extra_pages_survive_a_new_analysis():
+    old = _m(); new = _m()
+    old.articles[0].extra_pages = [["f.pdf", 0, 0]]
+    old.articles[0].start_at = "Titill"
+    old.articles[0].provenance = {"pages": "user"}
+    merged = merge_preserving_user(old, new)
+    assert merged.articles[0].extra_pages == [["f.pdf", 0, 0]] and merged.articles[0].start_at == "Titill"

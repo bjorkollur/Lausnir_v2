@@ -535,3 +535,18 @@ async def test_upsert_issue_row_inserts_updates_and_never_downgrades():
         await conn.rollback()
         await conn.close()
         await eng.dispose()
+
+
+def test_archive_file_prefers_the_ocr_copy(tmp_path, monkeypatch):
+    drop, ocr = tmp_path / "drop", tmp_path / "ocr"
+    (drop / "J").mkdir(parents=True)
+    (drop / "J" / "a.pdf").write_bytes(b"scan")
+    (drop / "J" / "b.pdf").write_bytes(b"text")
+    (ocr / "J").mkdir(parents=True)
+    (ocr / "J" / "a.pdf").write_bytes(b"ocr")
+    monkeypatch.setattr(imp, "DROP", drop)
+    monkeypatch.setattr(imp, "OCR_DIR", ocr)
+    assert imp._read_archive("J/a.pdf") == b"ocr"
+    assert imp._read_drop("J/a.pdf") == b"ocr"
+    assert imp._read_archive("J/b.pdf") == b"text"
+    assert (drop / "J" / "a.pdf").read_bytes() == b"scan"

@@ -308,6 +308,7 @@ def build_page_map(page_texts: list[str], source: str) -> PageMap:
 
 
 _MAX_SKIP = 2            # a printed number may skip one value between two pages (an unprinted page in the original)
+_MAX_SKIP_CONFIRMED = 3  # two values (Úlfljótur 2002/1 lacks pp. 98-99): only when the next page reads one more
 
 
 def numbers_from_start(page_texts: list[str], source: str, start: int) -> tuple[list[int], str | None]:
@@ -316,7 +317,7 @@ def numbers_from_start(page_texts: list[str], source: str, start: int) -> tuple[
 
     Page 0 is `start`. A later page takes the number read on it (read_page_numbers, the source's patterns) when that
     number follows the page before by one, or by two (one value not printed: Stjórnmál og stjórnsýsla 2008 prints 5,
-    7, 8 …) and the jump is confirmed by the article-local page map or by the next page reading one more; where the
+    7, 8 …; by three when the next page reads one more and the map does not object) and the jump is confirmed by the article-local page map or by the next page reading one more; where the
     map has a number for the page, the read must agree with it. A page whose read does not qualify takes the map's
     number when that follows the page before by one or two, else the page before + 1. So an article printed without
     gaps is counted exactly as before, whatever stray numbers (footnote marks, years) its pages show."""
@@ -328,6 +329,9 @@ def numbers_from_start(page_texts: list[str], source: str, start: int) -> tuple[
         nxt = read[i + 1] if i + 1 < len(read) else None
         if r is not None and 1 <= r - prev <= _MAX_SKIP and (
                 r == mapped if mapped is not None else (r == prev + 1 or nxt == r + 1)):
+            out.append(r)
+        elif (r is not None and r - prev == _MAX_SKIP_CONFIRMED and nxt == r + 1
+              and (mapped is None or mapped == r)):
             out.append(r)
         elif mapped is not None and 1 <= mapped - prev <= _MAX_SKIP:
             out.append(mapped)

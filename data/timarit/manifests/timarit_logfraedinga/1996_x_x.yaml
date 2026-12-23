@@ -60,7 +60,7 @@ page_map:
     unclaimed: 24
     pages: 347
     by_proxy: 0
-status: review
+status: imported
 confidence: 0.2
 error: null
 files:

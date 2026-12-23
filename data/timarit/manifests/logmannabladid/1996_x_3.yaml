@@ -1,23 +1,397 @@
 source: logmannabladid
 year: 1996
-volume: null
+volume: 2
 issue: '3'
-label: Lögmannablaðið, 3. tbl. (1996)
+label: Lögmannablaðið, 2. árg. 3. tbl. (1996)
 file: Tímarit og fræðigreinar/Lögmannablaðið/Lögmannablaðið 1996 03.pdf
-sha256: c171505b7cfe1b27222b5693ea53792bd653a2478f1a8adce62c285da8aabf1a
-pages: 11
+sha256: 6864b90a629e95b3bb8189f0703c84235003c31ff34a08b64ffd8574f4745012
+pages: 20
 year_end: null
 page_map:
-  offset: null
-  quality: 0.0
+  offset: 1
+  quality: 0.7
   runner_up_share: 0.0
-  pages: 11
-  segments: []
+  pages: 20
+  segments:
+  - - 1
+    - 18
+    - 1
   contested: []
-  bin_ratio: 0.0
-status: review
-confidence: 0.0
-error: ekkert textalag — þarf OCR
+  bin_ratio: 0.892
+  non_article:
+  - 19
+  toc_check:
+    entries: 2
+    found: 0
+    share: 0.0
+    shifted: 1
+    on_filler: 0
+    unclaimed: 13
+    pages: 19
+    by_proxy: 0
+status: imported
+confidence: 0.65
+error: null
 files:
 - Tímarit og fræðigreinar/Lögmannablaðið/Lögmannablaðið 1996 03.pdf
-articles: []
+articles:
+- title: Fjölgun í ritnefnd Lögmannablaðsins
+  authors:
+  - Sif Konráðsdóttir
+  - Marteinn Másson
+  author_titles: []
+  article_type: Ritstjórnargrein
+  page_start: 2
+  page_end: 2
+  issue: null
+  pdf_pages:
+  - 1
+  - 1
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
+- title: Lögmenn og aðrir lögfræðingar
+  authors:
+  - Þórunn Guðmundsdóttir
+  author_titles: []
+  article_type: Ritstjórnargrein
+  page_start: 3
+  page_end: 5
+  issue: null
+  pdf_pages:
+  - 2
+  - 4
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'FRÁVIK: greinin er undirrituð (Marteinn Másson) en höfundar skrárinnar eru aðrir (Þórunn Guðmundsdóttir); skránni haldið'
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
+- title: Af Merði lögmanni
+  authors: []
+  author_titles: []
+  article_type: Annað
+  page_start: 5
+  page_end: 5
+  issue: null
+  pdf_pages:
+  - 4
+  - 4
+  start_at: Af Merði lögmanni
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'FRÁVIK: á eftir greininni hefst „Erlendar ráðstefnur og námskeið á næstu mánuðum“ á bls. 6 sem skráin nefnir ekki; greinin
+    er talin enda þar'
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
+- title: Miskabætur
+  authors:
+  - Guðni Á. Haraldsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 7
+  page_end: 9
+  issue: null
+  pdf_pages:
+  - 6
+  - 8
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
+- title: Frumvarp til laga um fasteigna-, fyrirtækja- og skipasölu
+  authors:
+  - Sveinn Skúlason
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 10
+  page_end: 12
+  issue: null
+  pdf_pages:
+  - 9
+  - 11
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
+- title: Minnisvarði við Goðafoss
+  authors: []
+  author_titles: []
+  article_type: Annað
+  page_start: 12
+  page_end: 12
+  issue: null
+  pdf_pages:
+  - 11
+  - 11
+  start_at: Minnisvarði við Goðafoss
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: user
+    article_type: user
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes: []
+- title: 'Starfsábyrgðartryggingar lögmanna: Nokkrar athugasemdir'
+  authors:
+  - Marteinn Másson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 13
+  page_end: 13
+  issue: null
+  pdf_pages:
+  - 12
+  - 12
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+    authors: leitir
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
+- title: Norskir lögmenn í frjálsri samkeppni
+  authors:
+  - Atle Helljesen
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 14
+  page_end: 14
+  issue: null
+  pdf_pages:
+  - 13
+  - 13
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
+- title: Ýmislegt um þóknun og kostnað
+  authors: []
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 15
+  page_end: 16
+  issue: null
+  pdf_pages:
+  - 14
+  - 15
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
+- title: Norræna málflutningskeppnin. Íslensku laganemarnir standa sig vel
+  authors: []
+  author_titles: []
+  article_type: Frétt
+  page_start: 17
+  page_end: 17
+  issue: null
+  pdf_pages:
+  - 16
+  - 16
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'
+- title: Af vettvangi stjórnar L.M.F.Í. og nefnda
+  authors:
+  - H. Níelsson
+  - Jónas A. Aðal
+  author_titles: []
+  article_type: Frétt
+  page_start: 18
+  page_end: 18
+  issue: null
+  pdf_pages:
+  - 17
+  - 17
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: user
+    authors: page
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 2 titlum fundust á upphafssíðum sínum) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 2. árg. (1996); ekkert prentað árgangsnúmer fannst'

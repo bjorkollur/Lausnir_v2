@@ -91,6 +91,8 @@ _DEDICATED_SCRIPTS: dict[str, str] = {
     "nefndir":                "import_nefndir.py",
     "efta_domstollinn":       "import_efta.py",
     "mde":                    "import_mde.py",
+    # Fetch, import and link in one; www.althingi.is is asked once per 5 s.
+    "logskyringargogn":       "sync_althingi.py",
 }
 
 def _stjornarradid_sources() -> list[str]:

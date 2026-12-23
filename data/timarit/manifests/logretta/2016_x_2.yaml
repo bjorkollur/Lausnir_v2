@@ -1,23 +1,298 @@
 source: logretta
 year: 2016
-volume: null
+volume: 13
 issue: '2'
-label: Lögrétta, 2. tbl. (2016)
+label: Lögrétta, 13. árg. 2. tbl. (2016)
 file: Tímarit og fræðigreinar/Lögrétta/Lögrétta 2016 2.tbl.pdf
-sha256: ced691114c1d23cc34859042da7dfc634a09b8b1771ec59f82a50b8bbc4a28b0
+sha256: a398191a6c7e0cb6780215058ad722b5537f5473c43316bee0d639429acff4bf
 pages: 183
 year_end: null
 page_map:
-  offset: null
-  quality: 0.0
+  offset: 14
+  quality: 0.902
   runner_up_share: 0.0
   pages: 183
-  segments: []
+  segments:
+  - - 6
+    - 14
+    - 4
+  - - 17
+    - 30
+    - 5
+  - - 31
+    - 73
+    - 13
+  - - 74
+    - 124
+    - 14
+  - - 125
+    - 153
+    - 15
+  - - 154
+    - 164
+    - 16
+  - - 165
+    - 182
+    - 17
   contested: []
-  bin_ratio: 0.0
-status: review
-confidence: 0.0
-error: ekkert textalag — þarf OCR
+  bin_ratio: 0.995
+  non_article:
+  - 15
+  - 16
+  - 75
+  - 123
+  toc_check:
+    entries: 1
+    found: 0
+    share: 0.0
+    shifted: 0
+    on_filler: 0
+    unclaimed: 144
+    pages: 182
+    by_proxy: 0
+status: imported
+confidence: 0.65
+error: null
 files:
 - Tímarit og fræðigreinar/Lögrétta/Lögrétta 2016 2.tbl.pdf
-articles: []
+articles:
+- title: Lagalegar og samfélagslegar áskoranir á tímum frjálslyndra stjórnmála
+  authors:
+  - Arnar Þór Jónsson
+  author_titles: []
+  article_type: Ritstjórnargrein
+  page_start: 6
+  page_end: 20
+  issue: null
+  pdf_pages:
+  - 2
+  - 16
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: user
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: Höfundur er ritstjóri (Arnar Þór Jónsson), ekki höfundar greina síðar í heftinu; myndir þeirra standa í efnisyfirlitinu.
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 1 titlum fundust á upphafssíðum sínum; efnisyfirlitið nær ekki yfir 144 síður
+    heftisins) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 13. árg. (2016); ekkert prentað árgangsnúmer fannst'
+- title: 'Málamiðlanir greiði fyrir breytingum á stjórnarskrá: Viðtal við Guðna Th. Jóhannesson, forseta Íslands'
+  authors:
+  - Arnar Þór Jónsson
+  - Þór Jónsson
+  author_titles: []
+  article_type: Viðtal
+  page_start: 22
+  page_end: 35
+  issue: null
+  pdf_pages:
+  - 17
+  - 30
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    pages: llm
+    authors: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: false
+    external_record: false
+  confidence: 0.65
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 1 titlum fundust á upphafssíðum sínum; efnisyfirlitið nær ekki yfir 144 síður
+    heftisins) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 13. árg. (2016); ekkert prentað árgangsnúmer fannst'
+- title: Verjandi að eigin vali
+  authors:
+  - Kári Hólmar Ragnarsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 44
+  page_end: 86
+  issue: null
+  pdf_pages:
+  - 31
+  - 73
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: llm
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 1 titlum fundust á upphafssíðum sínum; efnisyfirlitið nær ekki yfir 144 síður
+    heftisins) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 13. árg. (2016); ekkert prentað árgangsnúmer fannst'
+- title: Hugtakið slys í vátryggingarétti
+  authors:
+  - Guðmundur Sigurðsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 88
+  page_end: 138
+  issue: null
+  pdf_pages:
+  - 74
+  - 124
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: user
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - 'FRÁVIK: á eftir greininni hefst „Inngangur“ á bls. 90 sem skráin nefnir ekki; greinin er talin enda þar'
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 1 titlum fundust á upphafssíðum sínum; efnisyfirlitið nær ekki yfir 144 síður
+    heftisins) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 13. árg. (2016); ekkert prentað árgangsnúmer fannst'
+- title: Um beitingu bótareglna umferðarlaga þegar tjón hlýst af akstri sjálfakandi ökutækja
+  authors:
+  - Bjarni Freyr Rúnarsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 140
+  page_end: 168
+  issue: null
+  pdf_pages:
+  - 125
+  - 153
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: llm
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 1 titlum fundust á upphafssíðum sínum; efnisyfirlitið nær ekki yfir 144 síður
+    heftisins) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 13. árg. (2016); ekkert prentað árgangsnúmer fannst'
+- title: Áfengisauglýsingar og nýleg túlkun ákæruvaldsins
+  authors:
+  - Jónas Fr. Jónsson
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 170
+  page_end: 180
+  issue: null
+  pdf_pages:
+  - 154
+  - 164
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: llm
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 1 titlum fundust á upphafssíðum sínum; efnisyfirlitið nær ekki yfir 144 síður
+    heftisins) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 13. árg. (2016); ekkert prentað árgangsnúmer fannst'
+- title: Lögsögulögvilla og miðlínumisskilningur
+  authors:
+  - Bjarni Már Magnússon
+  author_titles: []
+  article_type: Fræðigrein
+  page_start: 182
+  page_end: 199
+  issue: null
+  pdf_pages:
+  - 165
+  - 182
+  lang: is
+  date: null
+  summary: null
+  keywords: []
+  provenance:
+    title: llm
+    article_type: llm
+    authors: llm
+    pages: llm
+  checks:
+    title_on_page: true
+    printed_page_match: true
+    author_on_page: true
+    external_record: false
+  confidence: 0.7
+  leitir_record_id: null
+  xlsx_row: null
+  source_file: null
+  note: ''
+  analysis_notes:
+  - efnisyfirlitið stóðst ekki á síðunum (0 af 1 titlum fundust á upphafssíðum sínum; efnisyfirlitið nær ekki yfir 144 síður
+    heftisins) — greinalisti Claude notaður
+  - 'árgangur reiknaður út frá ári: 13. árg. (2016); ekkert prentað árgangsnúmer fannst'

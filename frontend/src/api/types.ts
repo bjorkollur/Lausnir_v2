@@ -43,12 +43,23 @@ export type LinkRelation =
   | (string & {});
 /** A link between regulations, or between a regulation and an act (GET /api/document/:id). */
 export type RegulationRelation =
-  | "amends" | "amended_by" | "repeals" | "repealed_by" | "authorized_by" | "authorizes";
+  | "amends" | "amended_by" | "repeals" | "repealed_by" | "authorized_by" | "authorizes"
+  // Alþingi's preparatory works: bill -> act, bill -> act it would amend, opinion -> bill
+  | "enacted_as" | "enacted_from" | "proposes_change" | "change_proposed_by" | "opinion_on" | "has_opinion";
 export interface RegulationLink {
   relation: RegulationRelation; document_id: string; source: string;
   /** The other end is an act in lagasafn (opens on /log/:id), not a regulation. */
   is_law: boolean;
   case_number: string | null; title: string | null; document_date: string | null; in_force: boolean | null;
+  verdict_type?: string | null;
+}
+/** A bill behind an act (GET /api/law/:id): the one it began as, or one that amends it. */
+export interface LawBill {
+  document_id: string; case_number: string | null; title: string | null; document_date: string | null;
+  /** Number of the act the bill became ("26/2023"), when known. */
+  act: string | null;
+  original: boolean; became_law: boolean;
+  opinions: { document_id: string; case_number: string | null }[];
 }
 /** A regulation made under an act (GET /api/law/:id). */
 export interface LawRegulation {
@@ -153,4 +164,6 @@ export interface LawDetail {
   provisions: Provision[];
   /** Regulations made under this act, in force first. */
   regulations?: LawRegulation[];
+  /** Bills from 1999 on: the one the act began as and those that amend it. */
+  bills?: LawBill[];
 }

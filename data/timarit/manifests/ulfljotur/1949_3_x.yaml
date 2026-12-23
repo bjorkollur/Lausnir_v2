@@ -9,7 +9,7 @@ pages: null
 year_end: null
 page_map:
   bin_ratio: 0.95
-status: review
+status: imported
 confidence: 0.5
 error: null
 files:
@@ -62,6 +62,7 @@ articles:
   pdf_pages:
   - 8
   - 8
+  start_at: Stúdentaskipti
   lang: null
   date: null
   summary: null
@@ -89,6 +90,7 @@ articles:
   pdf_pages:
   - 0
   - 5
+  start_at: Nokkur orð um rannsóknarlögregluna í Reykjavík
   lang: is
   date: null
   summary: null
@@ -96,7 +98,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: false
@@ -119,6 +121,7 @@ articles:
   pdf_pages:
   - 5
   - 5
+  start_at: Merki fyrir Orator
   lang: null
   date: null
   summary: null
@@ -240,6 +243,7 @@ articles:
   pdf_pages:
   - 1
   - 2
+  start_at: Frá norræna stúdentamótinu
   lang: null
   date: null
   summary: null

@@ -295,7 +295,7 @@ Greiningin notar prentað ár, ekki möppuárið.
 Primo-API-ið (`/primaws/rest/pub/pnxs`) skilar HTTP 400 ef bil og íslenskir stafir í fyrirspurn eru ekki URL-kóðaðir. Svörin eru í skyndiminni `Lausnir_Data/cache/timarit/leitir/`.
 
 ### Gæði textalags: BÍN-hlutfall og OCR-bönd
-Textalag PDF-skránna er ójafnt (miðgildi stafa á síðu: TL 1951–70 um 800, TL frá 1990 um 2.000; Lögmannablaðið 1990–99 479; Úlfljótur 1947–2009 um 2.900). BÍN-hlutfall (`ExtractedText.bin_ratio`) var mælt sem vísbending um slæmt textalag, en í tilraunakeyrslunni voru lág hlutföll **enskar greinar**, ekki slæmur texti. Notandi valdi því `OCR_BIN_RATIO_THRESHOLD = None`: engin sjálfvirk endur-OCR. Þegar texti er skemmdur sést það á lágu öryggi greinar (titill finnst ekki á síðunni) og hún fer í yfirferð. 14 af 43 `review`-heftum hafa enga grein af því að textalagið vantar alveg (skönnuð hefti).
+Textalag PDF-skránna er ójafnt (miðgildi stafa á síðu: TL 1951–70 um 800, TL frá 1990 um 2.000; Lögmannablaðið 1990–99 479; Úlfljótur 1947–2009 um 2.900). BÍN-hlutfall (`ExtractedText.bin_ratio`) var mælt sem vísbending um slæmt textalag, en í tilraunakeyrslunni voru lág hlutföll **enskar greinar**, ekki slæmur texti. Notandi valdi því `OCR_BIN_RATIO_THRESHOLD = None`: engin sjálfvirk endur-OCR. Þegar texti er skemmdur sést það á lágu öryggi greinar (titill finnst ekki á síðunni) og hún fer í yfirferð. 14 af 43 `review`-heftum höfðu enga grein af því að textalagið vantaði alveg (skönnuð hefti); þau voru lesin með OCR-yfirlagi (sjá „hefti í review“ hér að neðan).
 
 ### Blaðsíðukort og varaleið þess
 Prentuð tala er aðeins lesin á hluta síðna (50–60% hjá TL og S&S, 10–20% hjá Úlfljóti og Lögmannablaðinu). `printed = pdf_index + k` er fundið línulega; síður sem víkja fá gildi úr sambandinu. Sé `page_map_quality` undir `PAGE_MAP_MIN_QUALITY` (0,5) fer heftið í yfirferð. Prentaðar blaðsíður sem **endurræsa** (TL-árgangar þar sem hvert hefti byrjar á bls. 1 í sumum árum; TL 1973/1993) rugla kortið. **Greinin ræður**: prentað efnisyfirlit getur haft rangar blaðsíður (TL 2016–2020) og þá gildir blaðsíðan sem greinin sjálf ber. Vanti tölu á upphafssíðu er hún lesin af síðunni, úr korti heftisins, eða sett af notanda (`user`); að öðru leyti er talið áfram frá fyrri síðu. Prentun sem sleppir tölu (S&S 2008: 5, 7, 8 …) er skráð í `raw_api_data.page_note`.
@@ -324,14 +324,31 @@ Tímaritsgrein getur verið tugir síðna. `get_document` skilar aldrei meira en
 ### Greinar eru ekki enn í `citations`
 `build_citations` nær aðeins yfir `COURT_SOURCES`. Greinar vitna því hvorki í dóma í `citations`/`document_links` né eru taldar sem vitnandi skjöl (eftirfylgni).
 
+### NUL-bæti í textalagi stöðvar innflutning heftis
+Skemmt textalag getur borið U+0000 (Lögrétta 2004/1, pdf-síða 25); Postgres hafnar því (`CharacterNotInRepertoireError`) og heftið fær stöðuna `failed` í yfirlitsskránni. `extract_article` strípar það nú í `page_filter` (áður en blaðsíðuoffset eru reiknuð, svo akkerin haldast). Mistókst heftið þegar: setja `status: approved`, `error: null`, keyra `import --source X --issue Y` aftur.
+
+### TL árgangsrit (1973/1993/1996): blaðsíðutal endurræst, tvítekin auðkenni, fléttaðar greinar
+Árgangurinn er ein PDF-skrá með efnisyfirliti árgangsins fremst og innra efnisyfirliti við hvert hefti; TL 1973 endurræsir númeringu í hverju hefti (bls. 1 kemur fjórum sinnum fyrir), 1993 að hluta, 1996 byrjar 4. hefti á prentaðri bls. 139. `external_id` ber hefti, og stuttar fréttir sem deila upphafsblaðsíðu fá `-2`-viðskeyti (`assign_external_ids`). Grein getur aðeins haft eitt samfellt pdf-bil: í 1973 2. hefti liggur „Frá dómstólunum“ (bls. 41–44) inni í bili „Viðurlög við skattlagabrotum“ (bls. 29–59) og textinn er því í báðum skjölunum (ákvörðun notanda 10.10.2026). Auglýsingasíður lögmanna eru utan greina.
+
+### Úlfljótur 1995/1996: skrár eru síðubil, grein sem byrjar í miðri síðu
+Úlfljóts-skrárnar (`598.pdf`, `255.pdf` …) eru ein á hverja línu í efnisyfirlitstöflunni og ná frá upphafssíðu greinarinnar að síðunni þar sem næsta grein byrjar; sú síða er aðeins í seinni skránni. Þar er efst lok fyrri greinar (hlaupandi haus og setning sem byrjar í miðju) og nýja greinin byrjar neðar. Á yfirlitsskrám er þetta leyst með tveimur reitum á greininni: `extra_pages: [[skrá, frá, til]]` (fyrsta síðan í næstu skrá, `null` = eigin skrá) og `start_at: "titill"` (innflutningur sleppir því sem er ofan við hann á fyrstu síðu; samanburður á bókstöfum og tölustöfum, svo „T ilurð“ og OCR-villur þola sig ekki — veldu merki án þeirra orða). Hali fyrri greinar er heil síða (eins og deildar síður í TL 1973). Töflulínur án skráar (1996: bls. 87, 96–98, 450) verða ekki greinar. Reitirnir eru aðeins skrifaðir í skrár sem nota þá.
+
+### Prentuð blaðsíðutal sleppa tveimur blaðsíðum (2002/1 bls. 98–99)
+`numbers_from_start` tekur stökk upp á 2 (ein blaðsíða vantar) og, nýtt, stökk upp á 3 (tvær vantar) þegar næsta síða les einu hærra og blaðsíðukort greinarinnar er ekki á móti. Annars telur það áfram í röð og blaðsíðuakkeri verða tveimur númerum á eftir út greinina.
+
+### Tvídálka síður: línur dálkanna renna saman
+`pdfplumber` raðar orðum eftir hæð, svo á tvídálka síðu renna línur dálkanna saman. Um 1 % síðna í Úlfljótssafninu eru tvídálka (málstofur 1995/1996, 2002/1, 2003/3 o.fl.). `extract_article(split_columns=True)` (kveikt fyrir heimildir í `config.SPLIT_COLUMNS_SOURCES`, nú Úlfljótur) les slíka síðu í röð skráarinnar (PyMuPDF, dálk fyrir dálk) án fyrirsagna- og neðanmálsmerkinga á þeirri síðu. Greining: ekkert orð megin yfir miðju nema ≤ 8 % (tilvitnun eða fyrirsögn), 30 % orða hvorum megin. Þegar innflutt hefti hafa tvídálka síður (t.d. 2003/3) eru þær brenglaðar þar til `import --reimport`.
+
+### Lögrétta: greinar númeraðar hver fyrir sig, PDF getur verið með afrit
+Lögrétta 2005 númerar greinar með bókstaf í flipa og eigin blaðsíðutali (F 3–53, G 5–18) en framhaldsgrein getur borið árgangstal (169–196) — ekki villa. Lögrétta 2005/2 inniheldur grein Þorgeirs tvisvar (pdf-síður 51–101 afrit af 0–50); fyrra eintakið er notað, athugasemd í yfirlitsskránni. Auglýsingasíður eru felldar úr PDF-um (Lögrétta 2007/3: bls. 267–268 vantar, kortið stekkur 205 → 206 → 208).
+
 ## Tímarit — ólokið (10.10.2026)
 
-- **43 hefti í `review`** (staða `review` í `journal_issues`), öll heildarvandamál hefta:
-  - 14 hafa engar greinar (12 skannanir án textalags, 2 án efnisyfirlits);
-  - Úlfljótur 1995/1996 hafa tvítekna brotaliði milli eigin skráa;
-  - TL 1973/1993 endurræsa númeringu í hverju hefti;
-  - 3 hafa ógild leiðréttingargildi;
-  - afgangurinn eru hefti þar sem meira en helmingur blaðsíðubila breyttist.
+- **0 hefti í `review`** (öll 43 flutt inn 10.–12.10.2026). Síðustu 14 (skannanir: LMBL 1995–97, Lögrétta 2006/2, 2015/1, 2016/2, 2020/1, 2023/1, TL 2007/1) fengu OCR og greinalista:
+  - **OCR-yfirlag:** skannaðar skrár eru lesnar með `tesseract isl` (300 dpi) og vistaðar á sömu hlutfallslegu slóð í `Lausnir_Data/ocr_timarit/`; skjalasafnið `dropfolder_timarit/` er óbreytt. `import_timarit._archive_file()` les OCR-afritið ef það er til, og `_is_ocr_copy` kveikir á `flow_order` (PyMuPDF-lestrarröð, því pdfplumber blandar dálkum saman í OCR-texta) og fellir burt blaðsíðutal og hlaupandi haus („Lögmannablaðið“) efst/neðst (`_drop_running_lines`).
+  - **Lögmannablaðið** er skannað sem opnur (kápa + opnur); opnur eru klofnar í staka blaðsíðu fyrir OCR og prentuð síða = PDF-vísir + 1. Auglýsingar og smáfréttir eru ekki greinar; grein á miðri síðu notar `start_at`, fyrri greinin fær alla síðuna. OCR-textalag blaðsíðna með töflu/mynd í miðjum dálkum getur verið rangraðað (t.d. 1997/1 bls. 8).
+  - **Sannprófun á titlum:** greinalistar voru bornir saman við leitir.is (Lögrétta heitir þar „Tímarit Lögréttu“) og fyrirsagnir á hverri síðu (stærsta letur í textalagi). Það fann 1 rangan titil (undirkafla í stað greinar), 9 greinar sem vantaði og 14 höfunda; leitir.is sjálft hefur stundum rangar blaðsíður (1997/2) og blaðsíður í Lögréttu 2016/2 eru 2 lægri en prentaðar tölur — prentuð síða ræður.
+  - Lögrétta 2015/1: tvö afrit af tveimur greinum í PDF (aðeins fyrra flutt), bls. 16–19 og 265 vantar; 2006/2: blaðsíðutöl áætluð úr efnisyfirliti greinanna (±1–2).
 - **Greinar sem vitnandi skjöl** — útvíkka `build_citations` yfir `JOURNAL_SOURCES`.
 - **MDE-efni** (`mde_is` fyrir íslenskar reifanir, `mde` fyrir enskar heilar úrlausnir) — frestað að ósk notanda; sér forskrift síðar.
 - **Nákvæmni:** samþykkisúttekt 92/101 (strangt) og 94/101 (vantandi undirtitill talinn réttur), um 93% — 98% markið náðist ekki; notandi samþykkti 10.10.2026. Villur dreifðar (yfirskrift á undan titli, stafsetning, myndatextahöfundur, stytt undirtitill).

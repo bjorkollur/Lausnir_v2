@@ -59,6 +59,7 @@ Landsréttur og Héraðsdómstólar nota `heading_fonts={"Bold": "## "}` því f
 | **Bækur og fræðiskrif** | `logfraediritgerdir` (Skemman), `logfraedibaekur` |
 | **Tímarit og fræðigreinar** | tíu tímarita-/greinaheimildir (`kind="journal"`), sjá næsta kafla |
 | **Lagasafn** | 48 kaflar Alþingis-lagasafnsins, auk `lagasafn_00` fyrir ný lög utan kafla |
+| **Lögskýringargögn Alþingis** | `logskyringargogn`: Frumvörp / Nefndarálit (`Þskj. 622/148` = þingskjal 622 á 148. þingi), sjá neðar |
 
 **Sjálfviðhaldandi:** „Nefndir" er skilgreint sem *allt sem er ekki í hinum flokkunum* — ný nefndarheimild lendir þar sjálfkrafa. `validate_catalog()` (prófað í `tests/test_source_groups.py`) tryggir að **hver heimild lendi í nákvæmlega einum flokki**.
 
@@ -67,6 +68,16 @@ Landsréttur og Héraðsdómstólar nota `heading_fonts={"Bold": "## "}` því f
 Eftir `verdict_type`-lagfæringuna 29.09.2026 (sjá [09-gildrur](09-gildrur.md)) er `haestirettur_urskurdir` **0** — heimildin birtir aðeins dóma, líka í kærumálum. Hnúturinn stendur enn sem scope-lykill í API-inu og telur 0 í flokkunartrénu.
 
 `resolve_scope()` breytir lista af hnútalyklum í `ScopeFilter` með SQL-skilyrðum.
+
+## Lögskýringargögn Alþingis
+
+Frumvörp með greinargerð og nefndarálit frá 1999 (ákvörðun 23.12.2026). Þrjú skref, hvert endurkeyranlegt: `fetch_althingi.py` + `fetch_a_deild.py` (hrágögn á disk) → `import_althingi.py` (les aðeins af diski) → `link_althingi.py`. Vikuleg uppfærsla: `sync_althingi.py`.
+
+- **Aðgangur:** `robots.txt` Alþingis biður um 5 sek. milli beiðna og vísar á XML-þjónustuna. Hún hefur lýsigögnin en ekki textann; hann er í PDF. HTML-síðurnar eru bak við vefvörn og eru ekki notaðar. Aldrei fleiri en ein sókn í einu.
+- **Ekki tekið með:** frumvörp eftir 2. umræðu (engin greinargerð), breytingartillögur, þingsályktanir, fyrirspurnir og svör. Skjöl 148/1241 og 148/1288 eru undanskilin í `robots.txt`.
+- **Texti:** `althingi_parser.py` les sniðið eftir staðsetningu lína í PDF-skjalinu; „Um 3. gr.“ verður fyrirsögn og þar með `anchor` efnisgreinar. Hækkið `PARSER_VERSION` í `import_althingi.py` eftir breytingu á þáttaranum.
+- **Lagnúmer frumvarps** (`raw_api_data.act`): fyrst úr tenglinum „Ferill málsins á Alþingi“ í lagasafninu, annars eftir heiti og dagsetningu í A-deild Stjórnartíðinda (frá 2001).
+- **Tengingar** (`document_links`): `enacted_as`, `proposes_change`, `opinion_on` og andhverfur þeirra. Lagasíðan sýnir frumvörpin undir „Lögskýringargögn“.
 
 ## Heimildaskrá — 20 stærstu
 

@@ -245,7 +245,9 @@ def test_an_article_numbered_without_a_gap_keeps_its_count():
 @pytest.mark.parametrize("pages, expected", [
     (["5", "6", "7", "8"], [5, 6, 7, 8]),
     (["5", "", "", ""], [5, 6, 7, 8]),                      # nothing read: counted
-    (["5", "8", "", ""], [5, 6, 7, 8]),                     # a jump of 3 is no page number
+    (["5", "8", "", ""], [5, 6, 7, 8]),                     # a jump of 3 not confirmed by the next page: no page number
+    (["5", "8", "9", "10"], [5, 8, 9, 10]),                 # two values not printed, confirmed by the next page (Úlfljótur 2002/1)
+    (["5", "9", "10", "11"], [5, 6, 7, 8]),                 # a jump of 4 is never a page number
     (["5", "7", "", ""], [5, 6, 7, 8]),                     # +2 not confirmed by the next page or a map: counted
     (["5", "7", "8", "9"], [5, 7, 8, 9]),                   # +2 confirmed by the next page
     (["5", "4", "", ""], [5, 6, 7, 8]),                     # backwards: counted
@@ -261,3 +263,73 @@ def test_a_skipped_print_number_reaches_the_page_offsets_and_the_note():
     assert [p["printed"] for p in ex.page_offsets] == [5, 7, 8, 9]
     assert ex.page_note == "prentað blaðsíðutal sleppir bls. 6 (talið frá bls. 5)"
     assert extract_article(pdf, source="default", footnotes=False).page_note is None
+
+
+def test_extract_article_drops_nul_characters_and_keeps_page_offsets(monkeypatch):
+    # A damaged text layer can carry U+0000, which Postgres rejects; the offsets of later pages must still match.
+    import engine.timarit.extract as ex
+    real = ex.parse_pdf_pages
+
+    def with_nul(content, *, footnotes=False, page_filter=None, **kw):
+        return real(content, footnotes=footnotes, **kw,
+                    page_filter=lambda pages: page_filter([p.replace("Fyrsta", "Fyr\x00sta") for p in pages]))
+
+    monkeypatch.setattr(ex, "parse_pdf_pages", with_nul)
+    pdf = _pdf([f"Fyrsta síða fjallar um samninga.{_FILLER}", f"Önnur síða heldur áfram.{_FILLER}"])
+    out = extract_article(pdf, source="timarit_logfraedinga", footnotes=False)
+    assert "\x00" not in out.body
+    assert "Fyrsta síða" in out.body
+    assert out.page_offsets[1]["char"] == out.body.index("Önnur")
+
+
+def test_start_at_drops_the_text_before_the_article_on_its_first_page_and_keeps_page_offsets():
+    # Úlfljótur 1995/1996: an article starts in the middle of a page; the top of the page is the end of the previous one.
+    pdf = _pdf([f"Lok fyrri greinar fjallar um samninga.\nSEINNI GREIN\nUpphaf seinni greinar.{_FILLER}",
+                f"Önnur síða heldur áfram.{_FILLER}"])
+    plain = extract_article(pdf, source="ulfljotur", footnotes=False)
+    cut = extract_article(pdf, source="ulfljotur", footnotes=False, start_at="Seinni grein")
+    assert "Lok fyrri greinar" in plain.body and "Lok fyrri greinar" not in cut.body
+    assert cut.body.startswith("SEINNI GREIN") and "Upphaf seinni greinar" in cut.body
+    assert cut.page_offsets[0]["char"] == 0
+    assert cut.page_offsets[1]["char"] == cut.body.index("Önnur síða")
+
+
+def test_start_at_that_is_not_on_the_first_page_is_an_error():
+    pdf = _pdf([f"Fyrsta síða.{_FILLER}", f"SEINNI GREIN byrjar hér.{_FILLER}"])
+    with pytest.raises(ValueError, match="start_at"):
+        extract_article(pdf, source="ulfljotur", footnotes=False, start_at="SEINNI GREIN")
+
+
+def _two_column_pdf(header="Rökstólar", footer="74 Úlfljótur"):
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((250, 40), header, fontsize=9)
+    for x, side in ((72, "Vinstri"), (330, "Hægri")):          # typeset column by column: the PDF draws one, then the other
+        for n in range(1, 25):
+            page.insert_text((x, 80 + n * 14), f"{side} línan {n} heldur áfram", fontsize=9)
+    page.insert_text((260, 800), footer, fontsize=9)
+    return doc.tobytes()
+
+
+def test_split_columns_reads_the_left_column_before_the_right_and_keeps_header_and_footer():
+    pdf = _two_column_pdf()
+    mixed = extract_article(pdf, source="ulfljotur", footnotes=False).body
+    assert "Vinstri línan 1 heldur áfram Hægri línan 1" in mixed.replace("\n", " ")        # the columns run into each other
+    cols = extract_article(pdf, source="ulfljotur", footnotes=False, split_columns=True).body
+    flat = " ".join(cols.split())
+    assert flat.index("Vinstri línan 24") < flat.index("Hægri línan 1 ")
+    assert "Vinstri línan 1 heldur áfram Vinstri línan 2" in flat
+    assert flat.startswith("Rökstólar") and flat.endswith("74 Úlfljótur")
+
+
+def test_split_columns_leaves_a_one_column_page_alone():
+    pdf = _pdf([" ".join(f"Línan {n} er í einum dálki og nær yfir miðju síðunnar eins og venjulegur texti gerir." for n in range(1, 4))])
+    a = extract_article(pdf, source="ulfljotur", footnotes=False).body
+    b = extract_article(pdf, source="ulfljotur", footnotes=False, split_columns=True).body
+    assert a == b
+
+
+def test_start_at_matches_a_heading_set_with_a_spaced_drop_cap():
+    pdf = _pdf([f"Lok fyrri greinar.\nT ilurð reglna um slysatryggingu\nUpphaf greinarinnar.{_FILLER}"])
+    cut = extract_article(pdf, source="ulfljotur", footnotes=False, start_at="Tilurð reglna um slysatryggingu")
+    assert cut.body.startswith("T ilurð reglna") and "Lok fyrri greinar" not in cut.body

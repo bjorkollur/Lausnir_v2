@@ -26,7 +26,7 @@ page_map:
   bin_ratio: 0.833
   non_article:
   - 81
-status: review
+status: imported
 confidence: 0.7
 error: null
 files:

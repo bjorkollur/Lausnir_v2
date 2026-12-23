@@ -9,7 +9,7 @@ pages: null
 year_end: null
 page_map:
   bin_ratio: 0.908
-status: review
+status: imported
 confidence: 0.0
 error: null
 files:
@@ -64,12 +64,13 @@ articles:
   pdf_pages:
   - 0
   - 1
+  start_at: Eru héraðsdómstólar nógu öflugir til
   lang: is
   date: null
   summary: null
   keywords: []
   provenance:
-    pages: page
+    pages: user
     title: user
     authors: user
   checks:
@@ -95,6 +96,11 @@ articles:
   pdf_pages:
   - 1
   - 1
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/594.pdf
+    - 0
+    - 0
+  start_at: Eru héraðsdómstólar nógu öflugir til
   lang: null
   date: null
   summary: null
@@ -122,6 +128,11 @@ articles:
   pdf_pages:
   - 0
   - 0
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/596.pdf
+    - 0
+    - 0
+  start_at: Er áfrýjunarfjárhæðin 300 000 kr
   lang: is
   date: null
   summary: null
@@ -153,6 +164,7 @@ articles:
   pdf_pages:
   - 0
   - 1
+  start_at: Dómur Hæstaréttar í máli nr
   lang: is
   date: null
   summary: null
@@ -210,6 +222,11 @@ articles:
   pdf_pages:
   - 0
   - 0
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/370.pdf
+    - 0
+    - 0
+  start_at: Nýtur fiskveiðiréttur í sjó eignarréttarverndar
   lang: is
   date: null
   summary: null
@@ -236,11 +253,16 @@ articles:
   author_titles: []
   article_type: Fræðigrein
   page_start: 203
-  page_end: 210
+  page_end: 206
   issue: null
   pdf_pages:
   - 0
   - 2
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/205.pdf
+    - 0
+    - 0
+  start_at: Er rétt að heimila veðsetningu
   lang: is
   date: null
   summary: null
@@ -272,12 +294,13 @@ articles:
   pdf_pages:
   - 0
   - 0
+  start_at: Aðhald að íslenskum lögum
   lang: is
   date: null
   summary: null
   keywords: []
   provenance:
-    pages: page
+    pages: user
     title: user
     authors: user
   checks:
@@ -301,8 +324,16 @@ articles:
   page_end: 457
   issue: null
   pdf_pages:
-  - 0
-  - 0
+  - 3
+  - 3
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/382.pdf
+    - 0
+    - 0
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/380.pdf
+    - 0
+    - 0
+  start_at: Guðrún Gauksdóttir
   lang: is
   date: null
   summary: null
@@ -319,7 +350,7 @@ articles:
   confidence: 0.0
   leitir_record_id: null
   xlsx_row: null
-  source_file: Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/382.pdf
+  source_file: Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/381.pdf
   note: ''
   analysis_notes:
   - engin röð í töflu passaði (best 0.59)
@@ -334,6 +365,11 @@ articles:
   pdf_pages:
   - 0
   - 1
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/384.pdf
+    - 0
+    - 0
+  start_at: Hvernig ber að vernda efnahagsleg
   lang: is
   date: null
   summary: null
@@ -365,6 +401,11 @@ articles:
   pdf_pages:
   - 0
   - 1
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/383.pdf
+    - 0
+    - 0
+  start_at: Lögfræðingar í
   lang: is
   date: null
   summary: null
@@ -396,12 +437,13 @@ articles:
   pdf_pages:
   - 0
   - 2
+  start_at: Hvert er hlutverk lögfræðinga og
   lang: is
   date: null
   summary: null
   keywords: []
   provenance:
-    pages: page
+    pages: user
     title: user
     authors: user
   checks:
@@ -428,6 +470,11 @@ articles:
   pdf_pages:
   - 0
   - 1
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/203.pdf
+    - 0
+    - 0
+  start_at: Geta aflaheimildir talist eign í
   lang: is
   date: null
   summary: null
@@ -454,12 +501,17 @@ articles:
   - Jørgen Albæk Jensen
   author_titles: []
   article_type: Fræðigrein
-  page_start: null
+  page_start: 310
   page_end: 312
   issue: null
   pdf_pages:
   - 0
   - 1
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/374.pdf
+    - 0
+    - 0
+  start_at: Framtíð Landsdóms eftir Tamílamálið
   lang: is
   date: null
   summary: null
@@ -499,7 +551,7 @@ articles:
   provenance:
     title: user
     authors: xlsx
-    pages: page
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -531,7 +583,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -562,7 +614,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -616,6 +668,10 @@ articles:
   pdf_pages:
   - 0
   - 4
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/598.pdf
+    - 0
+    - 0
   lang: is
   date: null
   summary: null
@@ -647,6 +703,11 @@ articles:
   pdf_pages:
   - 0
   - 0
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/595.pdf
+    - 0
+    - 0
+  start_at: Á að taka upp millidómstig
   lang: is
   date: null
   summary: null
@@ -686,7 +747,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: page
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -718,7 +779,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: page
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -751,7 +812,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -782,7 +843,7 @@ articles:
   provenance:
     title: user
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -806,6 +867,10 @@ articles:
   pdf_pages:
   - 0
   - 0
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/372.pdf
+    - 0
+    - 0
   lang: is
   date: null
   summary: null
@@ -837,6 +902,11 @@ articles:
   pdf_pages:
   - 0
   - 0
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/202.pdf
+    - 0
+    - 0
+  start_at: Hefur viðurkenning á eignarrétti að
   lang: is
   date: null
   summary: null
@@ -857,17 +927,18 @@ articles:
   source_file: Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/203.pdf
   note: ''
   analysis_notes: []
-- title: Er rétt að heimila veðsetningu aflaheimilda?
+- title: Er aflahlutdeild hæft andlag veðsetningar, og ef svo er með hvaða hætti verður hún veðsett?
   authors:
-  - Jónas Haraldsson
+  - Þorgeir Örlygsson
   author_titles: []
   article_type: Fræðigrein
-  page_start: 203
+  page_start: 206
   page_end: 210
   issue: '2'
   pdf_pages:
   - 0
   - 4
+  start_at: Er aflahlutdeild hæft andlag veðsetningar
   lang: is
   date: null
   summary: null
@@ -900,6 +971,7 @@ articles:
   pdf_pages:
   - 0
   - 1
+  start_at: Tilurð stjórnarskráa og réttindi einstaklinga
   lang: is
   date: null
   summary: null
@@ -933,6 +1005,7 @@ articles:
   pdf_pages:
   - 0
   - 3
+  start_at: Mannréttindi sam kyn
   lang: is
   date: null
   summary: null
@@ -940,7 +1013,7 @@ articles:
   provenance:
     title: user
     authors: user
-    pages: page
+    pages: user
     issue: xlsx
     article_type: user
   checks:
@@ -973,7 +1046,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: page
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -1005,7 +1078,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -1036,7 +1109,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -1060,6 +1133,11 @@ articles:
   pdf_pages:
   - 0
   - 2
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/376.pdf
+    - 0
+    - 0
+  start_at: Efnisþáttur Tamílamálsins
   lang: is
   date: null
   summary: null
@@ -1091,6 +1169,11 @@ articles:
   pdf_pages:
   - 0
   - 1
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/375.pdf
+    - 0
+    - 0
+  start_at: Hæfi dómara í landsdómsmálinu
   lang: is
   date: null
   summary: null
@@ -1122,6 +1205,11 @@ articles:
   pdf_pages:
   - 0
   - 0
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/377.pdf
+    - 0
+    - 0
+  start_at: Mörk hollustunnar
   lang: is
   date: null
   summary: null
@@ -1154,6 +1242,11 @@ articles:
   pdf_pages:
   - 0
   - 1
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/373.pdf
+    - 0
+    - 0
+  start_at: Landsdómur óþarfur
   lang: is
   date: null
   summary: null
@@ -1193,7 +1286,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -1224,7 +1317,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -1255,7 +1348,7 @@ articles:
   provenance:
     title: xlsx
     authors: user
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -1279,6 +1372,7 @@ articles:
   pdf_pages:
   - 0
   - 3
+  start_at: Eru mannréttindi lögfræði
   lang: is
   date: null
   summary: null
@@ -1286,7 +1380,7 @@ articles:
   provenance:
     title: xlsx
     authors: xlsx
-    pages: xlsx
+    pages: user
     issue: xlsx
   checks:
     title_on_page: true
@@ -1308,8 +1402,13 @@ articles:
   page_end: 465
   issue: '4'
   pdf_pages:
-  - 0
-  - 1
+  - 2
+  - 2
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/379.pdf
+    - 0
+    - 1
+  start_at: Adama Dieng
   lang: is
   date: null
   summary: null
@@ -1327,7 +1426,7 @@ articles:
   confidence: 0.2
   leitir_record_id: null
   xlsx_row: 548
-  source_file: Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/379.pdf
+  source_file: Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/383.pdf
   note: ''
   analysis_notes:
   - 'FRÁVIK: taflan segir bls. 413, prentað bls. 464'
@@ -1342,6 +1441,10 @@ articles:
   pdf_pages:
   - 0
   - 1
+  extra_pages:
+  - - Tímarit og fræðigreinar/Úlfljótur/Tímarit/Ulfljotur_1995 48 arg/385.pdf
+    - 0
+    - 0
   lang: is
   date: null
   summary: null

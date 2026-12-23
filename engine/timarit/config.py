@@ -103,3 +103,8 @@ XLSX_MATCH_MARGIN = 0.03  # a runner-up this close to the winner makes the match
 CONTAINED_MIN_SHARE = 0.7
 CONTAINED_PAGE_MIN = 0.5
 CONTAINED_MIN_TRIGRAMS = 20
+
+
+# Sources whose pages can have two text columns (Úlfljótur: the 1995/1996 symposium reports, 2002/1, 2003/3, a page here
+# and there): their text is read column by column. Elsewhere a gutter is rare and the extraction is left as it was.
+SPLIT_COLUMNS_SOURCES: tuple[str, ...] = ("ulfljotur",)

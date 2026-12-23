@@ -27,3 +27,15 @@ def cut_pages(pdf_bytes: bytes, first: int, last: int) -> bytes:
         data = out.tobytes(garbage=3, deflate=True)
         out.close()
         return data
+
+
+def join_pdfs(parts: list[bytes]) -> bytes:
+    """The pages of `parts`, one PDF after the other (an article whose pages come from more than one file)."""
+    out = fitz.open()
+    try:
+        for part in parts:
+            with fitz.open(stream=part, filetype="pdf") as src:
+                out.insert_pdf(src)
+        return out.tobytes(garbage=3, deflate=True)
+    finally:
+        out.close()

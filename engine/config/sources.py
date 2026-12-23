@@ -1081,6 +1081,22 @@ SOURCE_REGISTRY["reglugerdir"] = SourceConfig(
     pdf_crop=None,
 )
 
+# ── Lögskýringargögn Alþingis ────────────────────────────────────────────────
+# Bills with their explanatory notes, and committee opinions, from 1999. case_number is
+# "{document}/{parliament}" ('622/148'), so the N/YYYY checks do not apply.
+SOURCE_REGISTRY["logskyringargogn"] = SourceConfig(
+    short_name="logskyringargogn",
+    display_name="Lögskýringargögn Alþingis",
+    abbreviation="Þskj.",
+    instance_tier=0,
+    has_lower_court=False,
+    parse_parties="none",
+    verdict_type_default="Frumvarp",
+    verdict_types_allowed=["Frumvarp", "Nefndarálit"],
+    case_number_prefix="",
+    foreign_case_numbers=True,
+)
+
 
 def get_config(short_name: str) -> SourceConfig:
     try:

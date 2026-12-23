@@ -16,7 +16,7 @@ page_map:
   contested: []
   bin_ratio: 0.959
   non_article: []
-status: review
+status: imported
 confidence: 0.0
 error: null
 files:

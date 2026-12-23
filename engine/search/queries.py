@@ -154,6 +154,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from engine.config.source_groups import resolve_scope
 from engine.processors.provision_extractor import reference_kind
+from engine.processors.althingi_links import ALTHINGI_RELATIONS
 from engine.processors.reglugerd_links import REGULATION_RELATIONS
 from engine.config.sources import JOURNAL_SOURCES, get_config
 from engine.database.models import Document
@@ -1004,12 +1005,13 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         ORDER BY other.document_date
     """), {"id": did})).mappings().all()
 
-    # Regulation links (amends, repealed_by, authorized_by, ...) go in their own list:
+    # Regulation links (amends, repealed_by, authorized_by, ...) and the links of
+    # Alþingi's preparatory works (enacted_as, opinion_on, ...) go in their own list:
     # they are not appeal relations, and the reader shows them as such.
     appeal_links = []
     regulation_links = []
     for L in links:
-        if L["relation"] in REGULATION_RELATIONS:
+        if L["relation"] in REGULATION_RELATIONS or L["relation"] in ALTHINGI_RELATIONS:
             regulation_links.append({
                 "relation": L["relation"],
                 "document_id": str(L["other_id"]),
@@ -1019,6 +1021,7 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
                 "title": L["other_title"],
                 "document_date": L["other_date"].isoformat() if L["other_date"] else None,
                 "in_force": L["other_in_force"],
+                "verdict_type": L["other_verdict"],
             })
             continue
         appeal_links.append({

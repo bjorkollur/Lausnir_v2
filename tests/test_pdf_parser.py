@@ -442,3 +442,10 @@ def test_downsample_if_high_res_returns_original_on_render_failure():
         with patch("fitz.open", side_effect=RuntimeError("boom")):
             original = _pdf_bytes_with_dpi(600)
             assert downsample_if_high_res(original) is original
+
+
+def test_drop_running_lines_strips_page_number_and_running_head():
+    from engine.processors.pdf_parser import _drop_running_lines
+    text = "Lögmannablaðið\n7\nFyrsta lína\n\nönnur lína\nLögmannablaðið\n8\n"
+    assert _drop_running_lines(text) == "Fyrsta lína\n\nönnur lína"
+    assert _drop_running_lines("Árið 1995 var gott\n1996 hófst") == "Árið 1995 var gott\n1996 hófst"

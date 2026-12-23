@@ -6,7 +6,8 @@
     uv run --env-file .env python scripts/import_timarit.py status
     uv run --env-file .env python scripts/import_timarit.py hefti --dry-run --source timarit_logfraedinga
 
-The archive in TIMARIT_DROPFOLDER_DIR is read-only; manifests live in
+The archive in TIMARIT_DROPFOLDER_DIR is read-only (a scan without a text layer is OCR'd into the same relative path
+under Lausnir_Data/ocr_timarit, which is then read in its place); manifests live in
 data/timarit/manifests (git); state lives in journal_issues.
 
 `discover --dry-run` writes nothing at all (no manifests, no _unmatched.yaml, no database access); it only
@@ -109,12 +110,13 @@ from engine.timarit.manifest import (
     manifest_path, manifest_sha256, merge_preserving_user, save_manifest,
 )
 from engine.timarit.naming import FileIdentity, identify, issue_key, nfc, reject_reason, split_parts
-from engine.timarit.splitter import cut_pages, page_count, sha256_bytes
+from engine.timarit.splitter import cut_pages, join_pdfs, page_count, sha256_bytes
 from engine.timarit.ulfljotur_xlsx import load_xlsx
 
 log = logging.getLogger("import_timarit")
 REPO = Path(__file__).resolve().parent.parent
 DROP = Path(TIMARIT_DROPFOLDER_DIR)
+OCR_DIR = Path(_DATA_DIR) / "ocr_timarit"                 # OCR'd copies of scans, same relative paths as in DROP
 LOG_DIR = Path(_DATA_DIR) / "logs" / "timarit"
 _FROZEN = ("approved", "imported")                       # statuses only the user or import moves
 _DISCOVERY_ERROR = "fleiri en eitt heftisskjal"           # the prefix of the one error discovery itself writes
@@ -363,9 +365,21 @@ async def upsert_issue_row(session, m: IssueManifest, manifest_rel: str) -> None
            "status": m.status, "confidence": m.confidence, "error": m.error})
 
 
+def _archive_file(rel: str) -> Path:
+    """The file to read for an archive path: its OCR'd copy in OCR_DIR when there is one (a scan that has no text layer
+    in the archive, which stays untouched), else the archive's own file."""
+    ocr = OCR_DIR / rel
+    return ocr if ocr.is_file() else DROP / rel
+
+
+def _is_ocr_copy(rel: str | None) -> bool:
+    """True when the file read for `rel` is the OCR'd copy (its text is then read in the OCR's own order)."""
+    return bool(rel) and (OCR_DIR / rel).is_file()
+
+
 def _read_archive(rel: str) -> bytes:
     try:
-        return (DROP / rel).read_bytes()
+        return _archive_file(rel).read_bytes()
     except OSError as e:
         raise SystemExit(f"discover: ekki tókst að lesa {rel}: {e}") from e
 
@@ -538,7 +552,7 @@ def _real_deps_factory(client: httpx.AsyncClient, llm_client=None):
         return entries
 
     def factory() -> AnalyzeDeps:
-        return AnalyzeDeps(read_bytes=lambda rel: (DROP / rel).read_bytes(), leitir=leitir,
+        return AnalyzeDeps(read_bytes=lambda rel: _archive_file(rel).read_bytes(), leitir=leitir,
                            llm_toc=llm if llm_client is not None else llm_offline, xlsx_rows=xlsx_rows,
                            llm_pending=None if llm_client is not None else
                            (lambda text_: is_pending(_llm_cache_dir(), cache_key(text_))))
@@ -681,7 +695,22 @@ def article_pdf_bytes(m: IssueManifest, a: ArticleEntry, read_bytes) -> bytes:
     """The article's PDF: its own file, unchanged (spec §4.5), or its pdf_pages cut out of the issue PDF. An own
     file that holds more than one item (Task 22c: the next item starts inside it; Task 22e: the user added the
     item) is cut to the pages of this one, so that no text is stored twice; one that pdf_pages covers whole, or
-    that has no pdf_pages, is returned as it is."""
+    that has no pdf_pages, is returned as it is. `extra_pages` ([file, first, last]; file None = the article's own
+    file, else the issue's) are appended after those, in order: the end of an article that stands on the first page
+    of the next file, or pages an issue PDF bound in the wrong order has elsewhere."""
+    base = _own_article_pdf(m, a, read_bytes)
+    if not a.extra_pages:
+        return base
+    parts = [base]
+    for rel, first, last in a.extra_pages:
+        src = rel or a.source_file or m.file
+        if src is None:
+            raise ValueError("extra_pages: greinin hefur hvorki eigið skjal né hefti til að sækja síður í")
+        parts.append(cut_pages(read_bytes(src), first, last))
+    return join_pdfs(parts)
+
+
+def _own_article_pdf(m: IssueManifest, a: ArticleEntry, read_bytes) -> bytes:
     if a.source_file:
         data = read_bytes(a.source_file)
         if not a.pdf_pages:
@@ -747,12 +776,13 @@ def printed_start_of(a: ArticleEntry) -> int | None:
 
 
 def _work(item: tuple) -> tuple[str, dict | None, str | None]:
-    """Worker (a Pool process, or in-process with one worker): (key, pdf bytes, source, footnotes, printed_start)
-    → (key, the extracted text as a plain dict, None), or (key, None, error) when extraction raised."""
-    key, pdf, source, footnotes, printed_start = item
+    """Worker (a Pool process, or in-process with one worker): (key, pdf bytes, source, footnotes, printed_start,
+    start_at, flow_order) → (key, the extracted text as a plain dict, None), or (key, None, error) when extraction raised."""
+    key, pdf, source, footnotes, printed_start, start_at, flow_order = item
     try:
         ex = extract_article(pdf, source=source, footnotes=footnotes, ocr=_ocr,
-                             ocr_bin_threshold=C.OCR_BIN_RATIO_THRESHOLD, printed_start=printed_start)
+                             ocr_bin_threshold=C.OCR_BIN_RATIO_THRESHOLD, printed_start=printed_start, start_at=start_at,
+                             split_columns=source in C.SPLIT_COLUMNS_SOURCES, flow_order=flow_order)
     except Exception as exc:  # noqa: BLE001 — one bad article must not stop its issue
         return key, None, _error_text(exc)
     return key, {"body": ex.body, "page_offsets": ex.page_offsets, "ocr_source": ex.ocr_source,
@@ -1165,7 +1195,8 @@ async def import_manifest(path: Path, *, session, read_bytes, raw_dir: Path, dry
             _import_note(a, _NOTE_FAILED + _error_text(exc))
             _dry(dry_run, eid, f"mistókst: {_error_text(exc)}")
             continue
-        jobs.append((eid, pdfs[eid], m.source, cfg.has_footnotes, printed_start_of(a)))     # R17, R46
+        jobs.append((eid, pdfs[eid], m.source, cfg.has_footnotes, printed_start_of(a), a.start_at,
+                     _is_ocr_copy(a.source_file or m.file)))                                                   # R17, R46
 
     with _extracting(jobs, workers, pool) as results:
         for eid, extracted, err in results:
@@ -1292,8 +1323,9 @@ async def import_manifest(path: Path, *, session, read_bytes, raw_dir: Path, dry
 
 
 def _read_drop(rel: str) -> bytes:
-    """A file of the archive (read only). An OSError fails the issue, not the run (unlike discover's reader)."""
-    return (DROP / rel).read_bytes()
+    """A file of the archive (read only; its OCR'd copy if there is one). An OSError fails the issue, not the run (unlike
+    discover's reader)."""
+    return _archive_file(rel).read_bytes()
 
 
 async def _import_one(path: Path, session, args, pool) -> tuple[dict[str, int], bool]:

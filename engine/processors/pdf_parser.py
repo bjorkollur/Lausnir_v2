@@ -14,6 +14,63 @@ _PARA_NUM_ONLY = re.compile(r'^\s*\d{1,3}\.\s*$')  # "5." eða "99." ein á lín
 _MARGIN_NUM = re.compile(r'^\d{1,3}$')  # "2", "14" — málsgreinanúmer án punkts
 
 
+_COL_BAND = 0.07            # share of the page height at the top and the bottom left out when looking for the gutter
+_COL_GUTTER_SEARCH = (0.35, 0.65)   # where on the page width the gutter must lie
+_COL_MAX_CROSSING = 0.08    # share of the body words that may straddle the gutter and still count as two columns
+_COL_MIN_SIDE = 0.3         # share of the body words each column must hold
+_COL_MIN_WORDS = 60
+
+
+def _is_two_column(page) -> bool:
+    """True when `page` has two text columns: the body (between the header and footer bands) has an almost word-free
+    vertical strip near the middle of the page, with a good share of the words on either side. A page of ordinary
+    running text has words across its middle on nearly every line (about half of all its words), so it never passes.
+    A few wide lines (a block quote, a heading) may straddle the strip."""
+    words = page.extract_words(x_tolerance=2, y_tolerance=2)
+    top, bottom = page.height * _COL_BAND, page.height * (1 - _COL_BAND)
+    body = [w for w in words if top <= w["top"] and w["bottom"] <= bottom]
+    if len(body) < _COL_MIN_WORDS:
+        return False
+    lo, hi = (int(page.width * f) for f in _COL_GUTTER_SEARCH)
+    crossing, x = min((sum(1 for w in body if w["x0"] < x < w["x1"]), x) for x in range(lo, hi))
+    left = sum(1 for w in body if w["x1"] <= x)
+    right = sum(1 for w in body if w["x0"] >= x)
+    return crossing <= _COL_MAX_CROSSING * len(body) and min(left, right) >= _COL_MIN_SIDE * len(body)
+
+
+_RUNNING_HEADS = frozenset({"lögmannablaðið"})     # a journal's name repeated at the top or foot of every page
+
+
+def _drop_running_lines(text: str) -> str:
+    """Page numbers (a line of 1–3 digits) and running heads at the top and the foot of a page's text."""
+    lines = text.splitlines()
+
+    def running(line: str) -> bool:
+        line = line.strip()
+        return not line or bool(re.fullmatch(r"\d{1,3}", line)) or line.lower() in _RUNNING_HEADS
+
+    while lines and running(lines[-1]):
+        lines.pop()
+    while lines and running(lines[0]):
+        lines.pop(0)
+    return "\n".join(lines)
+
+
+def _flow_text(content: bytes, split_columns: bool, flow_order: bool = False):
+    """For `split_columns` or `flow_order`: a function page_index -> the page's text in the order the PDF draws it,
+    which for the typeset pages of these journals is reading order, column by column. pdfplumber sorts a page's
+    words by their height, so on a two-column page the lines of the columns run into each other. With `flow_order`
+    (OCR'd scans, whose text layer is in the order the OCR read the page) the page's number and running head are
+    left out. None when not asked for."""
+    if not (split_columns or flow_order):
+        return None
+    import fitz
+    doc = fitz.open(stream=content, filetype="pdf")
+    if flow_order:
+        return lambda i: _drop_running_lines(doc[i].get_text("text"))
+    return lambda i: doc[i].get_text("text")
+
+
 def _extract_pages(
     content: bytes,
     *,
@@ -26,6 +83,8 @@ def _extract_pages(
     footnotes: bool,
     _plain_structured: bool,
     join_hyphens: bool = False,
+    split_columns: bool = False,
+    flow_order: bool = False,
 ) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
     """Per-page text as (pdf_page_index, text) for the pages that have text,
     plus the footnotes collected along the way. Exactly the loop parse_pdf has
@@ -33,6 +92,7 @@ def _extract_pages(
 
     `join_hyphens` (footnote mode only, off for parse_pdf) joins wrapped lines
     that end in a hyphen with the hyphen rules instead of a plain space."""
+    flow = _flow_text(content, split_columns, flow_order)
     with pdfplumber.open(io.BytesIO(content)) as pdf:
         pages: list[tuple[int, str]] = []
         collected_notes: list[tuple[int, str]] = []
@@ -42,6 +102,14 @@ def _extract_pages(
                 y0 = header_pt if apply_header else 0
                 y1 = page.height - footer_pt if footer_pt else page.height
                 page = page.crop((0, y0, page.width, y1))
+
+            if flow is not None and (flow_order or _is_two_column(page)):
+                # Read in the PDF's own order: no headings, tables or footnote lifting on these few pages, but the
+                # columns do not run into each other.
+                flowed = flow(i).strip()
+                if flowed:
+                    pages.append((i, flowed))
+                continue
 
             if footnotes:
                 text, notes = _extract_page_with_footnotes(
@@ -262,6 +330,8 @@ def parse_pdf_pages(
     *,
     footnotes: bool = False,
     page_filter: Callable[[list[str]], list[str]] | None = None,
+    split_columns: bool = False,
+    flow_order: bool = False,
 ) -> tuple[str, list[tuple[int, int]]]:
     """parse_pdf for journals: returns (body, [(pdf_page_index, char_start), …]).
 
@@ -273,12 +343,18 @@ def parse_pdf_pages(
     A journal article is one contribution, so footnote numbering is never split
     per contribution here: the notes are linked to the body when their markers
     are unique, and otherwise appended as a plain numbered list (nothing lost).
+
+    `split_columns`: a page with two text columns (a clear gutter) is read in the PDF's own order (column by column)
+    instead of line by line across both; without it the lines of the two columns run into each other.
+    `flow_order`: every page is read that way (an OCR'd scan: the OCR knows the columns, pdfplumber does not), with
+    the page number and the running head left out.
     """
     indexed, notes = _extract_pages(
         content,
         header_pt=0, footer_pt=0, skip_header_on_first=False,
         heading_sizes=None, heading_fonts=None, extract_tables=False,
-        footnotes=footnotes, _plain_structured=False, join_hyphens=True,
+        footnotes=footnotes, _plain_structured=False, join_hyphens=True, split_columns=split_columns,
+        flow_order=flow_order,
     )
     idxs = [i for i, _ in indexed]
     pages = [t for _, t in indexed]
