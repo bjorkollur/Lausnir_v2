@@ -53,12 +53,12 @@ Landsréttur og Héraðsdómstólar nota `heading_fonts={"Bold": "## "}` því f
 
 | Flokkur | Innihald |
 |---|---|
-| **Dómstólar** | Hæstiréttur (Dómar / Úrskurðir / Málskotsbeiðnir), Landsréttur (Dómar / Úrskurðir), Héraðsdómstólar, Landsdómur, Félagsdómur, Endurupptökudómur |
-| **Stjórnsýsla o.fl.** | Fjarskiptastofa, Fjölmiðlanefnd, Persónuvernd, Samgöngustofa, Samkeppniseftirlitið, Umboðsmaður Alþingis, Hugverkastofa |
+| **Dómstólar** | Hæstiréttur (Dómar / Úrskurðir / Málskotsbeiðnir), Landsréttur (Dómar / Úrskurðir), Héraðsdómstólar, Landsdómur, Félagsdómur, Endurupptökudómur, EFTA-dómstóllinn, Mannréttindadómstóll Evrópu |
+| **Stjórnsýsla o.fl.** | Fjarskiptastofa, Fjölmiðlanefnd, Persónuvernd, Samgöngustofa, Samkeppniseftirlitið, Umboðsmaður Alþingis, Hugverkastofa, Neytendastofa |
 | **Nefndir o.fl.** | Allt annað — kærunefndir, úrskurðarnefndir, ráðuneytaúrskurðir |
 | **Bækur og fræðiskrif** | `logfraediritgerdir` (Skemman), `logfraedibaekur` |
 | **Tímarit og fræðigreinar** | tíu tímarita-/greinaheimildir (`kind="journal"`), sjá næsta kafla |
-| **Lagasafn** | 48 kaflar Alþingis-lagasafnsins |
+| **Lagasafn** | 48 kaflar Alþingis-lagasafnsins, auk `lagasafn_00` fyrir ný lög utan kafla |
 
 **Sjálfviðhaldandi:** „Nefndir" er skilgreint sem *allt sem er ekki í hinum flokkunum* — ný nefndarheimild lendir þar sjálfkrafa. `validate_catalog()` (prófað í `tests/test_source_groups.py`) tryggir að **hver heimild lendi í nákvæmlega einum flokki**.
 

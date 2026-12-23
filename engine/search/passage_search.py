@@ -416,14 +416,16 @@ async def search_by_passages(
                d.court, d.case_number, d.document_date, d.verdict_type,
                d.summary, d.keywords, d.plaintiffs, d.defendants,
                d.volume, d.issue, d.page_start, d.page_end, {DATE_PRECISION_SQL},
+               d.in_force, d.text_status,
                h.best_rank, h.match_count, h.tier,
                bp.id AS passage_id, bp.layer, bp.section_kind, bp.section_path,
                bp.para_from, bp.para_to, bp.page_from, bp.page_to, bp.ordinal,
                ts_headline('simple', bp.text, {snippet_query}, {_HEADLINE_OPTS}) AS snippet,
-               -- 'cites' is excluded on both sides: a citation is not an appeal
-               -- relation, and the reader lists it under its own heading.
+               -- Only appeal relations count: a citation ('cites') or a regulation
+               -- link (amends, authorized_by, ...) is not an appeal chain, and the
+               -- reader lists each under its own heading.
                EXISTS (SELECT 1 FROM document_links dl
-                       WHERE dl.relation <> 'cites'
+                       WHERE dl.relation IN ('appealed_to', 'appealed_from', 'leyfisbeidni_um', 'leiddi_til_doms')
                          AND (dl.from_doc_id = d.id
                            OR (dl.to_doc_id = d.id AND dl.relation <> 'leyfisbeidni_um'))) AS has_appeal_links,
                -- 'cites' is one-way (citing → cited), so this is exactly the
@@ -461,6 +463,8 @@ async def search_by_passages(
                                      page_from=r["page_from"], page_to=r["page_to"]),
             "section_kind": r["section_kind"], "layer": r["layer"], "match_count": r["match_count"],
             "match_tier": r["tier"],
+            # statutes and regulations only; NULL elsewhere
+            "in_force": r.get("in_force"), "text_status": r.get("text_status"),
         })
     return SearchResults(total=total, page=page, page_size=page_size, results=results,
                          strict_total=strict_total, relaxed=relax_params is not None)

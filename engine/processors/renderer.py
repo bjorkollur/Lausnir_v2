@@ -425,6 +425,52 @@ def _journal_markdown(doc: "Document", config: "SourceConfig") -> str:
     return header + "## Meginmál\n\n" + _with_page_markers(doc.body_text or "", doc.page_offsets) + "\n"
 
 
+_MGR_LABEL_RE = re.compile(r"^(?P<art>.+?) \d+\. mgr\.$")
+
+
+def _regulation_body(body_text: str, provisions: list[dict] | None) -> str:
+    """A regulation's body_text (reglugerd_parser.build) as markdown for reading.
+
+    body_text labels every paragraph "1. gr. 2. mgr." on a line of its own, so a
+    passage and a provision search can name it, and keeps one paragraph per line.
+    Read as markdown, those lines ran together and "1. gr." opened an ordered list.
+    Here chapters become ##, articles ###, the paragraph labels go, and every line
+    is a paragraph of its own."""
+    from engine.processors.reglugerd_parser import _gr_label
+
+    provisions = provisions or []
+    chapters = {p["chapter"] for p in provisions if p.get("chapter")}
+    heads = {}
+    for p in provisions:
+        label = _gr_label(p)
+        heads[label] = f"{label} {p['title']}" if p.get("title") else label
+    out: list[str] = []
+    current: str | None = None
+    for line in body_text.split("\n"):
+        line = line.strip()
+        if not line:
+            continue
+        m = _MGR_LABEL_RE.match(line)
+        if m and m["art"] in heads:
+            if m["art"] != current:              # an article with no title line
+                current = m["art"]
+                out.append(f"### {heads[current]}")
+            continue
+        if line in chapters:
+            out.append(f"## {line}")
+            current = None
+            continue
+        art = next((lbl for lbl, head in heads.items() if line == head and lbl != current), None)
+        if art:
+            current = art
+            out.append(f"### {line}")
+            continue
+        # A paragraph that happens to open with "1." or "a)" is text, not a list
+        # the renderer may renumber.
+        out.append(re.sub(r"^(\d+)\. ", r"\1\\. ", line))
+    return "\n\n".join(out)
+
+
 def to_markdown(doc: "Document", config: "SourceConfig") -> str:
     """Build the full .md string from DB columns."""
     if config.kind == "journal":
@@ -483,6 +529,12 @@ def to_markdown(doc: "Document", config: "SourceConfig") -> str:
         else _VERDICT_SECTION_PATTERNS
     )
     body_h2 = f"## {vt} {court_egnf}"
+    if config.short_name == "reglugerdir":
+        # "Reglugerð Rg." heads nothing; the title is "Reglugerð nr. 540/2020".
+        title_line = f"# {vt} nr. {case_nr}\n" if case_nr else f"# {vt}\n"
+        header = f"{url_line}{title_line}{date_line}\n\n{keywords_block}\n{reifun_block}\n"
+        body = _regulation_body(doc.body_text or "", doc.provisions) if (doc.body_text or "").strip() else ""
+        return header + body + "\n"
     if doc.body_text and doc.body_text.strip():
         body_text = doc.body_text.strip()
         if config.h1_use_display_name:

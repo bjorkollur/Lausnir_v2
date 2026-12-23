@@ -42,7 +42,7 @@ _PROVISION_RE = re.compile(
     r'(?P<gr_a>\d+)\.\s*gr\.'                        # article number (required)
     r'(?:\s*(?P<sfx_a>[a-záðéíóúýþæö])\.)?'         # optional suffix letter
     r'(?:\s*(?P<mgr_a2>\d+)\.\s*mgr\.)?'            # optional: mgr after gr
-    r'(?:\s+\w+){0,6}?'                              # 0-6 words (compound law name, non-greedy)
+    r'(?:\s+\(?\w+\)?){0,6}?'                        # 0-6 words (compound law name, "(EB)"; non-greedy)
     r'\s*(?:laga?|lögum|reglugerðar?)?\s*'          # optional law keyword
     r'(?:nr\.\s*)?'                                  # optional "nr."
     r'(?P<law_a>\d+/\d{4})'                          # law number (required)
@@ -92,6 +92,7 @@ def _build_provision_filter(
     gr: int | None,
     sfx: str | None,
     mgr: int | None,
+    kind: str = "law",
 ) -> tuple[str, dict]:
     """Build a JSONB containment WHERE fragment for provision search.
 
@@ -101,9 +102,12 @@ def _build_provision_filter(
     - mgr included if provided (only meaningful when gr is also provided)
     - sfx included if provided (only meaningful when gr is also provided)
 
+    `kind` 'rg' looks the number up among regulation citations, which
+    provision_extractor keys "rg" instead of "law".
+
     Returns (sql_fragment, params_dict) where sql_fragment uses :prov_filter.
     """
-    obj: dict = {"law": law}
+    obj: dict = {kind: law}
     if gr is not None:
         obj["gr"] = gr
         if sfx is not None:
@@ -118,12 +122,13 @@ def _build_provision_filter(
 
 def _resolve_provision_filter(provision: str) -> tuple[str, dict] | None:
     """Parse provision string and return (sql_frag, params) or None."""
+    kind = reference_kind(provision)
     parsed = parse_provision_query(provision)
     if parsed:
-        return _build_provision_filter(*parsed)
+        return _build_provision_filter(*parsed, kind=kind)
     bare = re.search(r'\b(\d+/\d{4})\b', provision)
     if bare:
-        return _build_provision_filter(bare.group(1), None, None, None)
+        return _build_provision_filter(bare.group(1), None, None, None, kind=kind)
     return None
 
 
@@ -148,6 +153,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engine.config.source_groups import resolve_scope
+from engine.processors.provision_extractor import reference_kind
+from engine.processors.reglugerd_links import REGULATION_RELATIONS
 from engine.config.sources import JOURNAL_SOURCES, get_config
 from engine.database.models import Document
 from engine.processors.citation_resolver import norm_case_number
@@ -383,6 +390,7 @@ async def search_documents(
     provision: str | None = None,
     keyword: str | None = None,
     section_kind: list[str] | None = None,
+    include_repealed: bool = False,
 ) -> SearchResults:
     """Run a search and return one page of results plus the total match count."""
     if mode not in VALID_MODES:
@@ -408,6 +416,11 @@ async def search_documents(
         frag, sparams = scope_filter.to_sql()
         where.append(frag)
         params.update(sparams)
+    if not include_repealed:
+        # Repealed statutes and regulations are kept, as older rulings cite them,
+        # but a search shows the law in force unless asked otherwise. NULL (every
+        # ruling) is not repealed.
+        where.append(NOT_REPEALED_SQL)
     if date_from is not None:
         where.append("d.document_date >= :date_from")
         params["date_from"] = date_from
@@ -559,6 +572,7 @@ async def search_documents(
                d.court, d.case_number, d.document_date, d.verdict_type,
                d.summary, d.keywords, d.plaintiffs, d.defendants,
                d.volume, d.issue, d.page_start, d.page_end, {DATE_PRECISION_SQL},
+               d.in_force, d.text_status,
                {snippet_select},
                {body_head_select},
                -- 'cites' is one-way (citing → cited), so this is exactly the
@@ -571,10 +585,11 @@ async def search_documents(
                -- judgment's side would flag the judgment as having an appeal
                -- chain it is not part of; the detail query likewise follows only
                -- from_doc_id, so the judgment never lists the petition either.
-               -- 'cites' is excluded on both sides: a citation is not an appeal
-               -- relation, and the reader lists it under its own heading.
+               -- Only appeal relations count: a citation ('cites') or a regulation
+               -- link (amends, authorized_by, ...) is not an appeal chain, and the
+               -- reader lists each under its own heading.
                EXISTS (SELECT 1 FROM document_links dl
-                       WHERE dl.relation <> 'cites'
+                       WHERE dl.relation IN ('appealed_to', 'appealed_from', 'leyfisbeidni_um', 'leiddi_til_doms')
                          AND (dl.from_doc_id = d.id
                            OR (dl.to_doc_id = d.id AND dl.relation <> 'leyfisbeidni_um'))) AS has_appeal_links
         FROM hits
@@ -610,6 +625,7 @@ async def search_documents(
             "cited_by_count": r["cited_by_count"],
             "passage_id": None, "anchor": None, "section_kind": None, "layer": None, "match_count": None,
             "match_tier": 0,
+            "in_force": r.get("in_force"), "text_status": r.get("text_status"),
         })
 
     # I1: every mode that reaches here (regex/exact/prefix/substring/any, and a
@@ -628,6 +644,7 @@ async def facet_counts(
     date_to: date | None = None,
     regex_fields: list[str] | None = None,
     proximity_n: int = 5,
+    include_repealed: bool = False,
 ) -> tuple[dict[str, int], dict[tuple[str, str], int]]:
     """Per-source (and per-source+verdict_type) counts for the active query.
 
@@ -642,6 +659,11 @@ async def facet_counts(
     where: list[str] = []
     params: dict[str, Any] = {}
 
+    if not include_repealed:
+        # Repealed statutes and regulations are kept, as older rulings cite them,
+        # but a search shows the law in force unless asked otherwise. NULL (every
+        # ruling) is not repealed.
+        where.append(NOT_REPEALED_SQL)
     if date_from is not None:
         where.append("d.document_date >= :date_from")
         params["date_from"] = date_from
@@ -918,6 +940,22 @@ def _journal_block(cfg, row) -> dict[str, Any] | None:
     }
 
 
+NOT_REPEALED_SQL = "d.in_force IS NOT FALSE"
+
+
+def status_note(in_force: bool | None, text_status: str | None, pending: list[str] | None) -> str | None:
+    """One Icelandic sentence for a statute or regulation whose text must not be read
+    as the law in force without qualification; None when there is nothing to say."""
+    notes = []
+    if in_force is False:
+        notes.append("Fellt úr gildi: textinn er ekki gildandi réttur.")
+    if text_status == "pending":
+        notes.append("Ekki er búið að færa allar breytingar inn: " + ", ".join(pending or []) + ".")
+    elif text_status == "original":
+        notes.append("Frumtexti: breytingar hafa ekki verið færðar inn.")
+    return " ".join(notes) or None
+
+
 async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[str, Any] | None:
     """Fetch one document with its full text, parties, appeal links and citations."""
     try:
@@ -931,7 +969,8 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
                d.verdict_type, d.instance_tier, d.case_type, d.verdict_filename,
                d.plaintiffs, d.defendants, d.keywords, d.summary,
                d.body_text, d.lower_body_text, d.raw_api_data,
-               d.volume, d.issue, d.page_start, d.page_end, d.lang, ji.label AS issue_label
+               d.volume, d.issue, d.page_start, d.page_end, d.lang, ji.label AS issue_label,
+               d.in_force, d.text_status, d.pending_amendments
         FROM documents d JOIN sources s ON s.id = d.source_id
         LEFT JOIN journal_issues ji ON ji.id = d.journal_issue_id
         WHERE d.id = :id
@@ -956,7 +995,8 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         SELECT dl.relation, dl.confidence, dl.method,
                other.id AS other_id, other.case_number AS other_case,
                other.court AS other_court, other.document_date AS other_date,
-               other.verdict_type AS other_verdict, os.short_name AS other_source
+               other.verdict_type AS other_verdict, os.short_name AS other_source,
+               other.summary AS other_title, other.in_force AS other_in_force
         FROM document_links dl
         JOIN documents other ON other.id = dl.to_doc_id
         JOIN sources os ON os.id = other.source_id
@@ -964,8 +1004,23 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         ORDER BY other.document_date
     """), {"id": did})).mappings().all()
 
+    # Regulation links (amends, repealed_by, authorized_by, ...) go in their own list:
+    # they are not appeal relations, and the reader shows them as such.
     appeal_links = []
+    regulation_links = []
     for L in links:
+        if L["relation"] in REGULATION_RELATIONS:
+            regulation_links.append({
+                "relation": L["relation"],
+                "document_id": str(L["other_id"]),
+                "source": L["other_source"],
+                "is_law": L["other_source"].startswith("lagasafn_"),
+                "case_number": L["other_case"],
+                "title": L["other_title"],
+                "document_date": L["other_date"].isoformat() if L["other_date"] else None,
+                "in_force": L["other_in_force"],
+            })
+            continue
         appeal_links.append({
             "relation": L["relation"],
             "confidence": L["confidence"],
@@ -1037,8 +1092,15 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         "page_start": row["page_start"],
         "page_end": row["page_end"],
         "lang": row["lang"],
+        # Statutes and regulations only (NULL elsewhere): repealed acts are kept with
+        # in_force = false, and text_status says how far amendments are worked in.
+        "in_force": row.get("in_force"),
+        "text_status": row.get("text_status"),
+        "pending_amendments": row.get("pending_amendments") or [],
+        "status_note": status_note(row.get("in_force"), row.get("text_status"), row.get("pending_amendments")),
         "journal": _journal_block(cfg, row),
         "appeal_links": appeal_links,
+        "regulation_links": regulation_links,
         "citations_out": out["items"],
         "citations_out_total": out["total"],
         "cited_by": incoming["items"],

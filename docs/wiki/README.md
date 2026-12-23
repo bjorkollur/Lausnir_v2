@@ -24,7 +24,7 @@ Uppflettirit yfir uppbyggingu kerfisins. Skrifað út frá raunverulegum kóða 
 | | |
 |---|---|
 | Skjöl | **93.048** |
-| Heimildir | **111** (63 efnisheimildir + 48 lagasafnskaflar) |
+| Heimildir | **112** (63 efnisheimildir + 48 lagasafnskaflar + `lagasafn_00`) |
 | Efnisgreinar | 1.781.516 |
 | Tengingar (`document_links`, áfrýjun+málskot+`cites`) | ≈48.113 |
 | — þar af `cites` (tilvitnanir, 29.09.2026) | 22.868 |

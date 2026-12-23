@@ -54,3 +54,13 @@ describe("searchState", () => {
     }
   });
 });
+
+describe("include_repealed", () => {
+  it("round-trips as repealed=1 and is absent by default", () => {
+    expect(parseSearchState(new URLSearchParams("q=x")).include_repealed).toBeUndefined();
+    const s = parseSearchState(new URLSearchParams("q=x&repealed=1"));
+    expect(s.include_repealed).toBe(true);
+    expect(toSearchParams(s).get("repealed")).toBe("1");
+    expect(toSearchParams({ ...s, include_repealed: undefined }).has("repealed")).toBe(false);
+  });
+});

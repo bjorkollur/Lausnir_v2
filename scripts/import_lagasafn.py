@@ -1,7 +1,8 @@
 """Import Lagasafn Alþingis — full initial import from ZIP.
 
 Downloads https://www.althingi.is/lagasafn/zip/nuna/allt.zip and imports
-all law HTML files. Each law becomes one Document, linked to its chapter source.
+the laws in force (Alþingi's number index). Each law becomes one Document, linked to
+its chapter source; laws not yet in a chapter go to lagasafn_00.
 
 Usage:
     uv run python scripts/import_lagasafn.py
@@ -28,7 +29,7 @@ from engine.config.sources import SOURCE_REGISTRY
 import engine.database.connection as _db
 from engine.database.connection import init_db, get_engine
 from engine.database.models import Document, Source
-from engine.processors.lagasafn_parser import build_chapter_map, parse_law_html
+from engine.processors.lagasafn_parser import build_law_map, parse_law_html
 
 ZIP_URL = "https://www.althingi.is/lagasafn/zip/nuna/allt.zip"
 
@@ -37,7 +38,7 @@ log = logging.getLogger(__name__)
 
 
 async def ensure_sources(session) -> dict[str, str]:
-    """Ensure all 48 lagasafn source rows exist. Returns {short_name: source_id}."""
+    """Ensure all lagasafn source rows exist (48 chapters + lagasafn_00). Returns {short_name: source_id}."""
     name_to_id: dict[str, str] = {}
     for short_name, cfg in SOURCE_REGISTRY.items():
         if not short_name.startswith("lagasafn_"):
@@ -119,9 +120,9 @@ async def main(limit: int | None = None, kafli: int | None = None, zip_file: str
 
     log.info(f"ZIP: {len(zip_bytes):,} bytes, Last-Modified: {zip_last_modified}")
 
-    log.info("Building chapter map …")
-    chapter_map = build_chapter_map(zip_bytes)
-    log.info(f"Chapter map: {len(chapter_map)} law files")
+    log.info("Building law map …")
+    chapter_map = build_law_map(zip_bytes)
+    log.info(f"Law map: {len(chapter_map)} laws in force")
 
     async with _db.AsyncSessionLocal() as session:
         source_map = await ensure_sources(session)

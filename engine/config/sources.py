@@ -46,6 +46,8 @@ class SourceConfig:
     pdf_crop: PdfCrop | None = None
     h1_use_display_name: bool = False  # True → H1 uses full display_name instead of court abbreviation
     case_number_is_title: bool = False  # True → case_number holds free-text title (theses); skip case-number-shape validation
+    court_aliases: list[str] = field(default_factory=list)  # other values doc.court may take (PFS. before FST., Samkr. before NS.)
+    foreign_case_numbers: bool = False  # True → not Icelandic 'N/YYYY' numbering (MDE application nos. '26374/18'); skip shape/year checks
     # True → PDFs carry academic footnotes; parse_pdf pairs the superscript marker
     # with its note text by position and emits GFM footnotes. Court rulings and
     # tribunal decisions have no footnotes, so this stays off for them.
@@ -189,6 +191,7 @@ _SOURCES: list[SourceConfig] = [
         short_name="fjarskiptastofa",
         display_name="Fjarskiptastofa",
         abbreviation="FST.",          # PFS. fyrir pre-2021-07-01 — sett í import script
+        court_aliases=["PFS."],
         instance_tier=1,
         has_lower_court=False,
         parse_parties="none",         # Málsaðilar → defendants handvirkt í import script
@@ -213,6 +216,80 @@ _SOURCES: list[SourceConfig] = [
         verdict_type_default="Úrskurður",
         verdict_types_allowed=["Úrskurður"],
         case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="neytendastofa",
+        display_name="Neytendastofa",
+        abbreviation="NS.",           # Samkr. fyrir ákvarðanir samkeppnisráðs (til 1. júlí 2005) — sett í import script
+        court_aliases=["Samkr."],
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Ákvörðun",
+        verdict_types_allowed=["Ákvörðun"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="afryjunarnefnd_neytendamala",
+        display_name="Áfrýjunarnefnd neytendamála",
+        abbreviation="ÁNM.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",         # kærandi → plaintiffs, Neytendastofa → defendants í import script
+        verdict_type_default="Úrskurður",
+        verdict_types_allowed=["Úrskurður"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="urnefnd_vatrygg",
+        display_name="Úrskurðarnefnd í vátryggingamálum",
+        abbreviation="ÚRVÁT.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",         # aðilar nafnlausir í heimildinni (M, V)
+        verdict_type_default="Úrskurður",
+        verdict_types_allowed=["Úrskurður"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="urnefnd_fjarmal",
+        display_name="Úrskurðarnefnd um viðskipti við fjármálafyrirtæki",
+        abbreviation="ÚRFJÁR.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",         # aðilar nafnlausir í heimildinni (M, F)
+        verdict_type_default="Úrskurður",
+        verdict_types_allowed=["Úrskurður"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="efta_domstollinn",
+        display_name="EFTA-dómstóllinn",
+        abbreviation="EFTAd.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",         # 'X v Y' úr API → plaintiffs/defendants í import script
+        verdict_type_default="Dómur",
+        verdict_types_allowed=["Dómur", "Ráðgefandi álit", "Úrskurður"],
+        case_number_prefix="E-",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="mde",
+        display_name="Mannréttindadómstóll Evrópu",
+        abbreviation="MDE",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",         # 'X v. ICELAND' úr HUDOC → plaintiffs/defendants í import script
+        verdict_type_default="Dómur",
+        verdict_types_allowed=["Dómur", "Ákvörðun"],
+        case_number_prefix="",        # case_number = kærunúmer (26374/18)
+        foreign_case_numbers=True,
         h1_use_display_name=True,
     ),
     SourceConfig(
@@ -902,7 +979,7 @@ SOURCE_REGISTRY: dict[str, SourceConfig] = {s.short_name: s for s in _SOURCES}
 JOURNAL_SOURCES: tuple[str, ...] = tuple(s.short_name for s in _SOURCES if s.kind == "journal")
 
 
-# ── Lagasafn Alþingis (48 chapters) ──────────────────────────────────────────
+# ── Lagasafn Alþingis (48 chapters + lagasafn_00) ──────────────────────────────────────────
 
 LAGASAFN_KAFLAR: list[tuple[int, str]] = [
     (1,  "Stjórnskipunarlög o.fl."),
@@ -960,11 +1037,21 @@ _LAGASAFN_VT_ALLOWED = [
     "Reglugerð", "Samþykkt", "Tilskipun", "Bréf",
 ]
 
-for _kafli_num, _kafli_label in LAGASAFN_KAFLAR:
+# Laws in force that Alþingi has not yet placed in a chapter: new acts appear in the
+# number index (lagas.nr.html) before any chapter index lists them. sync_lagasafn moves
+# them into their chapter once one is assigned.
+LAGASAFN_UTAN_KAFLA: tuple[int, str] = (0, "Ný lög utan kafla")
+
+
+def lagasafn_label(kafli_num: int, kafli_label: str) -> str:
+    return f"{kafli_num}. {kafli_label}" if kafli_num else kafli_label
+
+
+for _kafli_num, _kafli_label in [*LAGASAFN_KAFLAR, LAGASAFN_UTAN_KAFLA]:
     _sn = f"lagasafn_{_kafli_num:02d}"
     SOURCE_REGISTRY[_sn] = SourceConfig(
         short_name=_sn,
-        display_name=f"{_kafli_num}. {_kafli_label}",
+        display_name=lagasafn_label(_kafli_num, _kafli_label),
         abbreviation="Lög",
         instance_tier=0,
         has_lower_court=False,
@@ -975,6 +1062,24 @@ for _kafli_num, _kafli_label in LAGASAFN_KAFLAR:
         pdf_crop=None,
     )
 del _kafli_num, _kafli_label, _sn
+
+
+# ── Reglugerðasafn ────────────────────────────────────────────────────────────
+# One source for every regulation, in force or repealed (documents.in_force). The text
+# is consolidated where api.reglugerd.is has it; documents.text_status says how far.
+# See docs/reglugerdir-aaetlun.md.
+SOURCE_REGISTRY["reglugerdir"] = SourceConfig(
+    short_name="reglugerdir",
+    display_name="Reglugerðasafn",
+    abbreviation="Rg.",
+    instance_tier=0,
+    has_lower_court=False,
+    parse_parties="none",
+    verdict_type_default="Reglugerð",
+    verdict_types_allowed=["Reglugerð", "Breytingarreglugerð"],
+    case_number_prefix="",
+    pdf_crop=None,
+)
 
 
 def get_config(short_name: str) -> SourceConfig:

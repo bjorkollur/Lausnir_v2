@@ -1,7 +1,10 @@
 """Tests for lagasafn HTML parser."""
 import hashlib
 from pathlib import Path
-from engine.processors.lagasafn_parser import parse_law_html, build_chapter_map
+import io
+import zipfile
+
+from engine.processors.lagasafn_parser import parse_law_html, build_chapter_map, build_law_map
 
 # Minimal law HTML fixture (iso-8859-1 encoded)
 _STJORNARSKRA_EXCERPT = b"""
@@ -28,6 +31,37 @@ def test_parse_basic_law():
     assert result["verdict_type"] == "Lög"
     assert result["document_date"] is not None
     assert result["document_date"].year == 1944
+
+def test_case_number_without_nr():
+    # Older laws in the live ZIP omit "nr." ("1993  37  30. apríl"), and the first
+    # <strong> is the "Lagasafn." banner, not the law header.
+    html = (
+        b"<html><head><title>1993  37  30. apr\xedl/ Stj\xf3rns\xfdslul\xf6g</title></head><body>"
+        b"<p><small><strong>Lagasafn.</strong>&nbsp;&nbsp;\xcdslensk l\xf6g 1. okt\xf3ber 2026."
+        b"&nbsp;&nbsp;\xdatg\xe1fa 158a.</small></p>"
+        b"<h2> Stj\xf3rns\xfdslul\xf6g </h2><p style='text-align:center'><strong>1993  37  30. apr\xedl</strong></p>"
+        b"</body></html>"
+    )
+    result = parse_law_html(html, "1993037.html")
+    assert result["case_number"] == "37/1993"
+    assert result["document_date"].year == 1993
+
+
+def test_unnumbered_act_has_no_case_number():
+    # Pre-modern acts are identified by date; "15" here is the day, not a law number.
+    html = (
+        b"<html><head><title>1687    15. apr\xedl/ Norsku l\xf6g Kristj\xe1ns V.</title></head><body>"
+        b"<h2>Norsku l\xf6g Kristj\xe1ns V.</h2><p><strong>1687    15. apr\xedl</strong></p></body></html>"
+    )
+    assert parse_law_html(html, "1687154.html")["case_number"] is None
+
+
+def test_case_number_falls_back_to_filename():
+    html = b"<html><head><title>Stj\xf3rnarskr\xe1</title></head><body><h2>Stj\xf3rnarskr\xe1</h2></body></html>"
+    assert parse_law_html(html, "1944033.html")["case_number"] == "33/1944"
+    # Variant files carry a suffix after the year+number stem.
+    assert parse_law_html(html, "1985022.301.html")["case_number"] == "22/1985"
+
 
 def test_parse_provisions():
     result = parse_law_html(_STJORNARSKRA_EXCERPT, "1944033.html")
@@ -132,3 +166,27 @@ def test_no_provisions_gives_raw_body():
     assert result["body_text"].strip() != ""
     # provisions may be empty for ancient laws without span ids
     assert isinstance(result["provisions"], list)
+
+
+def _zip(files: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, body in files.items():
+            zf.writestr(name, body.encode("iso-8859-1"))
+    return buf.getvalue()
+
+
+def test_law_map_number_index_decides_what_is_in_force():
+    zip_bytes = _zip({
+        # Chapter 31 links a repealed base law (1966080) from an amending act.
+        "31.html": '<a href="1969048.html">nr. 48</a> <a href="1966080.html">l. nr. 80/1966</a>',
+        "lagas.nr.html": '<a href="2026077.html">2026 nr. 77</a> <a href="1969048.html">1969 nr. 48</a>',
+        "1969048.html": "", "1966080.html": "", "2026077.html": "",
+    })
+    # A new law in force but in no chapter maps to 0 (lagasafn_00).
+    assert build_law_map(zip_bytes) == {"1969048.html": 31, "2026077.html": 0}
+
+
+def test_law_map_without_number_index_uses_chapters():
+    zip_bytes = _zip({"05.html": '<a href="1991091.html">x</a>', "1991091.html": ""})
+    assert build_law_map(zip_bytes) == {"1991091.html": 5}

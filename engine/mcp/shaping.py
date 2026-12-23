@@ -106,6 +106,12 @@ def compact_search_result(r: dict) -> dict:
         "match_tier": r.get("match_tier") or 0,
         "keywords": [str(k) for k in kws[:MAX_KEYWORDS]],
     }
+    # Statutes and regulations: flag repealed or not fully consolidated text, so a
+    # caller never quotes it as the law in force without saying so.
+    if r.get("in_force") is False:
+        result["in_force"] = False
+    if r.get("text_status") in ("pending", "original"):
+        result["text_status"] = r["text_status"]
     return _jsonable(result)
 
 

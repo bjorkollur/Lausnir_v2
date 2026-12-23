@@ -1123,8 +1123,8 @@ def downsample_if_high_res(
     return result if len(result) < len(pdf_bytes) else pdf_bytes
 
 
-def docling_ocr_pdf(pdf_bytes: bytes, timeout: int = 300) -> str | None:
-    """OCR an image-based PDF using Docling + Tesseract (Icelandic).
+def docling_ocr_pdf(pdf_bytes: bytes, timeout: int = 300, lang: str = "isl") -> str | None:
+    """OCR an image-based PDF using Docling + Tesseract (Icelandic unless `lang` says otherwise).
 
     Used for PDFs whose text layer is garbled due to font encoding issues
     (e.g. Úrskurðarnefnd fjarskipta- og póstmála documents), or for long
@@ -1148,7 +1148,7 @@ def docling_ocr_pdf(pdf_bytes: bytes, timeout: int = 300) -> str | None:
                     "--to", "md",
                     "--force-ocr",
                     "--ocr-engine", "tesseract",
-                    "--ocr-lang", "isl",
+                    "--ocr-lang", lang,
                     # Without this, Docling embeds every figure/page-picture as a
                     # base64 data URI right in the markdown — one scanned page
                     # blew this up to 3.5 MB and failed the insert outright

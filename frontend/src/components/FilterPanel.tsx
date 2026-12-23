@@ -256,6 +256,21 @@ export function FilterPanel({ state, onChange, open = false, onClose }: {
             onCommit={(v) => onChange({ keyword: v || undefined })}
           />
 
+          {/* Repealed acts and regulations are kept, as older rulings cite them,
+              but a search shows the law in force unless asked. */}
+          <section>
+            <h3 className={SECTION_HEADING}>Gildi</h3>
+            <label className="flex cursor-pointer items-start gap-2 text-meta text-ink">
+              <input
+                type="checkbox"
+                checked={Boolean(state.include_repealed)}
+                onChange={(e) => onChange({ include_repealed: e.target.checked || undefined })}
+                className="mt-0.5 h-[15px] w-[15px] shrink-0 accent-[var(--accent)]"
+              />
+              Taka með brottfallin lög og reglugerðir
+            </label>
+          </section>
+
           <section>
             <h3 className={SECTION_HEADING}>Heimildir</h3>
             {isPending && <div className="h-40 animate-pulse rounded bg-surface-sunken" />}

@@ -70,9 +70,39 @@ def test_somu_laga_propagation():
 
 
 # ── P8: reglugerð (domestic regulation) ───────────────────────────────────────
+# A regulation is keyed "rg", not "law": 540/2020 is both a regulation and (possibly)
+# an act, and a search for the act must not find the regulation.
 def test_reglugerð():
     result = extract_provisions("8. gr. reglugerðar nr. 698/2014")
-    assert {"law": "698/2014", "gr": 8, "mgr": None} in result
+    assert result == [{"rg": "698/2014", "gr": 8, "mgr": None}]
+
+
+def test_reglugerd_forms_and_names_between():
+    assert extract_provisions("3. mgr. 4. gr. reglugerð um fiskeldi nr. 540/2020") == [
+        {"rg": "540/2020", "gr": 4, "mgr": 3}]
+    assert extract_provisions("2. gr. rg. nr. 549/1980") == [{"rg": "549/1980", "gr": 2, "mgr": None}]
+
+
+def test_law_and_regulation_in_one_sentence():
+    text = "1. gr. reglugerðar nr. 540/2020, sem sett er með stoð í 6. gr. laga nr. 71/2008"
+    result = extract_provisions(text)
+    assert {"rg": "540/2020", "gr": 1, "mgr": None} in result
+    assert {"law": "71/2008", "gr": 6, "mgr": None} in result
+
+
+def test_eu_regulation_stays_law():
+    # EU acts keep the old shape: they share X/YYYY with statutes, not with regulations.
+    result = extract_provisions("7. gr. reglugerðar (EB) nr. 261/2004")
+    assert result == [{"law": "261/2004", "gr": 7, "mgr": None}]
+    assert extract_provisions("16. gr. reglugerðar EB nr. 261/2004")[0]["law"] == "261/2004"
+    result = extract_provisions("33. gr. reglugerðar ráðsins (EB) nr. 834/2007")
+    assert result == [{"law": "834/2007", "gr": 33, "mgr": None}]
+
+
+def test_somu_reglugerdar_propagation():
+    text = "4. gr. reglugerðar nr. 540/2020 og 2. mgr. 7. gr. sömu reglugerðar, sbr. 3. gr. laga nr. 71/2008"
+    result = extract_provisions(text)
+    assert {"rg": "540/2020", "gr": 7, "mgr": 2} in result
 
 
 # ── Edge cases ─────────────────────────────────────────────────────────────────

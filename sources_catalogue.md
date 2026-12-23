@@ -117,8 +117,19 @@ API: `https://www.stjornarradid.is/gogn/urskurdir-og-alit-/`
 | `uua` | Úrskurðarnefnd umhverfis- og auðlindamála | UUA. | 2 | none | 3.012 | 1998–2026 | HTML scrape; ein listing síða með öllum tenglum; keyword=staðarheiti úr H1; áður: úrskurðarnefnd skipulags- og byggingarmála |
 | `enf` | Eftirlitsnefnd fasteignasala | ENF. | 1 | none | 128 | 2012–2026 | PDF-only; 3 tegundir: Álit (88), Ákvörðun (11), Umburðarbréf (26 skannað→Docling) |
 | `hugverkastofa` | Hugverkastofa | HVS. | 1 | gegn | 1.086 | 1985–2026 | Umbraco Delivery API; öll PDF; 9 verdict_types (Andmæli/Áfrýjun/Niðurfelling vörumerki o.fl.); aðilar úr content-reit + PDF-fallback |
+| `neytendastofa` | Neytendastofa | NS. / Samkr. | 1 | none | 1.157 | 1994–2026 | `import_neytendastofa.py`; ein HTML-tafla á ári (`/akvardanir/akvardanir-YYYY/`, 2008 stafsett `akvardandir`, 2005 í tveimur undirsíðum); öll PDF; ákvarðanir samkeppnisráðs í neytendamálum (til 1.7.2005, 160) fá `court="Samkr."`; skönnuð PDF → Docling OCR; 27/2015 með brotinn tengil á vefnum |
+| `afryjunarnefnd_neytendamala` | Áfrýjunarnefnd neytendamála | ÁNM. | 1 | kærandi úr titli | 231 | 2006–2026 | Sama skrifta og `neytendastofa` (sami vefþjónn, aldrei samhliða); kærandi(r) í eignarfalli úr „Kæra X á ákvörðun…“, Neytendastofa sem gagnaðili; kærð ákvörðun í `raw_api_data.appealed_decision` |
+| `urnefnd_vatrygg` | Úrskurðarnefnd í vátryggingamálum | ÚRVÁT. | 1 | none (M/V nafnlaus) | 3.805 | 2017–2026 | `import_nefndir.py`; nefndir.is birtir aðeins eina „Samantekt úrskurða“ á ári (WP REST `pages?slug=`); skipt á línunni „Mál nr. N/ÁÁÁÁ“; dags. úr „Reykjavík, …“; lykilorð = heiti vátryggingar + efnisorð milli hauss og „Gögn.“; `external_id` = „{ár skrár}:{málsnr.}“ |
+| `urnefnd_fjarmal` | Úrskurðarnefnd um viðskipti við fjármálafyrirtæki | ÚRFJÁR. | 1 | none (M/F nafnlaus) | 168 | 2017–2026 | Sama skrifta; skipt á „Ár ÁÁÁÁ, …daginn D. mánuður, er fundur haldinn“; málsnr. úr „Fyrir er tekið mál nr.“ (endurupptaka merkt `reopened`); summary = úrskurðarorð |
 
 ---
+
+## 7b. Erlendir dómstólar
+
+| `short_name` | Heiti | Skammst. | tier | parse_parties | Fjöldi | Tímabil | Athugasemdir |
+|---|---|---|---|---|---|---|---|
+| `efta_domstollinn` | EFTA-dómstóllinn | EFTAd. | 1 | „X v Y“ úr API | 437 | 1994–2026 | `import_efta.py`; opið JSON-API `api.eftacourt.int/api/cases` + `/api/downloads`; öll afgreidd mál (`--iceland-only` þrengir); sameinuð mál undir einni færslu; skönnuð PDF → OCR (`eng`); íslenskur dómur ef til (45, öll ráðgefandi álit), annars enskur (`lang`); skrár sóttar af `eftacourt.int/files/…` því skírteini bakendans passar ekki við nafnið |
+| `mde` | Mannréttindadómstóll Evrópu | MDE | 1 | „X v. ICELAND“ | 5.631 | 1957–2026 | `import_mde.py`; HUDOC `app/query/results` (raðað á `itemid` — annars skarast síður) + `app/conversion/pdf/`; kjarni (`--scope core`): mál gegn Íslandi og hinum Norðurlöndunum, importance 1–2, yfirdeild og öll mál með íslenskum texta; hin ~57.000 ekki sótt (ákvörðun 22.12.2026); 47 heilar íslenskar þýðingar sem texti, annars enska; íslenskar samantektir í `summary` (841; flestar með fyrirvara Mannréttindastofnunar HÍ um birtingu eingöngu í HUDOC, sóttar til innri nota); mál sem HUDOC á aðeins á frönsku: 116 með samantekt eingöngu, 139 sleppt; skönnuð PDF → OCR (`eng`); © ECHR-CEDH í `raw_api_data.copyright` og aftast í texta; `foreign_case_numbers=True` (kærunúmer) |
 
 ## 8. Lögfræðiritgerðir
 

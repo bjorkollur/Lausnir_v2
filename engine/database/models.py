@@ -15,6 +15,7 @@ from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    Boolean,
     Date,
     Float,
     ForeignKey,
@@ -91,6 +92,13 @@ class Document(Base):
     # malskotsbeidnir only — did Hæstiréttur grant leave to appeal?
     # 'veitt' | 'hafnað' | NULL (no outcome stated, or not this source)
     appeal_outcome: Mapped[str | None] = mapped_column(Text)
+
+    # lagasafn + reglugerdir only (alembic 0006). Repealed acts are kept with
+    # in_force = false. text_status: 'unamended' | 'consolidated' | 'pending' |
+    # 'original'; pending_amendments: amending acts not yet worked in (["504/2025"]).
+    in_force: Mapped[bool | None] = mapped_column(Boolean)
+    text_status: Mapped[str | None] = mapped_column(Text)
+    pending_amendments: Mapped[list[str] | None] = mapped_column(JSONB)
 
     # ── Search ────────────────────────────────────────────────────────────────
     embedding: Mapped[Any | None] = mapped_column(Vector(3072))

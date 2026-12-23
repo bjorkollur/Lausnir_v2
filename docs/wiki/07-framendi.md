@@ -18,7 +18,7 @@ API-grunnur: `import.meta.env.VITE_API_BASE ?? "http://localhost:8077"`.
 | Slóð | Íhlutur | Hlutverk |
 |---|---|---|
 | `/` | `SearchPage` | Aðalleitin — leitarstika, facets, niðurstöður |
-| `/lagasafn` | `LagasafnPage` | Yfirlit yfir 48 kafla lagasafnsins |
+| `/lagasafn` | `LagasafnPage` | Yfirlit yfir 48 kafla lagasafnsins og „Ný lög utan kafla“ (`/lagasafn/0`) |
 | `/lagasafn/:n` | `LagasafnKafliPage` | Lög innan eins kafla |
 | `/log/:id` | `LawPage` | Ein lög með ákvæðum (`LawPanel`) |
 | `/heimildir` | `CatalogPage` | Heimildatréð |

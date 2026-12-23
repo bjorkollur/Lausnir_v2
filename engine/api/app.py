@@ -122,6 +122,7 @@ async def search(
     provision: str | None = Query(None, description="Provision reference, e.g. '218. gr. 19/1940'"),
     keyword: str | None = Query(None, description="Filter by keywords/tags column only, substring match"),
     section_kind: list[str] | None = Query(None, description="Restrict to passage section kinds (passages impl only)"),
+    include_repealed: bool = Query(False, description="Also repealed statutes and regulations"),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     try:
@@ -130,7 +131,7 @@ async def search(
             date_from=date_from, date_to=date_to, sort=sort,
             page=page, page_size=page_size, regex_fields=regex_fields,
             proximity_n=proximity_n, provision=provision, keyword=keyword,
-            section_kind=section_kind,
+            section_kind=section_kind, include_repealed=include_repealed,
         )
     except SearchError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -153,13 +154,14 @@ async def facets(
     date_to: date | None = Query(None),
     regex_fields: list[str] | None = Query(None),
     proximity_n: int = Query(5, ge=1, le=50),
+    include_repealed: bool = Query(False),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     """Document counts per scope-tree node for the active query (facet sidebar)."""
     try:
         by_source, by_source_vt = await facet_counts(
             session, q=q, mode=mode, date_from=date_from, date_to=date_to,
-            regex_fields=regex_fields, proximity_n=proximity_n,
+            regex_fields=regex_fields, proximity_n=proximity_n, include_repealed=include_repealed,
         )
     except SearchError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -281,6 +283,14 @@ async def get_law(
 
     kafli_num = int(src.short_name.split("_")[1])  # "lagasafn_01" → 1
 
+    # Regulations made under this act (scripts/link_reglugerdir.py), in force first.
+    regs = (await session.execute(text("""
+        SELECT r.id, r.case_number, r.summary, r.document_date, r.in_force
+        FROM document_links dl JOIN documents r ON r.id = dl.to_doc_id
+        WHERE dl.from_doc_id = :id AND dl.relation = 'authorizes'
+        ORDER BY r.in_force DESC NULLS LAST, r.document_date DESC NULLS LAST
+    """), {"id": orm.id})).mappings().all()
+
     return {
         "id": str(orm.id),
         "case_number": orm.case_number,
@@ -288,9 +298,16 @@ async def get_law(
         "verdict_type": orm.verdict_type,
         "document_date": orm.document_date.isoformat() if orm.document_date else None,
         "url": orm.url,
+        "in_force": orm.in_force,
         "kafli": kafli_num,
         "kafli_label": src.display_name,
         "provisions": orm.provisions or [],
+        "regulations": [
+            {"document_id": str(r["id"]), "case_number": r["case_number"], "title": r["summary"],
+             "document_date": r["document_date"].isoformat() if r["document_date"] else None,
+             "in_force": r["in_force"]}
+            for r in regs
+        ],
     }
 
 
