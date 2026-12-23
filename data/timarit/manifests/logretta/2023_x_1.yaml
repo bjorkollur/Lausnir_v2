@@ -15,7 +15,7 @@ page_map:
   segments: []
   contested: []
   bin_ratio: 0.998
-status: approved
+status: imported
 confidence: 0.0
 error: 'enginn greinalisti: efnisyfirlit fannst ekki eða var ólæsilegt'
 files:

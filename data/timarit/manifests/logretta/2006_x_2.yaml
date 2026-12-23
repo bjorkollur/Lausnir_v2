@@ -25,7 +25,7 @@ page_map:
     unclaimed: 1
     pages: 95
     by_proxy: 0
-status: approved
+status: imported
 confidence: 0.0
 error: null
 files:
