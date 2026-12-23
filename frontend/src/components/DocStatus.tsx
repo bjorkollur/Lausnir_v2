@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import { Link } from "react-router-dom";
 import type { RegulationLink, TextStatus } from "../api/types";
 
@@ -56,7 +56,7 @@ function RefList({ numbers, links }: { numbers: string[]; links: RegulationLink[
 export function StatusBanner({ inForce, textStatus, pending = [], links = [], kind }: Status) {
   const repealedBy = links.filter((l) => l.relation === "repealed_by").map((l) => l.case_number ?? "");
   const amendedBy = links.filter((l) => l.relation === "amended_by").map((l) => l.case_number ?? "");
-  const notes: JSX.Element[] = [];
+  const notes: ReactElement[] = [];
 
   if (inForce === false) {
     notes.push(
