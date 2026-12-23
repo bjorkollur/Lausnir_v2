@@ -111,3 +111,11 @@ def test_lemmatize_rows_skips_bin_for_english():
     assert lemmatize_rows(rows, lang="en")[0]["lemmas"] == "the courts decided the matter"
     is_rows = [{"text": "dómararnir ákváðu", "ordinal": 0}]
     assert lemmatize_rows(is_rows, lang="is")[0]["lemmas"] == "dómari ákveða"
+
+
+def test_icelandic_summary_of_english_ruling_gets_bin():
+    rows = [{"text": "Dómararnir ákváðu að málinu væri lokið og það er ekki til", "ordinal": 0, "layer": "summary"},
+            {"text": "The courts decided", "ordinal": 1, "layer": "body"}]
+    out = lemmatize_rows(rows, lang="en")
+    assert out[0]["lemmas"].startswith("dómari ákveða")
+    assert out[1]["lemmas"] == "the courts decided"

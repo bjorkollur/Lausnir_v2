@@ -15,6 +15,7 @@ from sqlalchemy import text
 
 from engine.processors.lemmatizer import lemmatize_text
 from engine.processors.segmenter import segment
+from engine.timarit.lang import detect_lang
 
 LAYERS = ("summary", "body", "lower_body")
 
@@ -111,10 +112,15 @@ def lemmatize_rows(rows: list[dict[str, Any]], lang: str = "is") -> list[dict[st
 
     BÍN only for Icelandic — on English text it 'lemmatises' real words into
     noise. Other languages keep their lowercased tokens so keyword search still
-    matches literally."""
-    if lang == "is":
-        return [{**r, "lemmas": lemmatize_text(r["text"])} for r in rows]
-    return [{**r, "lemmas": " ".join(t.lower() for t in _LATIN_WORD_RE.findall(r["text"]))} for r in rows]
+    matches literally. `lang` is the language of the body: a foreign ruling can
+    carry an Icelandic summary (MDE), so the summary layer is judged by its text."""
+    bin_layers: set[str] = set()
+    if lang != "is":
+        summary = " ".join(r["text"] for r in rows if r.get("layer") == "summary")
+        if summary and detect_lang(summary, lang) == "is":
+            bin_layers = {"summary"}
+    return [{**r, "lemmas": lemmatize_text(r["text"]) if lang == "is" or r.get("layer") in bin_layers
+             else " ".join(t.lower() for t in _LATIN_WORD_RE.findall(r["text"]))} for r in rows]
 
 
 _INSERT_SQL = text("""
