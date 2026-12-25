@@ -246,6 +246,37 @@ Dómstólar (héraðsdómstólar, Landsréttur, Endurupptökudómur) geyma PDF u
 - **Tvær stuttar úrlausnir geta átt sama númer og sama dag.** `dedupe_documents.py` sleppir því röðum með `volume`.
 - **HTML-athugasemdir (`<!-- bls. 11 -->`) birtast sem texti í react-markdown.** `showPageMarks()` breytir þeim í „[bls. 11]“ og fjarlægir hinar.
 
+## Smærri aðilar frá urlausnir.is — gildrur (25.12.2026)
+
+- **Tollstjóri: mánuðurinn í listanum er alltaf janúar** (227 af 227). Rétta dagsetningin stendur á síðunni sjálfri, undir titlinum.
+- **Ríkistollanefnd:** 129 af 135 úrskurðum bera hvergi dagsetningu. Reiturinn er tómur og villa skráð; málsnúmerið segir til um árið.
+- **Nefnd um eftirlit með lögreglu:** 11 ákvarðanir enda í miðjum texta í heimildinni og eru merktar.
+- **Dagsetning ráðuneytisúrskurðar getur verið birtingardagurinn** (4/2013 er skráður 3.7.2018).
+- **Þrír úrskurðir úrskurðarnefndar fjarskipta- og póstmála** (1, 3 og 7/2024) eru ljóslesnir án íslenskra stafa og voru ekki fluttir inn.
+
+## Systurmál eru ekki tvítekningar (25.12.2026)
+
+Tveir starfsmenn í mál við sama vinnuveitanda, tveir sakborningar í sama gæsluvarðhaldsmáli: textarnir geta verið 97–99% eins og kveðnir upp sama dag, en þetta eru tvær úrlausnir. Samanburður á texta einum saman sleppti 27 slíkum áður en það uppgötvaðist. Málsnúmerið þarf líka að vera það sama (`twin()` í `import_island_missing.py`). Þar sem númer vantar þarf að lesa muninn, orð fyrir orð.
+
+## Málsnúmer yfir 1000 litu út eins og ártöl (lagað 25.12.2026)
+
+`1009/2026` fékk athugasemdina „Dagsetning (2026) er 1017 árum seinna en stofnunarár (1009)“. Nú ræður sá helmingur númersins sem getur verið ártal og er nær dagsetningunni. Eldri skjöl halda röngu athugasemdinni (um 540 í níu heimildum) þar til þau eru flutt inn aftur.
+
+## `link_appeals.py --mode all` fækkar tengingum Hæstaréttar (mælt 25.12.2026)
+
+Skriftan eyðir tengingum dómstólaparsins áður en hún býr þær til aftur, líka þeim sem `backfill_hrd_lrd_links.py` gerði eftir beinum hlekk dómstólsins. Hæstiréttur → Landsréttur færi úr 368 í 84 og Hæstiréttur → héraðsdómur úr 6.611 í 6.367. Keyrið á þurru (`--dry-run`) og berið saman við fjöldann í `document_links` fyrst. Örugg röð eftir innflutning dóma: `link_appeals.py --mode lrd_herd`, síðan `backfill_hrd_lrd_links.py` (sem eyðir engu).
+
+Hafi Hæstiréttur vísað máli heim bendir hlekkur dómstólsins (`resolutionLink`) síðar á **nýja** dóm Landsréttar. Slíkum hlekkjum er sleppt (`could_be_appealed`), 18 af 291 þann 25.12.2026.
+
+## Eldri lögfræðirit — gildrur (25.12.2026)
+
+- **PyMuPDF þolir ekki þræði.** Tveir þræðir geta fengið mynd af rangri síðu án villu. `read_eldri_rit.py` notar því sjálfstæð ferli.
+- **Öryggi Tesseract segir hvort líkanið er rétt, ekki hvort orðin eru rétt.** Rétt erlent líkan bætir 3–6 stigum við, gotneskt 20–40. Blettur á síðu getur fengið yfir 90, svo tákn án bókstafa eru felld burt óháð öryggi (`_noise`).
+- **Stuttar síður segja ekkert um gæði lesturs.** Titilsíða með tíu orðum getur fallið röngum megin; `MIN_WORDS` (40) ver hana.
+- **Íslenskt gotneskt letur** (Acta yfirréttarins) skilar aðeins um helmingi orða réttum: f/s og d/ð ruglast. Leit í þeim ritum er gloppótt.
+- **Blaðsíðutal getur byrjað upp á nýtt í sama riti** (Dómasafn 1873–1874: 1874 byrjar á bls. 1), svo sama akkeri getur átt við tvær síður.
+- **Eldri stafsetning** („rjettur“, „eptir“) er óbreytt í textanum og finnst ekki með nútímarithætti. Það á líka við um eldri dóma Hæstaréttar.
+
 ## Tvíteknar renderer-skrár — eytt 01.10.2026
 
 `engine/database/renderer.py` (197 línur) var eldra eintak af RENDER-lags rökfræðinni sem engin skrá flutti inn (staðfest 28.07. og aftur 01.10.2026). Henni var eytt; `engine/processors/renderer.py` er eina eintakið.

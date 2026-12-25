@@ -54,9 +54,9 @@ Landsréttur og Héraðsdómstólar nota `heading_fonts={"Bold": "## "}` því f
 | Flokkur | Innihald |
 |---|---|
 | **Dómstólar** | Hæstiréttur (Dómar / Úrskurðir / Málskotsbeiðnir), Landsréttur (Dómar / Úrskurðir), Héraðsdómstólar, Landsdómur, Félagsdómur, Endurupptökudómur, EFTA-dómstóllinn, Dómstóll Evrópusambandsins, Mannréttindadómstóll Evrópu |
-| **Stjórnsýsla o.fl.** | Fjarskiptastofa, Fjölmiðlanefnd, Persónuvernd, Samgöngustofa, Samkeppniseftirlitið, Umboðsmaður Alþingis, Hugverkastofa, Neytendastofa |
-| **Nefndir o.fl.** | Allt annað — kærunefndir, úrskurðarnefndir, ráðuneytaúrskurðir |
-| **Bækur og fræðiskrif** | `logfraediritgerdir` (Skemman), `logfraedibaekur` |
+| **Stjórnsýsla o.fl.** | Fjarskiptastofa, Fjölmiðlanefnd, Persónuvernd, Samgöngustofa, Samkeppniseftirlitið, Umboðsmaður Alþingis, Hugverkastofa, Neytendastofa, Tollstjóri |
+| **Nefndir o.fl.** | Allt annað — kærunefndir, úrskurðarnefndir, ráðuneytaúrskurðir, Óbyggðanefnd, Ríkistollanefnd, nefnd um eftirlit með lögreglu o.fl. |
+| **Bækur og fræðiskrif** | `logfraediritgerdir` (Skemman), `logfraedibaekur`, `eldri_logfraedirit` (skönnuð rit frá 1846–1951, „Eldri rit.“) |
 | **Tímarit og fræðigreinar** | tíu tímarita-/greinaheimildir (`kind="journal"`), sjá næsta kafla |
 | **Lagasafn** | 48 kaflar Alþingis-lagasafnsins, auk `lagasafn_00` fyrir ný lög utan kafla |
 | **Lögskýringargögn Alþingis** | `logskyringargogn`: Frumvörp / Nefndarálit (`Þskj. 622/148` = þingskjal 622 á 148. þingi), sjá neðar |

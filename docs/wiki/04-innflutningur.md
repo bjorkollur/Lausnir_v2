@@ -221,6 +221,19 @@ Dómar frá 1954 til dagsins í dag, allir á ensku (`lang = 'en'`), úr stofnun
 
 Prófun áður en öllu er hleypt af stað: `--sample 100` tekur dóma með jöfnu millibili yfir allt tímabilið. Endurkeyrsla skrifar aðeins það sem hefur breyst.
 
+### Smærri aðilar frá urlausnir.is — `import_urlausnir_smaerri.py` (25.12.2026)
+
+Sjö aðilar sem við eigum enga aðra heimild um (Tollstjóri, Ríkistollanefnd, nefnd um eftirlit með lögreglu, Óbyggðanefnd, nefnd um dómarastörf, Endurskoðendaráð, reikningsskila- og upplýsinganefnd) og það sem vantaði í heimildir sem fyrir voru (ráðuneytin, EFTA-dómstóllinn, eftirlitsnefnd fasteignasala, kærunefnd útlendingamála). Hver aðili hefur sinn lesara í `engine/processors/smaerri_nefndir.py`.
+
+- **Systurmál:** fimm úrskurðir eru nær samhljóða úrskurði sem við áttum (annar bátur, annar aðili, önnur sekt) en þó aðrir úrskurðir. Þeir voru lesnir saman og eru taldir upp í `SISTERS`.
+- **Samanburður:** úrlausn sem á heima í eldri heimild er borin saman við **allan** texta hennar (fjögurra orða runur, 80%), óháð dagsetningu, því dagsetningar í lista urlausnir.is eru ekki alltaf réttar. Úrskurðir ráðuneyta eru bornir saman þvert á allar ráðuneytaheimildirnar.
+- **Hvert ráðuneytisúrskurður fer** ræðst af `cname` í slóðinni á stjornarradid.is. `external_id` er auðkenni ráðuneytisins sjálfs, svo venjulegi innflutningurinn hittir á sama skjal.
+- Uppfærist með `update_all.py --only urlausnir`; aðeins aðilarnir sjö eru sóttir þar.
+
+### Dómar sem vikulega uppfærslan missti af — `import_island_missing.py` (25.12.2026)
+
+Vikulega uppfærslan les nýjustu síður island.is og hættir við fyrstu síðu sem hún þekkir. Úrskurður sem birtist seint með eldri dagsetningu verður því eftir: 442 frá Landsrétti og 337 frá héraðsdómstólunum. Listi urlausnir.is segir hverja vantar, en úrlausnin sjálf er sótt á island.is með sama auðkenni og vikulega uppfærslan notar, ein á tveggja sekúndna fresti og undir okkar eigin `User-Agent`. Úrlausn sem dómstóllinn hefur tekið af vefnum er **ekki** sótt annað; auðkenni þeirra (72 þann 25.12.2026) eru í `cache/island/gone.txt` og ekki er spurt um þær aftur nema skránni sé eytt. Inn fóru 433 frá Landsrétti og 325 frá héraðsdómstólunum. Auðkennið í gömlu slóðunum á heradsdomstolar.is og landsrettur.is er það sama og á island.is, án `g-`.
+
 ### Lagasafn
 
 `sync_lagasafn.py` + `processors/lagasafn_parser.py`. Sækir ZIP af HTML frá Alþingi, þáttar í skipulögð ákvæði:
@@ -289,6 +302,22 @@ Pípan:
 5. Keyrir `backfill_fts_is` og `backfill_passages` sjálfkrafa í lokin
 
 Kortlagning bókagilda (sjá [02-gagnagrunnur](02-gagnagrunnur.md)): titill → `case_number`, höfundar → `plaintiffs` (ein færsla per höfund), ISBN → `isbn`, útgefandi → `publisher`.
+
+### Eldri lögfræðirit — `read_eldri_rit.py` og `import_eldri_rit.py` (25.12.2026)
+
+194 skönnuð rit frá 1846–1951 af urlausnir.is (17.192 síður, CC0) í `Lausnir_Data/Urlausnir/Eldri Lögfræðirit`. Mappan er notandans og er **aðeins lesin**; skönnunin er afrituð í `raw/eldri_logfraedirit/{external_id}.pdf`. Sér heimild, `eldri_logfraedirit`, svo að úreltur réttur blandist ekki nýju bókunum. Tilvísun: „Eldri rit. Einar Arnórsson: Réttarsaga Alþingis (1945)“ með akkerinu „bls. 23“ (`SourceConfig.cite_by_author`).
+
+```bash
+uv run --env-file .env python scripts/read_eldri_rit.py --workers 5      # Tesseract → cache/eldri_rit/, sleppir lesnum ritum
+uv run --env-file .env python scripts/import_eldri_rit.py --dry-run
+uv run --env-file .env python scripts/import_eldri_rit.py --only "Einar Arnórsson"
+```
+
+1. **Lestur.** PDF-skjölin bera textalag, en það er lélegt í vélrituðum handritum og ónothæft í gotnesku letri. Hver síða er því lesin aftur og báðir lestrar geymdir. Tesseract-líkanið er valið fyrir hvert rit eftir öryggi á þremur síðum (`best_model`); síða undir 75 í öryggi er reynd með öðrum líkönum. Gotneskt letur: `frk` á þýsku og dönsku, `isl+script/Fraktur` á íslensku. Forsíðu urlausnir.is er sleppt (`is_cover`).
+2. **Val á lestri** (`_better`). Mælikvarðinn er hlutfall orða sem báðir lestrar ritsins þekkja; hann þarf enga orðabók og dugar á öll tungumál. Nýi lesturinn gildir nema textalagið sé meira en 6 stigum betra, sem gerist helst á efnisyfirlitum. Valið er skráð fyrir hverja síðu í `raw_api_data.pages`.
+3. **Texti** (`build_text`). Línur → málsgreinar, orðskiptingum lokað (líka „=“ í gotnesku letri), „ſ“ → „s“, síðuhausar og blaðsíðutöl tekin burt, miðjaðar kaflafyrirsagnir → „## “. Málsgrein sem nær yfir síðuskil er ekki klofin. Stafsetning er óbreytt.
+4. **Blaðsíðutöl** (`printed_numbers`) eru ráðin af báðum lestrum saman, efst eða neðst á síðu, með sömu aðferð og í prentuðu dómasöfnunum. Rit þar sem færri en 40% síðna bera tölu fær engin.
+5. **Lýsigögn** koma úr skráarheitinu: `Höfundur - Titill (ár)_útg1.0-OCR.pdf`. Það sem stendur á undan fyrsta striki er höfundur nema í titlunum í `_TITLES`. Ártalabil fær síðasta árið. `lang` er ráðið af textanum.
 
 ### Tímarit og fræðigreinar — `import_timarit.py` (fjögur þrep)
 
