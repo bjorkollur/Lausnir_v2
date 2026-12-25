@@ -85,9 +85,9 @@ Frumvörp með greinargerð og nefndarálit frá 1999 (ákvörðun 23.12.2026). 
 
 | Heimild | `short_name` | Skjöl |
 |---|---|---|
-| Héraðsdómstólar | `heradsdomstolar` | 24.192 |
+| Héraðsdómstólar | `heradsdomstolar` | 25.011 |
 | Hæstiréttur (13.850 úr prentuðu dómasafni 1920–1998) | `haestirettur` | 26.080 |
-| Landsréttur | `landsrettur` | 6.223 |
+| Landsréttur | `landsrettur` | 6.909 |
 | Umboðsmaður Alþingis | `umbodsmadur` | 5.325 |
 | Kærunefnd útlendingamála | `kaeruna_utlend` | 4.450 |
 | Lögfræðiritgerðir (Skemman) | `logfraediritgerdir` | 4.311 |

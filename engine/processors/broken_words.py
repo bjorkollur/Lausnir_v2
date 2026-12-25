@@ -25,6 +25,9 @@ _ABBREVIATIONS = frozenset("bls ca cm dags ehf fl fskj gr hdl hf hrl kg kl klst 
 _SPACED = re.compile(r"(?<!\w)[^\W\d_](?: {1,2}[^\W\d_]){4,}(?!\w)")
 _INITIALS = re.compile(r"[^\W\d_]\.[^\W\d_]")                                                    # a.m.k., m.a.
 _MOST_PARTS = 6
+# A unit after a number ("1,33 g af", "835 m á hæð") is not half a word ("gaf", "má"). It is known by what follows it.
+_MEASURED = re.compile(r"m á (?:hæð|breidd|lengd|dýpt|sek|klst|klukku|kant|hvor|hver|milli|eftir|undan)")
+_AFTER_UNIT = re.compile(r"[glm] (?:af|að|er|en|og|um|úr|með|við|frá|til|eða|sem|inni|áður|undir|yfir)\b")
 
 _NUMBERS = [
     re.compile(r"(?<=/)((?:19|20)\d|[12]|19|20) (\d{1,3})(?!\d)"),                        # 177/199 9, 165/1 999
@@ -87,12 +90,23 @@ def _best(words: list[str]) -> list[int]:
     return best[-1][1]
 
 
+def _is_unit(line: str, at: int) -> bool:
+    number = re.search(r"(?<![\d.,])[\d.,]*\d $", line[max(0, at - 12):at])
+    if not number:
+        return False
+    if _MEASURED.match(line, at) or "," in number[0] and re.match(r"[glm] (?:á|í)\b", line[at:at + 4]):
+        return True
+    return bool(_AFTER_UNIT.match(line, at)) and not re.fullmatch(r"(?:1\d|20)\d\d ", number[0])                    # a year
+
+
 def _runs(line: str) -> list[list[re.Match]]:
     """Neighbouring words with one space between them and nothing else."""
     runs: list[list[re.Match]] = []
     for m in _WORD.finditer(line):
         before, after = line[m.start() - 1:m.start()], line[m.end():m.end() + 1]
         if before and before in ".-–/'\xad0123456789" or after and after in "-–/'\xad0123456789" or _INITIALS.match(line, m.start()):
+            runs.append([])
+        elif m[0] in ("g", "l", "m") and _is_unit(line, m.start()):
             runs.append([])
         elif runs and runs[-1] and line[runs[-1][-1].end():m.start()] == " ":
             if len(m[0]) == 1 and after == "." and _is_word(runs[-1][-1][0]):       # "í lið a.", "sömu laga r."

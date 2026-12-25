@@ -2,6 +2,7 @@
 import asyncio
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -103,3 +104,52 @@ def test_a_busy_server_is_given_time(tmp_path):
     assert asyncio.run(im.fetch(island, ["g-1"], tmp_path, delay=0, pauses=(0, 0, 0)))["fetched"] == 1
     with pytest.raises(RuntimeError, match="503"):
         asyncio.run(im.fetch(Busy(), ["g-2"], tmp_path, delay=0, pauses=(0,)))
+
+
+# ── The court's own list, twelve months back (the weekly update) ─────────────
+
+def _pages(*pages, total=None):
+    """The list of rulings, newest first; remembers which pages were asked for."""
+    asked = []
+
+    async def page(client, n):
+        asked.append(n)
+        items = [{"id": i, "verdictDate": d} for i, d in pages[n - 1]] if n <= len(pages) else []
+        return {"total": total or 10 * len(pages), "items": items}
+    return page, asked
+
+
+def _listed(page, since="2025-12-25"):
+    return asyncio.run(im.listed(None, page, date.fromisoformat(since), delay=0))
+
+
+def test_the_list_is_read_past_pages_we_know_until_the_day_asked_for():
+    page, asked = _pages([("a", "2026-12-20T00:00:00Z")], [("b", "2026-01-02T00:00:00Z")], [("c", "2025-12-25T00:00:00Z"), ("d", "2025-12-24T00:00:00Z")], [("e", "2025-12-01T00:00:00Z")])
+    assert _listed(page) == ["a", "b", "c"]
+    assert asked == [1, 2, 3]
+
+
+def test_the_list_ends_with_its_last_page():
+    page, asked = _pages([("a", "2026-12-20")], [("b", "2026-12-19")])
+    assert _listed(page) == ["a", "b"] and asked == [1, 2]
+
+
+def test_a_ruling_without_a_date_or_moved_to_the_next_page_is_listed_once():
+    page, _ = _pages([("a", "2026-12-20"), ("b", None)], [("b", None), ("c", "2025-01-01")])
+    assert _listed(page) == ["a", "b"]
+
+
+def test_an_empty_list_is_an_error_and_not_a_court_without_rulings():
+    with pytest.raises(RuntimeError, match="empty"):
+        _listed(_pages([], total=0)[0])
+
+
+def test_a_listed_ruling_that_is_not_found_is_asked_for_again_next_time(tmp_path):
+    # island.is answers 404 to everything while a new version of the site is put up.
+    done = asyncio.run(im.fetch(_Island(gone={"a"}), ["a"], tmp_path, delay=0, listed=True))
+    assert done == {"fetched": 0, "gone": 1} and not (tmp_path / "gone.txt").exists()
+
+
+def test_a_listed_ruling_is_asked_for_though_it_was_once_gone(tmp_path):
+    (tmp_path / "gone.txt").write_text("a\n")
+    assert asyncio.run(im.fetch(_Island(), ["a"], tmp_path, delay=0, listed=True))["fetched"] == 1

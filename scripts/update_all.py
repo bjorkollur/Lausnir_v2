@@ -39,8 +39,6 @@ _LOG_DIR = Path(RAW_DIR).parent / "logs" / "update"
 # Sources whose import scripts support --new-only (stop when known docs found)
 _NEW_ONLY_CAPABLE: set[str] = {
     "haestirettur",
-    "landsrettur",
-    "heradsdomstolar",
     "umbodsmadur",           # starts from max DB id+1, stops after 50 consecutive 404s
     "endurupptokudomur",         # island.is GraphQL — stops when page is fully known
     "malskotsbeidnir",           # island.is GraphQL — stops when page is fully known
@@ -62,6 +60,10 @@ _NEW_ONLY_CAPABLE: set[str] = {
     "mde",                       # HUDOC core set; known rulings skipped unless a translation appears
     # stjornarradid sources already skip existing docs by default
 }
+
+# With --new-only these courts' lists are read twelve months back, page by page. They publish rulings late under an
+# older date, which stopping at the first known page passes by (758 had been missed by 25.12.2026). About 5-10 min.
+_TWELVE_MONTHS_BACK: set[str] = {"landsrettur", "heradsdomstolar"}
 
 # Sources that have a dedicated import script (just run it, no extra args)
 _DEDICATED_SCRIPTS: dict[str, str] = {
@@ -163,7 +165,9 @@ def run_all(
             log.warning("Script not found: %s — skipping", script_path)
             continue
         cmd = ["uv", "run", "python", str(script_path)]
-        if new_only and short_name in _NEW_ONLY_CAPABLE:
+        if new_only and short_name in _TWELVE_MONTHS_BACK:
+            cmd[3:] = [str(_SCRIPTS_DIR / "import_island_missing.py"), "--source", short_name, "--days", "366"]
+        elif new_only and short_name in _NEW_ONLY_CAPABLE:
             cmd.append("--new-only")
         log_path = _LOG_DIR / f"{short_name}.log"
         ok, elapsed = _run_script(short_name, cmd, log_path)

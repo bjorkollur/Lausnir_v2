@@ -51,3 +51,28 @@ def test_urlausnir_runs_when_named_and_the_search_is_refreshed_after_it(monkeypa
     ran = _sources_run(monkeypatch, tmp_path, only=["urlausnir"])
     assert ran[0] == ("urlausnir", "sync_urlausnir.py")
     assert [n for n, _ in ran[1:]] == ["case_type_refresh", "fts_refresh", "passages_refresh", "citations_refresh", "citations_relink"]
+
+
+# ── The courts are read twelve months back, not to the first page we know ────
+
+def _commands(monkeypatch, tmp_path, **options):
+    import scripts.update_all as ua
+
+    ran = {}
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://localhost:1/none")
+    monkeypatch.setattr(ua, "_LOG_DIR", tmp_path)
+    monkeypatch.setattr(ua, "_run_script", lambda name, cmd, log: ran.__setitem__(name, [Path(cmd[3]).name, *cmd[4:]]) or (True, 0.0))
+    ua.run_all(**options)
+    return ran
+
+
+def test_the_weekly_update_reads_the_courts_twelve_months_back(monkeypatch, tmp_path):
+    ran = _commands(monkeypatch, tmp_path, new_only=True)
+    for court in ("landsrettur", "heradsdomstolar"):
+        assert ran[court] == ["import_island_missing.py", "--source", court, "--days", "366"]
+    assert ran["haestirettur"] == ["import_haestirettur.py", "--new-only"]
+
+
+def test_the_full_update_still_imports_every_ruling_of_the_courts(monkeypatch, tmp_path):
+    ran = _commands(monkeypatch, tmp_path, only=["landsrettur", "heradsdomstolar"])
+    assert ran["landsrettur"] == ["import_landsrettur.py"] and ran["heradsdomstolar"] == ["import_heradsdomstolar.py"]

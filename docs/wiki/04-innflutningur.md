@@ -64,6 +64,10 @@ Keyrir hverja heimild í röð, loggar í `$DATA_DIR/logs/update/{heimild}.log` 
 
 **`--new-only`** virkar aðeins fyrir heimildir í `_NEW_ONLY_CAPABLE` (19 heimildir). Þær styðja allar að hætta um leið og þekkt skjal finnst — t.d. `umbodsmadur` byrjar á `max(id)+1` og hættir eftir 50 samfelld 404, `fjolmidlanefnd` les WP REST í dagsetningarröð og hættir við fyrsta þekkta færslu. Stjornarradid-heimildir sleppa þekktum skjölum sjálfgefið.
 
+**Landsréttur og héraðsdómstólar lesa 12 mánuði aftur** (`_TWELVE_MONTHS_BACK`, frá 25.12.2026). Með `--new-only` keyra þeir `import_island_missing.py --source … --days 366` í stað þess að hætta við fyrstu þekktu síðu, því þeir birta dóma seint undir eldri dagsetningu. Um 95 síður hjá Landsrétti og 130 hjá héraðsdómstólunum, ein á tveggja sekúndna fresti. Heildarkeyrsla án `--new-only` notar áfram `import_landsrettur.py` og `import_heradsdomstolar.py`.
+
+**Auðkenning:** allar tengingar kynna sig sem `USER_AGENT` úr `engine/processors/http_utils.py`, líka Playwright-vafrinn, og senda enga `Referer`-línu (frá 25.12.2026; áður sagðist `make_client()` vera Chrome). Hafni vefur því nafni hefur hann hafnað okkur, og þá á ekki að skipta um nafn. `tests/test_http_utils.py` gætir þess að engin ný tenging gleymist.
+
 **Aðeins þegar beðið er um það:** heimildir í `_BY_NAME_ONLY` (nú `urlausnir`) keyra aldrei í heildarkeyrslu, hvorki fullri né `--new-only`, heldur eingöngu þegar þær eru nefndar með `--only` (ákvörðun notanda 25.12.2026).
 
 ## Checkpoints
@@ -182,7 +186,7 @@ uv run --env-file .env python scripts/update_all.py --only urlausnir
 
 `sync_urlausnir.py` sækir skrá hverrar nefndar og þá texta sem vantar á diskinn (2 sek. á milli beiðna), flytur inn, og `update_all.py` uppfærir leitina á eftir. Lásinn `raw/urlausnir/.lock` hindrar að tvær sóknir gangi í einu. Ný nefnd bætist við með einni línu í `BODIES` og eigin lestri á haus ef snið hennar er annað.
 
-- **Slitin orð:** um 47.000 orð í textunum voru slitin af PDF-lesaranum („va nrækslu“, „199 9“). `engine/processors/broken_words.py` límir þau saman með BÍN sem dómara: aðeins þegar brot sem er ekki orð verður að orði. Mælt 25.12.2026: um 91% nást, og 44 límingar í 375.000 orðum af heilum texta, flestar réttar. Fjöldinn er í `raw_api_data.mended_words`; upphaflegi textinn er óbreyttur á diski.
+- **Slitin orð:** um 47.000 orð í textunum voru slitin af PDF-lesaranum („va nrækslu“, „199 9“). `engine/processors/broken_words.py` límir þau saman með BÍN sem dómar (mælieining á undan orði, „1,33 g af“, er ekki hálft orð): aðeins þegar brot sem er ekki orð verður að orði. Mælt 25.12.2026: um 91% nást, og 44 límingar í 375.000 orðum af heilum texta, flestar réttar. Fjöldinn er í `raw_api_data.mended_words`; upphaflegi textinn er óbreyttur á diski.
 - **Málsnúmer:** prentað númer víkur fyrir númerinu í skráarheiti þegar annað mál á það (213/2012 → 213/2013, 392/2015 → 392/2014); prentaða númerið er í `case_number_printed`. Endurupptökur (`reopened`, lykilorðið „Endurupptaka“) halda númeri málsins, svo sama númer getur átt tvo úrskurði.
 - **Dagsetning:** dagsetning skrárinnar gildir nema hún sé á undan því að málið barst og undirskriftin segi annað. Í 49 úrskurðum er ártalið rangt í frumritinu sjálfu (oftast fyrra ár í janúarúrskurðum); þar stendur dagsetningin óbreytt en `validation_errors` segir frá.
 - **Reifun** er ágreiningslínan úr haus og niðurstaðan; lykilorð eru tegund vátryggingar.
@@ -232,7 +236,18 @@ Sjö aðilar sem við eigum enga aðra heimild um (Tollstjóri, Ríkistollanefnd
 
 ### Dómar sem vikulega uppfærslan missti af — `import_island_missing.py` (25.12.2026)
 
-Vikulega uppfærslan les nýjustu síður island.is og hættir við fyrstu síðu sem hún þekkir. Úrskurður sem birtist seint með eldri dagsetningu verður því eftir: 442 frá Landsrétti og 337 frá héraðsdómstólunum. Listi urlausnir.is segir hverja vantar, en úrlausnin sjálf er sótt á island.is með sama auðkenni og vikulega uppfærslan notar, ein á tveggja sekúndna fresti og undir okkar eigin `User-Agent`. Úrlausn sem dómstóllinn hefur tekið af vefnum er **ekki** sótt annað; auðkenni þeirra (72 þann 25.12.2026) eru í `cache/island/gone.txt` og ekki er spurt um þær aftur nema skránni sé eytt. Inn fóru 433 frá Landsrétti og 325 frá héraðsdómstólunum. Auðkennið í gömlu slóðunum á heradsdomstolar.is og landsrettur.is er það sama og á island.is, án `g-`.
+Vikulega uppfærslan las áður nýjustu síður island.is og hætti við fyrstu síðu sem hún þekkti. Úrskurður sem birtist seint með eldri dagsetningu varð því eftir: 442 frá Landsrétti og 337 frá héraðsdómstólunum. Listi urlausnir.is segir hverja vantar, en úrlausnin sjálf er sótt á island.is með sama auðkenni og vikulega uppfærslan notar, ein á tveggja sekúndna fresti og undir okkar eigin `User-Agent`. Auðkenni úrlausna sem dómstóllinn hefur tekið af vefnum (72 þann 25.12.2026) eru í `cache/island/gone.txt` og ekki er spurt um þær aftur nema skránni sé eytt. Með `--days` er listi dómstólsins sjálfs lesinn; úrlausn sem er á honum en svarar 404 fer **ekki** í þá skrá, því island.is svarar öllu með 404 á meðan ný útgáfa vefsins fer upp. Inn fóru 433 frá Landsrétti og 325 frá héraðsdómstólunum. Auðkennið í gömlu slóðunum á heradsdomstolar.is og landsrettur.is er það sama og á island.is, án `g-`.
+
+**Þekkt gat (mælt 25.12.2026):** island.is setur stundum nýja úrlausn í máli undir auðkenni eldri úrlausnar. Uppfærslan þekkir auðkennið og sleppir henni. Af 860 úrlausnum Landsréttar síðustu 12 mánuði á þetta við um fimm: 341/2025 (8. október 2026), 241/2025 (17. september), 302/2026 (9. september), 164/2024 (25. júní) og 324/2024 (18. júní). Lagfæringin er í PR #4 (`is_new_ruling`) og er ekki komin hingað.
+
+### Dómar sem eru horfnir af island.is — `import_withdrawn_rulings.py` (25.12.2026)
+
+Af úrlausnunum 72 eru 39 til með texta hjá urlausnir.is, allar frá héraðsdómstólunum, og notandinn ákvað 25.12.2026 að sækja þær þangað. Inn fóru **34**. Hinar 33 (14 frá Landsrétti, 19 frá héraðsdómstólunum) eru þar aðeins á lista.
+
+- **Sleppt:** tvær prufufærslur („Bara prufa“), tveir dómar sem eru hér undir öðru auðkenni og eldri útgáfa S-69/2014. Dómstóllinn birtir stundum dóm aftur með afmáðum nöfnum og tekur eldri útgáfuna niður; þá er sú yngri látin gilda.
+- **Sami dómur eða nýr?** Sama málsnúmer og sami dagur, eða sama málsnúmer og nær sami texti, telst sami dómur, nema málið hafi verið dómtekið á öðrum degi. Mál sem er vísað heim getur fengið nær samhljóða dóm aftur (E-445/2024).
+- `external_id` er auðkennið á island.is, svo dómurinn kemur ekki inn tvisvar verði hann birtur aftur. `validation_errors` segir að hann sé ekki lengur birtur þar. Lykilorð, reifun og PDF vantar.
+- Textalag PDF-skjalsins slítur orð, tölur og ártöl („g egn“, „202 5“, „1. 238 . 76 0 krónur“) og týnir reitunum þar sem nöfn eru afmáð; `, ,` verður `, […],` eins og á island.is.
 
 ### Lagasafn
 

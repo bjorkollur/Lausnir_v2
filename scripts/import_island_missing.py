@@ -1,11 +1,12 @@
-"""Import rulings of Landsréttur and the district courts that the weekly update has passed by.
+"""Import the rulings of Landsréttur and the district courts that we do not have.
 
-The weekly update reads the newest pages of island.is and stops at the first page it knows, so a ruling published late
-under an older date stays out. urlausnir.is lists them: raw/urlausnir/{body}/listi.json (scripts/fetch_urlausnir.py)
-gives the address on island.is, and the ruling itself is fetched from there, with its parties, keywords and PDF, under
-the same identifier as the weekly update uses. Rerunning fetches nothing twice.
+With --days (the weekly update, scripts/update_all.py --new-only) the court's own list on island.is is read that many
+days back. The importers' --new-only stops at the first page it knows, and so passes by a ruling published late under
+an older date. Without --days the list is that of urlausnir.is, raw/urlausnir/{body}/listi.json, whatever the age
+(scripts/fetch_urlausnir.py). Either way the ruling itself is fetched from island.is, with its parties, keywords and
+PDF, under the same identifier as the importers use. Rerunning fetches nothing twice.
 
-    uv run --env-file .env python scripts/import_island_missing.py --source landsrettur --dry-run
+    uv run --env-file .env python scripts/import_island_missing.py --source landsrettur --days 366 --dry-run
     uv run --env-file .env python scripts/import_island_missing.py --source heradsdomstolar
 
 Answers are kept in cache/island/{id}.json. Afterwards: backfill_passages.py --source ..., then build_citations.py --all.
@@ -21,6 +22,7 @@ import os
 import re
 import sys
 from collections import Counter
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -34,10 +36,11 @@ import engine.database.connection as _db_conn
 from engine.config.sources import get_config
 from engine.database.connection import init_db
 from engine.database.models import Document, Source
+from engine.processors.http_utils import USER_AGENT
 
 log = logging.getLogger(__name__)
 
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; Lausnir/2.0; +https://lausnir.is)"}
+HEADERS = {"User-Agent": USER_AGENT}
 DELAY = 2.0
 PAUSES = (30, 60, 180)                 # seconds to wait when the server is busy
 BODIES = {"landsrettur": [3416], "heradsdomstolar": list(range(33306, 33314))}
@@ -79,10 +82,29 @@ def twin(new: tuple[str | None, str | None], here: list) -> Any | None:
     return next((d for d in here if d[0] == number and same_ruling(d[2], text)), None)
 
 
-async def fetch(client: Any, ids: list[str], cache: Path, *, delay: float = DELAY, pauses: tuple[float, ...] = PAUSES) -> dict[str, int]:
-    """One ruling at a time. One that has been taken down is skipped, a busy server is given time, a refusal stops the run."""
+async def listed(client: Any, fetch_page: Any, since: date, *, delay: float = DELAY) -> list[str]:
+    """The identifiers on the court's own list, newest first, back to `since`."""
+    ids: dict[str, None] = {}
+    page = 1
+    while True:
+        data = await fetch_page(client, page)
+        if page == 1 and not data["items"]:
+            raise RuntimeError("the court's list came back empty")
+        dates = [d[:10] for i in data["items"] if (d := i.get("verdictDate"))]
+        ids.update(dict.fromkeys(i["id"] for i in data["items"] if (i.get("verdictDate") or "9999")[:10] >= since.isoformat()))
+        if not data["items"] or page * 10 >= data["total"] or dates and min(dates) < since.isoformat():
+            return list(ids)
+        page += 1
+        await asyncio.sleep(delay)
+
+
+async def fetch(client: Any, ids: list[str], cache: Path, *, delay: float = DELAY, pauses: tuple[float, ...] = PAUSES, listed: bool = False) -> dict[str, int]:
+    """One ruling at a time. One that has been taken down is skipped, a busy server is given time, a refusal stops the run.
+
+    A ruling still on the court's own list (`listed`) is never put down as taken down: island.is answers 404 to
+    everything while a new version of the site is put up."""
     gone = cache / "gone.txt"                                  # delete it to ask for these again
-    known_gone = set(gone.read_text().split()) if gone.exists() else set()
+    known_gone = set(gone.read_text().split()) if gone.exists() and not listed else set()
     todo = [i for i in ids if i not in known_gone and not (cache / f"{i}.json").exists()]
     done = {"fetched": 0, "gone": 0}
     if not todo:
@@ -102,10 +124,11 @@ async def fetch(client: Any, ids: list[str], cache: Path, *, delay: float = DELA
             await asyncio.sleep(pause)
             r = await client.get(url)
         if r.status_code == 404:
-            log.info("%s is no longer on island.is", ident)
+            log.log(logging.WARNING if listed else logging.INFO, "%s is %s", ident, "listed but not found; next run asks again" if listed else "no longer on island.is")
             done["gone"] += 1
-            with gone.open("a", encoding="utf-8") as f:
-                f.write(f"{ident}\n")
+            if not listed:
+                with gone.open("a", encoding="utf-8") as f:
+                    f.write(f"{ident}\n")
             continue
         if r.status_code != 200:
             raise RuntimeError(f"island.is answered {r.status_code} for {ident}")
@@ -119,18 +142,22 @@ async def fetch(client: Any, ids: list[str], cache: Path, *, delay: float = DELA
     return done
 
 
-async def run(source: str, *, dry_run: bool) -> None:
+async def run(source: str, *, dry_run: bool, days: int | None = None) -> None:
     importer = importlib.import_module(f"scripts.import_{source}")
     config, cache = get_config(source), _data_dir() / "cache" / "island"
     async with _db_conn.AsyncSessionLocal() as session:
         source_id = (await session.execute(select(Source.id).where(Source.short_name == source))).scalar_one()
         known = dict((await session.execute(select(Document.external_id, Document.verdict_filename).where(Document.source_id == source_id))).all())
-    rows = [r for b in BODIES[source] if (p := _data_dir() / "raw/urlausnir" / str(b) / "listi.json").exists()
-            for r in json.loads(p.read_text(encoding="utf-8"))["listi"]]
-    ids = wanted(rows, set(known))
-    log.info("%s: %d listed, %d not here", source, len(rows), len(ids))
     async with httpx.AsyncClient(headers=HEADERS, timeout=60.0) as client:
-        log.info("%s", await fetch(client, ids, cache))
+        if days:
+            every = await listed(client, importer._fetch_list_page, date.today() - timedelta(days=days))
+            ids = [i for i in every if i not in known]
+        else:
+            every = [r for b in BODIES[source] if (p := _data_dir() / "raw/urlausnir" / str(b) / "listi.json").exists()
+                     for r in json.loads(p.read_text(encoding="utf-8"))["listi"]]
+            ids = wanted(every, set(known))
+        log.info("%s: %d listed, %d not here", source, len(every), len(ids))
+        log.info("%s", await fetch(client, ids, cache, listed=bool(days)))
     taken, count = {v for v in known.values() if v}, Counter()
     for ident in ids:
         if not (path := cache / f"{ident}.json").exists():
@@ -160,12 +187,13 @@ async def run(source: str, *, dry_run: bool) -> None:
 async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", choices=sorted(BODIES), required=True)
+    ap.add_argument("--days", type=int, help="read the court's own list this many days back, instead of the list of urlausnir.is")
     ap.add_argument("--dry-run", action="store_true", help="fetch and read, but write nothing to the database")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     await init_db()
-    await run(args.source, dry_run=args.dry_run)
+    await run(args.source, dry_run=args.dry_run, days=args.days)
 
 
 if __name__ == "__main__":
