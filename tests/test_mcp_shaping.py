@@ -142,3 +142,8 @@ def test_compact_passage_output_is_json_serialisable():
          "anchor": None, "text": "t"}
     out = compact_passage(p)
     json.dumps(out)
+
+
+def test_compact_search_result_says_when_the_hit_is_the_case_searched_for():
+    assert compact_search_result({"id": "x", "case_match": True})["case_match"] is True
+    assert "case_match" not in compact_search_result({"id": "x", "case_match": False})

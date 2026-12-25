@@ -41,7 +41,7 @@ Vörnin er `plan_cache_mode = force_custom_plan`, sett í `connect_args` í `eng
 Mældu leitarhraðann eftir hvern stóran innflutning; áætlun sem var góð getur snúist við án þess að kóðinn breytist.
 
 ### Orðrétt leit án afmörkunar er á mörkum tímamarka
-`mode=exact` á málsnúmeri án `scope` („L-7/2011“) les um 32.000 skjöl (öll sem hafa orðin „L“, „7“ og „2011“), þar af 6.500 Evrópudóma, og tekur um 10 sek. á setningu þegar vélin er upptekin; mörkin eru `REGEX_TIMEOUT_MS` = 10 sek. Með `scope` tekur sama leit innan við 0,1 sek.
+`mode=exact` á málsnúmeri án `scope` („L-7/2011“) les um 32.000 skjöl (öll sem hafa orðin „L“, „7“ og „2011“), þar af 6.500 Evrópudóma, og tekur um 10 sek. á setningu þegar vélin er upptekin; mörkin eru `REGEX_TIMEOUT_MS` = 10 sek. Með `scope` tekur sama leit innan við 0,1 sek. Venjuleg leit (`mode=keyword`) flettir málsnúmerum upp beint á innan við 0,5 sek. í nær öllum tilvikum; notaðu hana.
 
 ### `validation_errors` geymir tvenns konar „ekkert"
 19.554 raðir hafa JSON-gildið `null` (skalar) og 25.546 hafa raunverulegan fylkjalista. SQL sem gerir ráð fyrir fylki springur:

@@ -353,7 +353,7 @@ def test_search_projections_exclude_cites_from_has_appeal_links():
     """Both result projections: a cited (or citing) document, or a regulation with
     amendments, is not thereby 'tengt' — has_appeal_links counts the appeal
     relations and nothing else."""
-    for fn in (q.search_documents, passage_search.search_by_passages):
+    for fn in (q._page_rows, passage_search.search_by_passages):
         src = " ".join(inspect.getsource(fn).split())
         start = src.index("EXISTS (SELECT 1 FROM document_links dl")
         clause = src[start:src.index("AS has_appeal_links", start)]

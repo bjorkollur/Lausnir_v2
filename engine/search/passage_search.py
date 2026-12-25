@@ -332,8 +332,10 @@ async def search_by_passages(
     session: AsyncSession, *, tsq_fn: str, tsq_param: str, where: list[str], params: dict[str, Any],
     sort: str, page: int, page_size: int, section_kinds: list[str] | None,
     or_tsq_param: str | None = None, relax_params: tuple[str, str | None] | None = None,
-    strict_total: int | None = None,
+    strict_total: int | None = None, window: tuple[int, int] | None = None,
 ):
+    """One page of passage hits. ``window`` (limit, offset) replaces the page's own when
+    the caller puts rows of its own in front (a case named in the search)."""
     from engine.search.queries import DATE_PRECISION_SQL, SearchResults, _citation  # local import (cycle)
 
     tsq = f"{tsq_fn}('simple', :{tsq_param})"
@@ -416,6 +418,7 @@ async def search_by_passages(
     # 'colocated' rows (exact same-passage match) highlight against tsq; OR-fallback
     # rows highlight against or_tsq (the only lexemes actually present in that
     # passage) — but 'colocated' itself is internal and never exposed in results.
+    limit, offset = window or (page_size, (page - 1) * page_size)
     snippet_query = f"CASE WHEN h.colocated THEN {tsq} ELSE {or_tsq} END" if or_tsq is not None else tsq
     rows = (await session.execute(text(f"""
         WITH {ctes}
@@ -447,7 +450,7 @@ async def search_by_passages(
         JOIN passages bp ON bp.id = h.best_passage_id
         ORDER BY {order_sql(sort)}
         LIMIT :limit OFFSET :offset
-    """), {**p, "limit": page_size, "offset": (page - 1) * page_size})).mappings().all()
+    """), {**p, "limit": limit, "offset": offset})).mappings().all()
 
     results = []
     for r in rows:
@@ -469,7 +472,7 @@ async def search_by_passages(
             "anchor": passage_anchor(r["layer"], r["para_from"], r["para_to"], r["section_path"], r["ordinal"],
                                      page_from=r["page_from"], page_to=r["page_to"]),
             "section_kind": r["section_kind"], "layer": r["layer"], "match_count": r["match_count"],
-            "match_tier": r["tier"],
+            "match_tier": r["tier"], "case_match": False,
             # statutes and regulations only; NULL elsewhere
             "in_force": r.get("in_force"), "text_status": r.get("text_status"),
         })
