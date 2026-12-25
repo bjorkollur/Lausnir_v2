@@ -92,6 +92,10 @@ class Document(Base):
     # malskotsbeidnir only — did Hæstiréttur grant leave to appeal?
     # 'veitt' | 'hafnað' | NULL (no outcome stated, or not this source)
     appeal_outcome: Mapped[str | None] = mapped_column(Text)
+    # malskotsbeidnir only — case number of the Hæstiréttur appeal the granted leave
+    # led to ("51/2025"), read from island.is/s/haestirettur/afryjud-mal while the
+    # case is pending (scripts/sync_pending_hrd_cases.py). NULL otherwise.
+    hrd_case_number: Mapped[str | None] = mapped_column(Text)
 
     # lagasafn + reglugerdir only (alembic 0006). Repealed acts are kept with
     # in_force = false. text_status: 'unamended' | 'consolidated' | 'pending' |
