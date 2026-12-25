@@ -96,7 +96,7 @@ _DEDICATED_SCRIPTS: dict[str, str] = {
     "mde":                    "import_mde.py",
     # Fetch, import and link in one; www.althingi.is is asked once per 5 s.
     "logskyringargogn":       "sync_althingi.py",
-    # Older rulings of the nefndir.is committees; see _BY_NAME_ONLY.
+    # Older rulings of three committees; see _BY_NAME_ONLY.
     "urlausnir":              "sync_urlausnir.py",
 }
 

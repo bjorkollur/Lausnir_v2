@@ -174,18 +174,24 @@ Sérkenni raðanna: `external_id = domasafn-409-<id>`, `volume` = ártal bindis,
 
 ### Eldri úrskurðir nefnda frá urlausnir.is — `import_urlausnir.py` (25.12.2026)
 
-Úrskurðarnefnd í vátryggingamálum 1999–2016 og úrskurðarnefnd um viðskipti við fjármálafyrirtæki 2001–2016 koma frá urlausnir.is, yngri mál af nefndir.is (`import_nefndir.py`). **Mörkin eru ártal málsnúmersins** (`BODIES`), svo heimildirnar tvær geta aldrei átt sama málið. Keyrt handvirkt:
+Úrskurðarnefnd í vátryggingamálum 1999–2016 og úrskurðarnefnd um viðskipti við fjármálafyrirtæki 2001–2016 koma frá urlausnir.is, yngri mál af nefndir.is (`import_nefndir.py`). Þaðan koma líka álit kærunefndar lausafjár- og þjónustukaupa 2006–2019 (sjá neðar); yngri mál koma af vef arftakans (`import_kaeruna_voruthjonusta.py`). **Mörkin eru ártal málsnúmersins** (`BODIES`), svo tvær heimildir geta aldrei átt sama málið. Keyrt handvirkt:
 
 ```
 uv run --env-file .env python scripts/update_all.py --only urlausnir
 ```
 
-`sync_urlausnir.py` sækir skrá hvorrar nefndar og þá texta sem vantar á diskinn (2 sek. á milli beiðna), flytur inn, og `update_all.py` uppfærir leitina á eftir. Lásinn `raw/urlausnir/.lock` hindrar að tvær sóknir gangi í einu. Ný nefnd bætist við með einni línu í `BODIES` og eigin lestri á haus ef snið hennar er annað.
+`sync_urlausnir.py` sækir skrá hverrar nefndar og þá texta sem vantar á diskinn (2 sek. á milli beiðna), flytur inn, og `update_all.py` uppfærir leitina á eftir. Lásinn `raw/urlausnir/.lock` hindrar að tvær sóknir gangi í einu. Ný nefnd bætist við með einni línu í `BODIES` og eigin lestri á haus ef snið hennar er annað.
 
 - **Slitin orð:** um 47.000 orð í textunum voru slitin af PDF-lesaranum („va nrækslu“, „199 9“). `engine/processors/broken_words.py` límir þau saman með BÍN sem dómara: aðeins þegar brot sem er ekki orð verður að orði. Mælt 25.12.2026: um 91% nást, og 44 límingar í 375.000 orðum af heilum texta, flestar réttar. Fjöldinn er í `raw_api_data.mended_words`; upphaflegi textinn er óbreyttur á diski.
 - **Málsnúmer:** prentað númer víkur fyrir númerinu í skráarheiti þegar annað mál á það (213/2012 → 213/2013, 392/2015 → 392/2014); prentaða númerið er í `case_number_printed`. Endurupptökur (`reopened`, lykilorðið „Endurupptaka“) halda númeri málsins, svo sama númer getur átt tvo úrskurði.
 - **Dagsetning:** dagsetning skrárinnar gildir nema hún sé á undan því að málið barst og undirskriftin segi annað. Í 49 úrskurðum er ártalið rangt í frumritinu sjálfu (oftast fyrra ár í janúarúrskurðum); þar stendur dagsetningin óbreytt en `validation_errors` segir frá.
 - **Reifun** er ágreiningslínan úr haus og niðurstaðan; lykilorð eru tegund vátryggingar.
+
+**Kærunefnd lausafjár- og þjónustukaupa** (1.145 álit, 2006–2019) varð kærunefnd vöru- og þjónustukaupa í ársbyrjun 2020 og er því undir `kaeruna_voruthjonusta` (KVÞ.), með tegundina „Álit“ og forskeytið „M-“ eins og nefndin skrifaði það: „KVÞ. M-46/2011 9. nóvember 2011 – Álit“.
+
+- **Sama álit undir tveimur númerum:** níu sinnum birti nefndin sama skjalið aftur undir röngu númeri (2/2015 líka sem 1/2015). `published_twice` sleppir þeim: álitið ber sjálft númer annars máls sem er á skrá sama dag. Álitin sem áttu að vera undir þeim númerum (70/2012, 1/2015, 85/2017, 57/2018, 37/2018, 45/2018, 80/2018, 99/2018 og 25/2019) eru því ekki til á urlausnir.is.
+- **Málsnúmer:** skráin er rétt og prentið með rangt ártal, nema þegar skráin á tvö álit undir sama númeri eða skráarheitið styður prentið (6/2008 → 6/2009, 84/2018 → 84/2017).
+- **Reifun** er það sem beðið var um (I. kafli) og álitsorðið, orðrétt. Kafla sem inniheldur kennitölu er sleppt í reifun.
 
 ### Lagasafn
 

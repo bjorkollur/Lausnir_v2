@@ -302,7 +302,7 @@ _SOURCES: list[SourceConfig] = [
         has_lower_court=False,
         parse_parties="none",
         verdict_type_default="Úrskurður",
-        verdict_types_allowed=["Úrskurður"],
+        verdict_types_allowed=["Úrskurður", "Álit"],  # Álit: kærunefnd lausafjár- og þjónustukaupa, til 2019
         case_number_prefix="",
         h1_use_display_name=True,
     ),

@@ -112,7 +112,7 @@ API: `https://www.stjornarradid.is/gogn/urskurdir-og-alit-/`
 | `fjolmidlanefnd` | Fjölmiðlanefnd | FMN. | 1 | none | 83 | 2012–2026 | WP REST cat=6; summary=HTML, body_text=PDF; 2/81 án PDF (7/2016 404, 1/2018 skannað) |
 | `fjarskiptastofa` | Fjarskiptastofa | FST. / PFS. | 1 | defendants | 731 | 1999–2026 | Blazor/Playwright scrape; FST. ≥2021-07-01, PFS. eldra; ÚRSK-PDF via Docling OCR (Tesseract/isl) |
 | `samgongustofa` | Samgöngustofa | SGS. | 1 | none | 539 | 2015–2026 | Contentful rich-text síða; PDF-tenglar úr assets.ctfassets.net; dagsetning neðst í PDF |
-| `kaeruna_voruthjonusta` | Kærunefnd vöru- og þjónustukaupa | KVÞ. | 1 | none | 617 | 2020–2026 | POST /dashboard/odr/rulings — opið API án auðkenningar; keywords úr subject; dagsetning úr PDF |
+| `kaeruna_voruthjonusta` | Kærunefnd vöru- og þjónustukaupa | KVÞ. | 1 | none | 1.781 | 2006–2026 | Álit kærunefndar lausafjár- og þjónustukaupa (forverans) til og með 2019 (1.145, „M-46/2011“) frá urlausnir.is: `import_urlausnir.py`. Úrskurðir frá 2020: POST /dashboard/odr/rulings — opið API án auðkenningar; keywords úr subject; dagsetning úr PDF |
 | `urskurdarnefnd_logmanna` | Úrskurðarnefnd lögmanna | ÚLM. | 1 | gegn | 453 | 2006–2025 | HTML scrape; reifun milli ÚRSKURÐUR: og Málsatvik; aðilar nafnlægar (A, B lögmanni) |
 | `uua` | Úrskurðarnefnd umhverfis- og auðlindamála | UUA. | 2 | none | 3.012 | 1998–2026 | HTML scrape; ein listing síða með öllum tenglum; keyword=staðarheiti úr H1; áður: úrskurðarnefnd skipulags- og byggingarmála |
 | `enf` | Eftirlitsnefnd fasteignasala | ENF. | 1 | none | 128 | 2012–2026 | PDF-only; 3 tegundir: Álit (88), Ákvörðun (11), Umburðarbréf (26 skannað→Docling) |

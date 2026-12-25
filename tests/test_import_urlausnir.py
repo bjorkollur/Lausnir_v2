@@ -212,3 +212,124 @@ def test_corrected_number_and_impossible_date_are_on_record():
                             source_id=uuid.uuid4(), config=get_config("urnefnd_vatrygg"))
     assert doc.case_number == "213/2009" and doc.raw_api_data["case_number_printed"] == "213/2012"
     assert any(e["field"] == "document_date" and "málskot" in e["message"] for e in doc.validation_errors)
+
+
+# ── Opinions of the consumer complaints committee ─────────────────────────────
+
+_KVTH = "kaeruna_voruthjonusta"
+
+
+def _opinion(heading="M-46/2011. Álit 9. nóvember 2011", sentence="M-46/2011", subject=None, operative="Kröfum álitsbeiðanda, X, er hafnað. "):
+    subject = subject or """ Hinn 20. apríl sl. bað X , hér eftir nefnd álitsbeiðandi, um álit kærunefndar lausafjár - og
+þjónustukaupa vegna galla sem hún segir hafa verið á lampa sem hún keypti af Y, hinn 20. júní 2010.
+Álitsbeiðandi krefst þess að kaupunum verði rift. """
+    return f""" 1
+{heading}
+
+Álit kærunefndar lausafjár- og þjónustukaupa
+ Hinn 9. nóvember 2011 gaf kærunefnd lausafjár - og þjónustukaupa svohljóðandi álit í
+málinu nr. {sentence}:
+I
+Álitaefni og kröfugerð
+{subject}
+
+II
+Málsmeðferð kærunefndarinnar
+{_FILLER}
+ 2
+VI
+Álitsorð
+{operative}
+
+
+_____________________________________
+Jóna Jónsdóttir
+formaður
+
+______________________________                 ______________________________
+             Jón J.K. Jónsson             Anna Önnudóttir
+"""
+
+
+def _opinion_row(number, day="2011-11-09", file=None, **more):
+    return {"merkimidi_id": more.pop("ident", 1), "dagsetning": day, "malsnr": [number], "tegund": "álit",
+            "vefid2": f"Kærunefndlausafjárogþjónustukaupa-{file or 1257}",
+            "pdf_slod": f"https://example.is/{file}.pdf" if file else "https://example.is/getfile.aspx?itemid=1257", **more}
+
+
+def test_opinion_number_is_the_listed_one_when_only_the_print_is_wrong():
+    row = _opinion_row("32/2014", file="%c3%81lit%20032-2014")
+    assert iu.opinion_number(row, [row], _opinion("M-32/2013 Álit", "M-32/2013")) == ("M-32/2014", "32/2013")
+
+
+def test_opinion_number_is_the_listed_one_when_the_print_disagrees_with_itself():
+    row = _opinion_row("95/2011")
+    assert iu.opinion_number(row, [row], _opinion("M-95/2011. Álit", "M-95/2012")) == ("M-95/2011", None)
+
+
+def test_opinion_number_is_the_printed_one_when_two_rulings_are_listed_under_one():
+    row, other = _opinion_row("6/2008"), _opinion_row("6/2008", ident=2)
+    assert iu.opinion_number(row, [row, other], _opinion("M-6/2009. Álit", "6/2009")) == ("M-6/2009", None)
+    assert iu.opinion_number(other, [row, other], _opinion("M-6/2008 Álit", "M-6/2008")) == ("M-6/2008", None)
+
+
+def test_opinion_number_is_the_printed_one_when_the_file_is_named_so_too():
+    row = _opinion_row("84/2018", file="%c3%81lit%20084-2017")
+    assert iu.opinion_number(row, [row], _opinion("M-84/2017. Álit", "M-84/2017")) == ("M-84/2017", None)
+
+
+def test_opinion_number_with_a_letter():
+    row = _opinion_row("97a/2016")
+    assert iu.opinion_number(row, [row], _opinion("M-97a/2016. Álit", "M-97a/2016")) == ("M-97a/2016", None)
+
+
+def test_the_same_opinion_published_under_two_numbers_is_taken_once():
+    right, wrong = _opinion_row("2/2015", ident=1), _opinion_row("1/2015", ident=2)
+    year_typo, older = _opinion_row("5/2015", ident=3), _opinion_row("5/2014", "2014-10-02", ident=4)
+    texts = {1: _opinion("M-2/2015 Álit", "M-2/2015"), 2: _opinion("M-2/2015 Álit", "M-2/2015"),
+             3: _opinion("M-5/2014 Álit", "M-5/2014"), 4: _opinion("M-5/2014 Álit", "M-5/2014")}
+    rows = [right, wrong, year_typo, older]
+    assert iu.published_twice(rows, texts) == {2}
+
+
+def test_opinion_document():
+    doc = _doc(_opinion(), _opinion_row("46/2011"), _KVTH)
+    assert (doc.case_number, doc.document_date, doc.verdict_type, doc.court) == ("M-46/2011", date(2011, 11, 9), "Álit", "KVÞ.")
+    assert doc.body_text.startswith("M-46/2011. Álit 9. nóvember 2011\n")
+    assert "gaf kærunefnd lausafjár- og þjónustukaupa svohljóðandi" in doc.body_text
+    assert "___" not in doc.body_text and "Anna Önnudóttir" in doc.body_text
+    assert doc.summary == ("Vegna galla sem hún segir hafa verið á lampa sem hún keypti af Y, hinn 20. júní 2010. Álitsbeiðandi "
+                           "krefst þess að kaupunum verði rift. Álitsorð: Kröfum álitsbeiðanda, X, er hafnað.")
+    assert doc.keywords is None and [e["field"] for e in doc.validation_errors] == ["keywords"]
+
+
+def test_opinion_in_a_reopened_case():
+    doc = _doc(_opinion("M-46/2011 Álit 9. nóvember 2011 – Endurupptaka á M-4/2010"), _opinion_row("46/2011"), _KVTH)
+    assert doc.keywords == ["Endurupptaka"] and doc.raw_api_data["reopened"] is True
+
+
+def test_opinion_summary_without_the_usual_opening_or_operative_part():
+    text = _opinion(subject="Hinn 3. maí 2011 barst nefndinni erindi X. Deilt er um reikning.").replace("Álitsorð", "Annað")
+    assert iu.opinion_summary(iu.ruling_text(text, _KVTH)[0]) == "Hinn 3. maí 2011 barst nefndinni erindi X. Deilt er um reikning."
+
+
+def test_opinion_summary_is_cut_at_a_sentence():
+    text = _opinion(subject="Hinn 3. maí 2011 barst erindi X. " + "Kaupandi segir vöruna ekki standast lýsingu seljanda. " * 30)
+    subject = iu.opinion_summary(iu.ruling_text(text, _KVTH)[0]).partition(" Álitsorð:")[0]
+    assert len(subject) <= 600 and subject.endswith("lýsingu seljanda.")
+
+
+def test_opinion_summary_never_carries_an_identity_number():
+    text = _opinion(subject="Hinn 3. maí 2011 barst erindi Jónu Jónsdóttur, kt. 010101 -0000, Aðalgötu 1. Deilt er um reikning.")
+    assert iu.opinion_summary(iu.ruling_text(text, _KVTH)[0]) == "Álitsorð: Kröfum álitsbeiðanda, X, er hafnað."
+
+
+def test_a_signature_with_the_chair_on_the_same_line_ends_the_operative_part():
+    text = _opinion().replace("Jóna Jónsdóttir\nformaður", "Jóna Jónsdóttir formaður")
+    assert iu.opinion_summary(iu.ruling_text(text, _KVTH)[0]).endswith("Kröfum álitsbeiðanda, X, er hafnað.")
+
+
+@pytest.mark.parametrize("printed", ["lau safjár - og þjónustukaupa", "lausafjár -og þjónustu kaupa", "la usafjár- og\nþjónustukaupa"])
+def test_the_committees_own_name_is_made_whole(printed):
+    text = iu.ruling_text(_opinion().replace("lausafjár - og\nþjónustukaupa", printed), _KVTH)[0]
+    assert "um álit kærunefndar lausafjár- og þjónustukaupa vegna" in " ".join(text.split())
