@@ -10,6 +10,9 @@ Usage:
     uv run python scripts/update_all.py --new-only         # only new docs (fast)
     uv run python scripts/update_all.py --only haestirettur landsrettur
     uv run python scripts/update_all.py --skip logfraediritgerdir
+
+urlausnir.is is left out of every run that does not name it:
+    uv run --env-file .env python scripts/update_all.py --only urlausnir
 """
 from __future__ import annotations
 
@@ -93,7 +96,13 @@ _DEDICATED_SCRIPTS: dict[str, str] = {
     "mde":                    "import_mde.py",
     # Fetch, import and link in one; www.althingi.is is asked once per 5 s.
     "logskyringargogn":       "sync_althingi.py",
+    # Older rulings of the nefndir.is committees; see _BY_NAME_ONLY.
+    "urlausnir":              "sync_urlausnir.py",
 }
+
+# Run only when named with --only: these are finished collections that another importer carries on,
+# so the regular update has nothing to fetch there (decision of 25.12.2026).
+_BY_NAME_ONLY: set[str] = {"urlausnir"}
 
 def _stjornarradid_sources() -> list[str]:
     """Return all short_names with stjornarradid_source=True in config."""
@@ -138,6 +147,8 @@ def run_all(
 
     def _should_run(name: str) -> bool:
         if only and name not in only:
+            return False
+        if name in _BY_NAME_ONLY and not only:
             return False
         if skip and name in skip:
             return False

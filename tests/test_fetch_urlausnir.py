@@ -60,3 +60,34 @@ def test_the_key_reaches_neither_log_nor_error(monkeypatch, caplog):
         _api(monkeypatch, handler).get("urlausnartexti/1", with_key=True)
     assert caplog.records and KEY not in caplog.text and KEY not in str(e.value)
     assert e.value.__cause__ is None and e.value.__context__ is None
+
+
+def test_only_one_fetch_at_a_time(tmp_path):
+    with fu.only_one(tmp_path):
+        with pytest.raises(SystemExit, match="already"):
+            with fu.only_one(tmp_path):
+                pass
+    with fu.only_one(tmp_path):          # free again
+        pass
+
+
+def test_sync_fetches_only_what_is_missing_from_before_2017(monkeypatch, tmp_path):
+    from scripts import sync_urlausnir as su
+
+    def row(ident, number):
+        no, year = number.split("/")
+        return {"merkimidi_id": ident, "dagsetning": f"{year}-05-05", "malsnr": [number], "vefid2": f"Nefnd-{year}-{int(no):03d}"}
+
+    lists = {7611: [row(1, "4/1999"), row(2, "5/1999"), row(3, "1/2017")], 51563: [row(4, "8/2001"), row(5, "2/2020")]}
+    (tmp_path / "7611").mkdir()
+    (tmp_path / "7611/1.json").write_text("{}")
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.path.replace(KEY, "KEY"))
+        listed = [rows for body, rows in lists.items() if f"urlausnalisti/{body}/" in request.url.path]
+        return httpx.Response(200, json={"listi": listed[0]}) if listed else _text("Mál nr. 5/1999")
+
+    su.fetch(_api(monkeypatch, handler), tmp_path)
+    assert sorted(asked) == ["/api/urlausnalisti/51563/", "/api/urlausnalisti/7611/",
+                             "/api/urlausnartexti/2/key/KEY", "/api/urlausnartexti/4/key/KEY"]

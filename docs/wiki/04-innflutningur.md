@@ -57,11 +57,14 @@ uv run python scripts/update_all.py                 # fullur endurinnflutningur
 uv run python scripts/update_all.py --new-only      # aðeins ný skjöl (hratt)
 uv run python scripts/update_all.py --only haestirettur landsrettur
 uv run python scripts/update_all.py --skip logfraediritgerdir
+uv run --env-file .env python scripts/update_all.py --only urlausnir   # aðeins handvirkt, sjá neðar
 ```
 
 Keyrir hverja heimild í röð, loggar í `$DATA_DIR/logs/update/{heimild}.log` (var `/tmp/lausnir_update/` til 01.10.2026, sem hreinsaðist við endurræsingu). Á eftir heimildunum koma fjögur eftirvinnsluskref: `case_type_refresh` (3), `fts_refresh` (4), `passages_refresh` (5) og tilvitnanir (6 — `citations_refresh` + `citations_relink`). `--skip` tekur líka við `case_type`, `fts`, `passages` og `citations` til að sleppa þeim.
 
 **`--new-only`** virkar aðeins fyrir heimildir í `_NEW_ONLY_CAPABLE` (19 heimildir). Þær styðja allar að hætta um leið og þekkt skjal finnst — t.d. `umbodsmadur` byrjar á `max(id)+1` og hættir eftir 50 samfelld 404, `fjolmidlanefnd` les WP REST í dagsetningarröð og hættir við fyrsta þekkta færslu. Stjornarradid-heimildir sleppa þekktum skjölum sjálfgefið.
+
+**Aðeins þegar beðið er um það:** heimildir í `_BY_NAME_ONLY` (nú `urlausnir`) keyra aldrei í heildarkeyrslu, hvorki fullri né `--new-only`, heldur eingöngu þegar þær eru nefndar með `--only` (ákvörðun notanda 25.12.2026).
 
 ## Checkpoints
 
@@ -168,6 +171,21 @@ backfill_cited_provisions.py --source haestirettur --missing-only ; … felagsdo
 Klippingin er í `engine/processors/domasafn.py` (hrein föll, prófuð): blaðsíðutöl → úrlausnir → haus, meginmál og dómur undirréttar. Úrlausn sem klippist ekki hreint er **ekki** flutt inn heldur skráð í `cache/domasafn/skipped-*.json`. Þar eru nú sex: þær eiga engan eigin texta í bindinu, aðeins neðanmálsgrein um samhljóða dóm (1927 bls. 508 og 1928 bls. 800).
 
 Sérkenni raðanna: `external_id = domasafn-409-<id>`, `volume` = ártal bindis, `page_start`/`page_end`, `page_offsets` fyrir **bæði** lögin (`"layer": "lower_body"` á færslum undirréttardómsins) og `raw_api_data.scan` = bindi og síður. `case_numbers` geymir öll númer sameinaðra mála; `case_number` er það sem fyrst er prentað. `case_type` er lesið úr prentinu, því island.is flokkar þessa dóma ekki.
+
+### Eldri úrskurðir nefnda frá urlausnir.is — `import_urlausnir.py` (25.12.2026)
+
+Úrskurðarnefnd í vátryggingamálum 1999–2016 og úrskurðarnefnd um viðskipti við fjármálafyrirtæki 2001–2016 koma frá urlausnir.is, yngri mál af nefndir.is (`import_nefndir.py`). **Mörkin eru ártal málsnúmersins** (`BODIES`), svo heimildirnar tvær geta aldrei átt sama málið. Keyrt handvirkt:
+
+```
+uv run --env-file .env python scripts/update_all.py --only urlausnir
+```
+
+`sync_urlausnir.py` sækir skrá hvorrar nefndar og þá texta sem vantar á diskinn (2 sek. á milli beiðna), flytur inn, og `update_all.py` uppfærir leitina á eftir. Lásinn `raw/urlausnir/.lock` hindrar að tvær sóknir gangi í einu. Ný nefnd bætist við með einni línu í `BODIES` og eigin lestri á haus ef snið hennar er annað.
+
+- **Slitin orð:** um 47.000 orð í textunum voru slitin af PDF-lesaranum („va nrækslu“, „199 9“). `engine/processors/broken_words.py` límir þau saman með BÍN sem dómara: aðeins þegar brot sem er ekki orð verður að orði. Mælt 25.12.2026: um 91% nást, og 44 límingar í 375.000 orðum af heilum texta, flestar réttar. Fjöldinn er í `raw_api_data.mended_words`; upphaflegi textinn er óbreyttur á diski.
+- **Málsnúmer:** prentað númer víkur fyrir númerinu í skráarheiti þegar annað mál á það (213/2012 → 213/2013, 392/2015 → 392/2014); prentaða númerið er í `case_number_printed`. Endurupptökur (`reopened`, lykilorðið „Endurupptaka“) halda númeri málsins, svo sama númer getur átt tvo úrskurði.
+- **Dagsetning:** dagsetning skrárinnar gildir nema hún sé á undan því að málið barst og undirskriftin segi annað. Í 49 úrskurðum er ártalið rangt í frumritinu sjálfu (oftast fyrra ár í janúarúrskurðum); þar stendur dagsetningin óbreytt en `validation_errors` segir frá.
+- **Reifun** er ágreiningslínan úr haus og niðurstaðan; lykilorð eru tegund vátryggingar.
 
 ### Lagasafn
 

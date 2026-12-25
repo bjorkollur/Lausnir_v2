@@ -12,6 +12,10 @@ when rulings are added. This script splits each file into rulings:
 - fjármál: every ruling starts with "Ár 2025, fimmtudaginn 5. mars, er fundur
   haldinn …" followed by "Fyrir er tekið mál nr. 1/2025:".
 
+A heading the patterns do not know leaves its ruling inside the one before, unseen: compare
+the case numbers with the numbering of the year when a file has been imported.
+Rulings before 2017 come from urlausnir.is (import_urlausnir.py); this script never has any.
+
 Parties are anonymised in the source (M, V, F), so no party fields are set.
 ``external_id`` is "{file year}:{case number}" (+ "#2" for a repeated heading
 in the same file), so a later, renamed edition of a year's file updates the
@@ -73,10 +77,12 @@ _SUMMARY_LINK_RX = re.compile(r'href="([^"]*samantekt[^"]*\.pdf)"', re.I)
 _FILE_YEAR_RX = re.compile(r"urskurda-(\d{4})", re.I)
 
 # vátryggingamál
-_VAT_HEAD_RX = re.compile(r"^[ \t]*Mál[ \t]+nr\.?[ \t]*(\d{1,4})[ \t]*/[ \t]*(\d{4})[ \t]*\.?[ \t]*$", re.M)
+# Also 'Mál nr. 200//2020', 'Mál nr. /2018' and 'Mál nr. 37/2017 - ENDANLEGUR ÚRSKURÐUR'.
+VAT_HEAD_RX = re.compile(r"^[ \t]*Mál[ \t]+nr\.?[ \t]*(\d{1,4})?[ \t]*/+[ \t]*(\d{4})[ \t]*\.?"
+                         r"(?:[ \t]*[-–][ \t]*([^\n]{3,60}?))?[ \t]*$", re.M)
 _REYKJAVIK_RX = re.compile(
-    # tolerates the source's typos: 'Reykjavik', '25 júní 2019', '8. maí. 2018'
-    r"Reykjav[íi]k,?\s*(\d{1,2})\.?\s*(?:(\d{1,2})\.?\s*(\d{4})|(" + _MONTH_ALT + r")\.?\s+(\d{4}))", re.I)
+    # tolerates the source's typos: 'Reykjavik', 'Reykjavík. 7.2.2017', '25 júní 2019', '8. maí. 2018'
+    r"Reykjav[íi]k\s?[,.]?\s*(\d{1,2})\.?\s*(?:(\d{1,2})\.?\s*(\d{4})|(" + _MONTH_ALT + r")\.?\s+(\d{4}))", re.I)
 # Usually a line of its own, sometimes the tail of the keyword line ('Sönnun. Gögn.').
 _GOGN_RX = re.compile(r"(?:^|(?<=\s))Gögn\.?[ \t]*$", re.M)
 _NIDURSTADA_RX = re.compile(r"^[ \t]*Niðurstaða\.?[ \t]*$", re.M)
@@ -86,9 +92,11 @@ _HEADER_LINE_RX = re.compile(
 _INSURANCE_RX = re.compile(r"^Heiti\s+vátryggingar\s*:\s*(.+?)\.?\s*$", re.M | re.I)
 
 # fjármál
-_FJA_HEAD_RX = re.compile(
-    r"^[ \t]*Ár[ \t]+(\d{4}),?[ \t]+(?:\w+daginn,?[ \t]+)?(\d{1,2})\.[ \t]*(" + _MONTH_ALT
-    + r"),?[ \t]+(?:er|var)[ \t]+fundur", re.M | re.I)
+# 'Ár 2025, fimmtudaginn 5. mars, er fundur', but also 'Ár 2018, dags. 14. desember 2018, er fundur',
+# 'Ár 2020, 22, maí, er rafrænn fundur'. A second year is the one that was updated by hand.
+FJA_HEAD_RX = re.compile(
+    r"^[ \t]*Ár(?:ið)?[ \t]+(\d{4}),?[ \t]+(?:[^\d\n]{1,30}[ \t])?(\d{1,2})[.,][ \t]*(" + _MONTH_ALT
+    + r")[ \t]*[.,]?(?:[ \t]*(\d{4}))?[ \t]*,?\s+(?:er|var)\s+(?:\w+\s+)?fundur", re.M | re.I)
 _FJA_NR_RX = re.compile(
     r"Fyrir\s+(?:er|var)\s+(?:tekið\s+mál|tekin\s+(?P<reopen>endurupptaka)\s+máls)\s+nr\.\s*(\d{1,4})\s*/\s*(\d{4})")
 _URSKURDARORD_RX = re.compile(r"Ú\s*r\s*s\s*k\s*u\s*r\s*ð\s*a\s*r\s*o\s*r\s*ð\s*:?", re.I)
@@ -107,7 +115,7 @@ class Ruling:
 
 # ── Splitting (pure) ───────────────────────────────────────────────────────────
 
-def _reykjavik_date(text: str) -> date | None:
+def reykjavik_date(text: str) -> date | None:
     """The signature date: the last 'Reykjavík, …' line of the ruling."""
     for m in reversed(list(_REYKJAVIK_RX.finditer(text))):
         try:
@@ -165,29 +173,80 @@ def vat_keywords(head_block: str) -> tuple[list[str], str | None, str | None]:
     return kws, None, insurance
 
 
+def _vat_numbers(heads: list[re.Match]) -> list[str | None]:
+    """The case number of each heading. One printed without its number, 'Mál nr. /2018', gets the
+    number after the previous ruling's unless another ruling has it; None when that fails."""
+    printed = {f"{int(m[1])}/{m[2]}" for m in heads if m[1]}
+    out: list[str | None] = []
+    for m in heads:
+        if m[1]:
+            out.append(f"{int(m[1])}/{m[2]}")
+            continue
+        before, _, year = (out[-1] if out and out[-1] else "").partition("/")
+        guess = f"{int(before) + 1}/{m[2]}" if before and year == m[2] else None
+        out.append(guess if guess not in printed else None)
+    return out
+
+
+def vat_conclusion(seg: str) -> str | None:
+    """What stands between 'Niðurstaða.' and the signatures."""
+    n = _NIDURSTADA_RX.search(seg)
+    if not n:
+        return None
+    end = _REYKJAVIK_RX.search(seg, n.end())
+    return " ".join(seg[n.end():end.start() if end else n.end() + 1500].split())[:1500] or None
+
+
+def vat_fields(seg: str) -> tuple[list[str], str | None, str | None]:
+    """(keywords, summary, insurance) of one insurance ruling that starts at its heading."""
+    g = _GOGN_RX.search(seg, 0, 3000)
+    kws, summary, insurance = vat_keywords(seg[:g.start()] if g else "")
+    return kws, summary or vat_conclusion(seg), insurance
+
+
 def split_vatrygg(text: str, file_year: int) -> list[Ruling]:
-    heads = list(_VAT_HEAD_RX.finditer(text))
-    segs = _segments(text, heads)
-    cns = [f"{int(m.group(1))}/{m.group(2)}" for m in heads]
+    heads = list(VAT_HEAD_RX.finditer(text))
+    numbers = _vat_numbers(heads)
+    for m, cn in zip(heads, numbers):
+        if cn is None:
+            log.warning("vátrygging %d: heading without a number, left inside the ruling before it: %r",
+                        file_year, text[m.start():m.start() + 120])
+    heads, cns = [m for m, cn in zip(heads, numbers) if cn], [cn for cn in numbers if cn]
     out = []
-    for m, seg, cn, ext in zip(heads, segs, cns, _ids(file_year, cns)):
-        g = _GOGN_RX.search(seg, 0, 3000)
-        kws, summary, insurance = vat_keywords(seg[:g.start()] if g else "")
-        n = _NIDURSTADA_RX.search(seg)
-        if n:
-            end = _REYKJAVIK_RX.search(seg, n.end())
-            concl = seg[n.end():end.start() if end else n.end() + 1500]
-            concl = " ".join(concl.split())
-            summary = summary or (concl[:1500] or None)
-        raw = {"insurance": insurance} if insurance else {}
+    for m, seg, cn, ext in zip(heads, _segments(text, heads), cns, _ids(file_year, cns)):
+        kws, summary, insurance = vat_fields(seg)
+        raw: dict[str, Any] = {"insurance": insurance} if insurance else {}
+        if m[3]:
+            raw["heading_note"] = m[3].strip()
+        if not m[1]:
+            raw["number_inferred"] = True
         out.append(Ruling(cn, ext, _clean(seg),
-                          _plausible(_reykjavik_date(seg[-2500:]), int(m.group(2))),
+                          _plausible(reykjavik_date(seg[-2500:]), int(m.group(2))),
                           kws, summary, raw))
     return out
 
 
+def fja_meeting_date(m: re.Match) -> date | None:
+    """The date in a finance ruling's opening line."""
+    try:
+        return date(int(m[4] or m[1]), _MONTHS[m[3].lower()], int(m[2]))
+    except ValueError:
+        return None
+
+
+def fja_summary(seg: str) -> str | None:
+    """The operative part: what follows the last 'Úrskurðarorð'."""
+    u = None
+    for u in _URSKURDARORD_RX.finditer(seg):
+        pass
+    if not u:
+        return None
+    end = _REYKJAVIK_RX.search(seg, u.end())
+    return " ".join(seg[u.end():end.start() if end else u.end() + 1500].split())[:1500] or None
+
+
 def split_fjarmal(text: str, file_year: int) -> list[Ruling]:
-    heads = list(_FJA_HEAD_RX.finditer(text))
+    heads = list(FJA_HEAD_RX.finditer(text))
     segs = _segments(text, heads)
     found = []
     for m, seg in zip(heads, segs):
@@ -198,20 +257,9 @@ def split_fjarmal(text: str, file_year: int) -> list[Ruling]:
         found.append((m, seg, f"{int(nr.group(2))}/{nr.group(3)}", bool(nr.group("reopen"))))
     out = []
     for (m, seg, cn, reopened), ext in zip(found, _ids(file_year, [f[2] for f in found])):
-        try:
-            meeting = date(int(m.group(1)), _MONTHS[m.group(3).lower()], int(m.group(2)))
-        except (KeyError, ValueError):
-            meeting = None
         case_year = int(cn.split("/")[1])
-        doc_date = _plausible(meeting, case_year) or _plausible(_reykjavik_date(seg[-2500:]), case_year)
-        summary = None
-        u = None
-        for u in _URSKURDARORD_RX.finditer(seg):
-            pass                                  # the last one is the operative part
-        if u:
-            end = _REYKJAVIK_RX.search(seg, u.end())
-            summary = " ".join(seg[u.end():end.start() if end else u.end() + 1500].split())[:1500] or None
-        out.append(Ruling(cn, ext, _clean(seg), doc_date, [], summary,
+        doc_date = _plausible(fja_meeting_date(m), case_year) or _plausible(reykjavik_date(seg[-2500:]), case_year)
+        out.append(Ruling(cn, ext, _clean(seg), doc_date, [], fja_summary(seg),
                           {"reopened": True} if reopened else {}))
     return out
 

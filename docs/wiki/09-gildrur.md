@@ -293,6 +293,12 @@ Meðvituð ákvörðun (sjá [08-þróun](08-throun.md)) — endurheimt með end
 ### Import-loggar
 `update_all.py` skrifar loggana í `$DATA_DIR/logs/update/{heimild}.log` (sjálfgefið `/Volumes/RuleOfLaw/Lausnir_Data/logs/update/`), ekki lengur í `/tmp/lausnir_update/` sem hreinsaðist við endurræsingu (breytt 01.10.2026). Hver keyrsla skrifar yfir log fyrri keyrslu fyrir sömu heimild.
 
+## Samantektir nefndir.is: óþekkt fyrirsögn felur úrskurð
+
+Ein PDF-skrá á ári geymir alla úrskurði nefndarinnar og `import_nefndir.py` skiptir henni á fyrirsögnum. Fyrirsögn sem er skrifuð öðruvísi („Mál nr. 200//2020“, „Mál nr. 37/2017 - ENDANLEGUR ÚRSKURÐUR“, „Ár 2018, dags. 14. desember 2018, er fundur …“) skildi úrskurðinn eftir **inni í þeim næsta á undan, án viðvörunar**: hann fannst ekki undir eigin númeri og fyrri úrskurðurinn fékk dagsetningu hans. Þannig vantaði 18 úrskurði til 25.12.2026 (5 í vátryggingamálum, 13 um fjármálafyrirtæki). Þeir fundust við að bera textann saman við urlausnir.is. Eyður í númeraröðinni sanna ekkert einar sér, því nefndin sleppir númerum afturkallaðra mála.
+
+Breytt skipting nær aðeins til skráa sem eru lesnar aftur: `--new-only` sleppir þeim sem eru í checkpoint, svo keyra þarf `import_nefndir.py` án þess.
+
 ## Tímarit — gildrur (innflutningur 2026-10-03 til 10-10)
 
 ### Skráarnöfn á disknum eru NFD

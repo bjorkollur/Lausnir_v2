@@ -6,7 +6,7 @@
 
 Terms (https://urlausnir.is/api-adgangur/): a free key, at least one second between
 requests, the key is used on our own machine only and never passed on. robots.txt asks for
-two seconds, so two seconds it is. Run one process at a time.
+two seconds, so two seconds it is. A lock file keeps two fetches from running at once.
 
 The API leaves out every page that a ruling shares with its neighbour in the printed volume,
 which can cost it the parties or the operative part. `bls_einfari_fremsta` and
@@ -20,11 +20,13 @@ Written to {DATA_DIR}/raw/urlausnir/: `adilar.json`, and for each body `{body}/l
 `{body}/{id}.json` and `{body}/empty.txt`.
 """
 import argparse
+import fcntl
 import json
 import logging
 import os
 import re
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -40,6 +42,18 @@ log = logging.getLogger("fetch_urlausnir")
 def is_whole(row: dict) -> bool:
     """True when no page of the ruling is shared with another ruling."""
     return row.get("bls_einfari_fremsta") == 1 and row.get("bls_einfari_seinasta") == 1
+
+
+@contextmanager
+def only_one(root: Path):
+    """Hold the lock every fetch from urlausnir.is takes, so the site never sees two at once."""
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".lock").open("w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise SystemExit("urlausnir.is is already being fetched from; wait until that is finished") from None
+        yield
 
 
 class Api:
@@ -121,8 +135,11 @@ def main() -> None:
 
     api = Api(os.environ["URLAUSNIR_API_KEY"])
     root = Path(os.environ["DATA_DIR"]) / "raw" / "urlausnir"
-    root.mkdir(parents=True, exist_ok=True)
+    with only_one(root):
+        run(args, api, root)
 
+
+def run(args: argparse.Namespace, api: Api, root: Path) -> None:
     if args.lists:
         bodies = api.get("urlausnaradilalisti")
         (root / "adilar.json").write_text(json.dumps(bodies, ensure_ascii=False),
