@@ -37,6 +37,7 @@ import engine.database.connection as _db_conn
 from engine.config.sources import SourceConfig, get_config
 from engine.database.connection import init_db
 from engine.database.models import Document, Source
+from engine.processors.http_utils import USER_AGENT
 from engine.processors.pdf_parser import parse_pdf
 from engine.processors.renderer import unique_verdict_filename, verdict_filename, write_markdown
 from engine.processors.validator import validate
@@ -60,7 +61,7 @@ _MONTH_MAP = {
 }
 
 _HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+    "User-Agent": USER_AGENT,
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
 }
 

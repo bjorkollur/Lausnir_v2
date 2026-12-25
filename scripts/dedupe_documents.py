@@ -45,6 +45,7 @@ from sqlalchemy import text
 import engine.database.connection as _db_conn
 from engine.config.sources import get_config
 from engine.database.connection import init_db
+from engine.processors.http_utils import USER_AGENT
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger(__name__)
@@ -161,7 +162,7 @@ async def run(dry_run: bool, probe: bool, out: Path | None,
     log.info("%d tvítekin mál, %d raðir, %d til eyðingar", len(keep), len(rows), len(doomed))
 
     if probe:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}) as client:
             build = await _build_id(client)
             if build:
                 log.info("buildId %s — kanna hvort id lifi hjá heimildinni", build)

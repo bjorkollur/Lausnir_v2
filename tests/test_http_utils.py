@@ -1,8 +1,11 @@
+import re
+from pathlib import Path
+
 import httpx
 import pytest
 from unittest.mock import AsyncMock, patch
 
-from engine.processors.http_utils import make_client, post_with_retry, get_with_retry
+from engine.processors.http_utils import USER_AGENT, make_client, post_with_retry, get_with_retry
 
 
 class _Replay(httpx.AsyncBaseTransport):
@@ -19,11 +22,23 @@ class _Replay(httpx.AsyncBaseTransport):
         return resp
 
 
-def test_make_client_browser_headers():
+def test_make_client_says_who_we_are():
     client = make_client()
-    assert "Mozilla" in client.headers["user-agent"]
-    assert client.headers["referer"] == "https://island.is/"
+    assert client.headers["user-agent"] == USER_AGENT == "Mozilla/5.0 (compatible; Lausnir/2.0; +https://lausnir.is)"
+    assert "referer" not in client.headers                     # we do not come from another page
     assert client.timeout.read == 30.0
+
+
+_CODE = [p for d in ("scripts", "engine") for p in (Path(__file__).parent.parent / d).rglob("*.py")]
+
+
+def test_nothing_presents_itself_as_a_browser():
+    assert [p.name for p in _CODE if re.search(r"Chrome/|AppleWebKit|Safari/|Gecko", p.read_text(encoding="utf-8"))] == []
+
+
+def test_every_connection_and_browser_page_carries_our_name():
+    unnamed = re.compile(r"httpx\.(?:Async)?Client\((?!.*headers=)|browser\.new_(?:page|context)\((?!.*user_agent=)")
+    assert [(p.name, m[0]) for p in _CODE for m in unnamed.finditer(p.read_text(encoding="utf-8"))] == []
 
 
 async def test_post_returns_json_on_200():
