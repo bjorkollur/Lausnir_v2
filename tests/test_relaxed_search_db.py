@@ -3,10 +3,11 @@ feat/relaxed-search). Skipped without DATABASE_URL. Runs inside a transaction
 that is rolled back — same pattern as tests/test_passage_index_db.py."""
 import os
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from engine.search import relaxation
-from engine.search.queries import search_documents
+from engine.search.queries import facet_counts, search_documents
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL")
 
@@ -36,6 +37,23 @@ async def test_relaxed_keyword_search_on_real_data():
         assert tiers == sorted(tiers), f"match_tier must be non-decreasing across the page: {tiers}"
         assert res.total <= res.strict_total + relaxation.RELAX_CAND_LIMIT
         assert res.strict_total <= relaxation.RELAX_BELOW
+    finally:
+        await conn.rollback()
+        await eng.dispose()
+
+
+@pytest.mark.parametrize("search", [search_documents, facet_counts])
+@pytest.mark.parametrize("options, scans", [({"q": "dómur krafa"}, "off"), ({"q": "tómlæti verklaun", "mode": "proximity"}, "off"),
+                                            ({"q": "zqxjkwv", "mode": "regex"}, "on"), ({"q": "zqxjkwv", "mode": "exact"}, "on")])
+async def test_a_word_search_never_reads_every_document(search, options, scans):
+    """The planner does not know that reading a document's word list from disk is dear, and chose to read all of them
+    (8 GB, 18 s) for a common word. The setting lasts for the transaction only."""
+    eng, conn = await _conn()
+    try:
+        await search(conn, **options)
+        assert (await conn.execute(text("SHOW enable_seqscan"))).scalar_one() == scans
+        await conn.rollback()
+        assert (await conn.execute(text("SHOW enable_seqscan"))).scalar_one() == "on"
     finally:
         await conn.rollback()
         await eng.dispose()

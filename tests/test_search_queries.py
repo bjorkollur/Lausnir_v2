@@ -29,8 +29,12 @@ class FakeSession:
         self.scalar_value = scalar_value
         self.mapping_rows = mapping_rows or []
         self.calls: list[tuple[str, dict]] = []
+        self.settings: list[str] = []                      # SET LOCAL asks for nothing, so it is no call
 
     async def execute(self, stmt, params=None):
+        if str(stmt).startswith("SET LOCAL"):
+            self.settings.append(str(stmt))
+            return FakeResult()
         self.calls.append((str(stmt), dict(params or {})))
         return FakeResult(scalar_value=self.scalar_value, mapping_rows=self.mapping_rows)
 

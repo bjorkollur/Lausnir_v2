@@ -518,6 +518,15 @@ async def _case_in_query(session: AsyncSession, q: str) -> CaseQuery | None:
     return case
 
 
+async def _use_the_index(session: AsyncSession) -> None:
+    """Never read every document to find a word, for the rest of this transaction.
+
+    The planner counts a row's cost without its word list (fts_is), which is stored apart. For a common word it therefore
+    chose to read every list: 8.3 GB, against 0.2-0.3 GB through the index for the same rows (measured 25 December 2026).
+    Only for searches by fts_is: regular expressions and plain browsing are left to the planner."""
+    await session.execute(text("SET LOCAL enable_seqscan = off"))
+
+
 async def search_documents(
     session: AsyncSession,
     *,
@@ -635,6 +644,7 @@ async def search_documents(
                 has_text = False
             else:
                 params["q_strict"] = kq.strict
+                await _use_the_index(session)
                 strict_total = await _strict_doc_count(
                     session, "to_tsquery('simple', :q_strict)", where, params)
                 relaxed = should_relax(strict_total, kq.n)
@@ -682,6 +692,7 @@ async def search_documents(
         if text_frags:
             if mode == "proximity":
                 params["prox_q"] = text_params["prox_q"]
+                await _use_the_index(session)
                 return await search_by_passages(
                     session, tsq_fn="to_tsquery", tsq_param="prox_q", where=where, params=params,
                     sort=sort, page=page, page_size=page_size, section_kinds=section_kinds)
@@ -829,6 +840,8 @@ async def facet_counts(
             await session.execute(text(f"SET LOCAL statement_timeout = {REGEX_TIMEOUT_MS}"))
 
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    if "d.fts_is @@" in where_sql:
+        await _use_the_index(session)
     rows = (await session.execute(text(f"""
         SELECT s.short_name, d.verdict_type, count(*) AS n
         FROM documents d JOIN sources s ON s.id = d.source_id{where_sql}
