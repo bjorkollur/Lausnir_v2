@@ -166,12 +166,18 @@ def _lateral_hits_sql(*, rank_fn: str, hit_tsq: str, section_filter: bool,
     (``count(*) = 0``, the rest NULL, for a candidate with no matching passage), so
     ``WHERE x.match_count > 0`` restores the semantics of the GROUP BY form.
 
+    ``OFFSET 0`` in the inner query is what guarantees that walk (2026-12-25). With
+    the word match next to ``p.document_id = c.id`` the planner may combine
+    ``ix_passage_doc`` with a scan of ``ix_passage_fts_is`` for *every* candidate;
+    it estimated 20 matching passages where there were 2,897. That happened when the
+    21,000 EU judgments came in: 1,936 scans of 2.2 ms, 4.5 s instead of 0.5 s.
+
     Column names and their order (``document_id, best_rank, match_count,
     best_passage_id, doc_rank, tier``) match what the former GROUP BY CTEs
     produced — ``hits`` unions the two and downstream SQL reads them by name.
     """
     rank = f"{rank_fn}(p.fts_is, {hit_tsq})"
-    inner_where = ["p.document_id = c.id", f"p.fts_is @@ {hit_tsq}"]
+    inner_where = [f"p.fts_is @@ {hit_tsq}"]
     if section_filter:
         inner_where.append("p.section_kind = ANY(:section_kinds)")
     outer_where = ["x.match_count > 0"]
@@ -189,7 +195,8 @@ def _lateral_hits_sql(*, rank_fn: str, hit_tsq: str, section_filter: bool,
                 SELECT max({rank}) AS best_rank,
                        count(*) AS match_count,
                        (array_agg(p.id ORDER BY {rank} DESC, p.ordinal))[1] AS best_passage_id
-                FROM passages p
+                FROM (SELECT p.id, p.ordinal, p.section_kind, p.fts_is
+                      FROM passages p WHERE p.document_id = c.id OFFSET 0) p
                 WHERE {" AND ".join(inner_where)}
             ) x
             WHERE {" AND ".join(outer_where)}"""

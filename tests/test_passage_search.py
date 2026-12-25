@@ -440,3 +440,16 @@ async def test_section_kind_relaxed_strict_total_also_comes_from_hits():
     )
     assert res.total == 12
     assert res.strict_total == 2
+
+
+@pytest.mark.parametrize("relax", [None, ("a | b", None)])
+def test_each_candidate_is_looked_up_by_document_and_never_by_word(relax):
+    """OFFSET 0 keeps the word match out of the index scan. Without it the planner may combine ix_passage_doc with a
+    scan of the whole ix_passage_fts_is for every candidate: 0.5 s became 4.5 s when the table grew (2026-12-25)."""
+    sql = build_hits_sql(tsq="TSQ", or_tsq="ORQ", doc_where=[], section_filter=True, relax=relax)
+    laterals = sql.split("CROSS JOIN LATERAL (")[1:]
+    assert len(laterals) == 2
+    for lateral in laterals:
+        fenced, _, outside = lateral.partition("OFFSET 0")
+        assert "p.document_id = c.id" in fenced and "@@" not in fenced
+        assert "@@" in outside and "p.section_kind = ANY(:section_kinds)" in outside

@@ -35,6 +35,14 @@ asyncpg keyrir allt um prepared statements, svo PostgreSQL skiptir hverri setnin
 
 Vörnin er `plan_cache_mode = force_custom_plan`, sett í `connect_args` í `engine/database/connection.py`. Endurplönun kostar ~0,5–7 ms á setningu, hverfandi í samanburði. Ef sú stilling er fjarlægð (eða ný `create_async_engine`-kallstöð bætist við án hennar) kemur regressjónin aftur og lítur út eins og I/O-vandamál þótt hún sé 100% CPU (`pg_stat_activity.wait_event` er NULL í öllum sýnum).
 
+### `OFFSET 0` í efnisgreinaleitinni má ekki hverfa
+`_lateral_hits_sql` flettir upp efnisgreinum hvers frambjóðendaskjals með `ix_passage_doc` og ber orðin saman á eftir. Undirfyrirspurnin endar á `OFFSET 0` svo áætlarinn geti ekki sett orðaskilyrðið inn í vísaskönnunina. Án þess valdi hann `BitmapAnd` með `ix_passage_fts_is` og skannaði allan orðavísinn **einu sinni fyrir hvert skjal**, af því að hann áætlaði 20 efnisgreinar þar sem þær voru 2.897. Það gerðist 25.12.2026 þegar Evrópudómarnir (598 þús. efnisgreinar) komu inn: „skaðabætur galli fasteign“ fór úr 0,5 sek. í 4,5 sek. (1.936 skannanir × 2,2 ms). Eftir lagfæringuna eru niðurstöður þær sömu og hraðinn eins og áður. Hvorki `VACUUM ANALYZE`, `REINDEX` né hærra `SET STATISTICS` á `fts_is` leysti þetta.
+
+Mældu leitarhraðann eftir hvern stóran innflutning; áætlun sem var góð getur snúist við án þess að kóðinn breytist.
+
+### Orðrétt leit án afmörkunar er á mörkum tímamarka
+`mode=exact` á málsnúmeri án `scope` („L-7/2011“) les um 32.000 skjöl (öll sem hafa orðin „L“, „7“ og „2011“), þar af 6.500 Evrópudóma, og tekur um 10 sek. á setningu þegar vélin er upptekin; mörkin eru `REGEX_TIMEOUT_MS` = 10 sek. Með `scope` tekur sama leit innan við 0,1 sek.
+
 ### `validation_errors` geymir tvenns konar „ekkert"
 19.554 raðir hafa JSON-gildið `null` (skalar) og 25.546 hafa raunverulegan fylkjalista. SQL sem gerir ráð fyrir fylki springur:
 
