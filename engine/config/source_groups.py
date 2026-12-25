@@ -45,8 +45,9 @@ _DOMSTOLAR_SOURCES = [
 _STJORNSYSLA_SOURCES = [
     "fjarskiptastofa", "fjolmidlanefnd", "personuvernd", "samgongustofa",
     "samkeppni", "umbodsmadur", "hugverkastofa", "neytendastofa",
+    "tollstjori",
 ]
-_BAEKUR_SOURCES = ["logfraediritgerdir", "logfraedibaekur"]
+_BAEKUR_SOURCES = ["logfraediritgerdir", "logfraedibaekur", "eldri_logfraedirit"]
 _TIMARIT_SOURCES = list(JOURNAL_SOURCES)
 # Unchaptered new laws (lagasafn_00) list after the 48 chapters.
 _LAGASAFN_KAFLAR = [*LAGASAFN_KAFLAR, LAGASAFN_UTAN_KAFLA]

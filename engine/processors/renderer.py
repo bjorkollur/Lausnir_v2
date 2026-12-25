@@ -429,14 +429,16 @@ def _journal_markdown(doc: "Document", config: "SourceConfig") -> str:
     lines = [f"# {doc.case_number or ''}"]
     if authors:
         lines.append(f"**{authors}**")
-    lines.append(f"*{journal_citation(doc, config)}*")
+    lines.append(f"*{to_urlausn(doc, config)}*")
     lines.append(f"##### {name} · {doc.verdict_type or config.verdict_type_default}")
     if doc.keywords:
         lines.append(f"### Lykilorð\n{'. '.join(doc.keywords)}")
     if doc.summary:
         lines.append(f"### Ágrip\n{doc.summary}")
     header = "\n\n".join(lines) + "\n\n"
-    return header + "## Meginmál\n\n" + _with_page_markers(doc.body_text or "", doc.page_offsets) + "\n"
+    body = _with_page_markers(doc.body_text or "", doc.page_offsets) if config.kind == "journal" else \
+        _with_inline_page_marks(doc.body_text or "", doc.page_offsets, "body").strip()   # sentences run over the page breaks
+    return header + "## Meginmál\n\n" + body + "\n"
 
 
 _MGR_LABEL_RE = re.compile(r"^(?P<art>.+?) \d+\. mgr\.$")
@@ -497,7 +499,7 @@ def _thingskjal_body(body: str) -> str:
 
 def to_markdown(doc: "Document", config: "SourceConfig") -> str:
     """Build the full .md string from DB columns."""
-    if config.kind == "journal":
+    if config.kind == "journal" or config.cite_by_author:
         return _journal_markdown(doc, config)
     court_egnf = _court_eignarfall(doc.court or config.abbreviation)
     vt = doc.verdict_type or config.verdict_type_default
@@ -594,6 +596,10 @@ def to_urlausn(doc: "Document", config: "SourceConfig") -> str:
     if config.kind == "journal":
         return journal_citation(doc, config)
     abbr = doc.court or config.abbreviation
+    if config.cite_by_author:
+        author = _author_part(doc.plaintiffs)
+        year = f" ({doc.document_date.year})" if doc.document_date else ""
+        return f"{abbr} {f'{author}: ' if author else ''}{(doc.case_number or '').strip()}{year}"
     volume, page = getattr(doc, "volume", None), getattr(doc, "page_start", None)
     if config.kind == "ruling" and volume is not None and page is not None:
         # From a printed volume: "Hrd. 1964, bls. 10 (nr. 176/1962)".

@@ -91,10 +91,10 @@ _DIGITS = str.maketrans("OoIl|SBZ", "00111582")
 _ONLY_NUMBER = re.compile(r"\W*[\dOoIl|SBZ]{1,4}\W*")
 
 
-def _offsets_said(lines: list, i: int) -> set[int]:
-    """index − number for every number that stands at either end of the page's first two lines."""
+def _offsets_said(lines: list, i: int, top: int = 2) -> set[int]:
+    """index − number for every number that stands at either end of the page's first two (`top`) lines."""
     out = set()
-    for line in lines[:2]:
+    for line in lines[:top]:
         words = line[4].split()
         for w in words[:1] + words[-1:]:
             w = re.sub(r"[^\w]", "", w).translate(_DIGITS)
@@ -103,13 +103,13 @@ def _offsets_said(lines: list, i: int) -> set[int]:
     return out
 
 
-def number_pages(pages: list[list]) -> tuple[list[int | None], list[bool]]:
+def number_pages(pages: list[list], top: int = 2) -> tuple[list[int | None], list[bool]]:
     """(printed number of every page, whether the page itself says so).
 
     The best path of offsets through the volume: a page that agrees counts one, a change of offset costs.
     The number may jump ahead (lost pages) but hardly back (700 read as 100), so stepping back costs most."""
     n = len(pages)
-    said = [_offsets_said(pages[i], i) for i in range(n)]
+    said = [_offsets_said(pages[i], i, top) for i in range(n)]
     seen = Counter(o for s in said for o in s)
     offsets = [o for o, k in seen.items() if k >= 4]
     if not offsets:
