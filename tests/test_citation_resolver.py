@@ -74,12 +74,13 @@ def test_later_documents_are_excluded():
 def test_self_and_pre_coverage():
     r = resolve(rc("Hrd.", "700/2017"), index=IDX, from_doc_id=U[10], from_date=dt.date(2017, 11, 8))
     assert r.status == "self" and r.to_doc_id is None
-    r = resolve(rc("Hrd.", "190/1996"), index=IDX, from_doc_id=CITING, from_date=D)
+    r = resolve(rc("Hrd.", "190/1916"), index=IDX, from_doc_id=CITING, from_date=D)
     assert r.status == "pre_coverage"
     r = resolve(rc("Hrd.", None, form="reporter"), index=IDX, from_doc_id=CITING, from_date=D)
     assert r.status == "pre_coverage"
-    r = resolve(rc("Hrd.", "5/2005"), index=IDX, from_doc_id=CITING, from_date=D)
-    assert r.status == "unresolved"
+    for number in ("5/2005", "190/1996", "12/1935"):              # the printed volumes reach back to 1920
+        r = resolve(rc("Hrd.", number), index=IDX, from_doc_id=CITING, from_date=D)
+        assert r.status == "unresolved"
     r = resolve(rc("Lrd.", "1/1996"), index=IDX, from_doc_id=CITING, from_date=D)
     assert r.status == "unresolved"                              # pre-1999 rule is Hrd.-only
 

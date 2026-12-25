@@ -13,7 +13,7 @@ API: `https://island.is/api/graphql` + Next.js detail via `/_next/data/{build_id
 
 | short_name | Heiti | Skst. | Tier | Aðilar | Skjöl | Tímabil | Athugasemdir |
 |---|---|---|---|---|---|---|---|
-| `haestirettur` | Hæstiréttur | Hrd. | 3 | gegn | 12.216 | 1999–2026 | richText + PDF fallback |
+| `haestirettur` | Hæstiréttur | Hrd. | 3 | gegn | 26.080 | 1920–2026 | 1999–: richText + PDF fallback; 1920–1998: 13.850 úr prentuðu Hæstaréttardómum (`import_domasafn.py`) |
 | `landsrettur` | Landsréttur | Lrd. | 2 | gegn | 6.294 | 2018–2026 | PDF-only; validation_errors = missing keywords (eðlilegt) |
 | `heradsdomstolar` | Héraðsdómstólar | Hérd. | 1 | role_based | 24.280 | 2002–2026 | PDF-only; court í skammstöfun inniheldur staðsetningu, t.d. `Hérd. Rvk.` |
 | `endurupptokudomur` | Endurupptökudómur | Eud. | 3 | role_based | 103 | 2021–2026 | PDF-only (`pdfString`); lykilorð sjaldgæf |
@@ -73,7 +73,7 @@ API: `https://www.stjornarradid.is/gogn/urskurdir-og-alit-/`
 
 | short_name | Heiti | Skst. | Tier | Aðilar | Skjöl | Tímabil | Athugasemdir |
 |---|---|---|---|---|---|---|---|
-| `felagsdomur` | Félagsdómur | Féld. | 1 | gegn | 307 | 2000–2026 | 106 söguleg frá stjornarradid.is (2000–2010); 198 frá felagsdomur.is (2010–2026) með F- forskeyti |
+| `felagsdomur` | Félagsdómur | Féld. | 1 | gegn | 828 | 1939–2026 | 519 úr prentuðu safni 1939–1999 (`import_domasafn.py`); 106 söguleg frá stjornarradid.is (2000–2010); 198 frá felagsdomur.is (2010–2026) með F- forskeyti |
 | `lausn_stundar` | Nefnd vegna lausnar um stundarsakir | Nefnd.Lausn | 1 | none | 27 | 2002–2019 | |
 | `landsdomar` | Landsdómur | Ld. | 3 | gegn | 5 | 2011–2012 | HTML scrape; 4/5 PDF skönnuð→Docling OCR; engin mál síðan 2012 |
 
@@ -179,6 +179,16 @@ Gögn: engin vefheimild — PDF í skjalasafni notanda (`Lausnir_Data/dropfolder
 | `fraedigreinar_ymsar` | Ýmsar fræðigreinar | — | 1 | none | 2 | 2019 | 1 / 0 | skýrsla starfshóps og grein; `urlausn` án tímaritsheitis |
 
 Aðrir hlutar skjalasafnsins eru **ekki** komnir inn: MDE Dómareifanir (63 skrár, frestað — `mde_is`/`mde`). Greinar eru ekki enn í `citations` (vitna ekki í dóma).
+
+---
+
+## 12. Lögskýringargögn Alþingis
+
+PDF frá `www.althingi.is` (5 sek. milli beiðna) og XML-þjónusta fyrir lýsigögn. Sjá `docs/wiki/03-heimildir.md`.
+
+| short_name | Heiti | Skst. | Tier | Aðilar | Skjöl | Tímabil | Athugasemdir |
+|---|---|---|---|---|---|---|---|
+| `logskyringargogn` | Lögskýringargögn Alþingis | Þskj. | 0 | none | 11.587 | 1999–2026 | 6.194 frumvörp með greinargerð, 5.393 nefndarálit; 123.–158. þing, göt á 123., 125. og 126. þingi |
 
 ---
 

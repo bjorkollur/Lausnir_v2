@@ -409,6 +409,19 @@ def _with_page_markers(body: str, page_offsets) -> str:
     return "".join(out).strip()
 
 
+def _with_inline_page_marks(text: str, page_offsets, layer: str) -> str:
+    """`<!-- bls. N -->` where each printed page begins. A page usually turns in the middle of a sentence,
+    so the mark stands inside the paragraph; before a heading it gets a line of its own."""
+    out, last = [], 0
+    for p in sorted((p for p in page_offsets or [] if p.get("layer", "body") == layer), key=lambda p: p["char"]):
+        c = min(max(int(p["char"]), 0), len(text))
+        out.append(text[last:c])
+        if p.get("printed") is not None:
+            out.append(f"<!-- bls. {p['printed']} -->" + ("\n\n" if text[c:c + 1] == "#" else ""))
+        last = c
+    return "".join(out) + text[last:]
+
+
 def _journal_markdown(doc: "Document", config: "SourceConfig") -> str:
     name = config.citation_name or config.display_name
     authors = ", ".join(p.get("name", "") for p in (doc.plaintiffs or []) if p.get("name"))
@@ -551,7 +564,7 @@ def to_markdown(doc: "Document", config: "SourceConfig") -> str:
         header = f"{url_line}{title_line}{date_line}\n\n{keywords_block}\n{reifun_block}\n"
         return header + _thingskjal_body((doc.body_text or "").strip()) + "\n"
     if doc.body_text and doc.body_text.strip():
-        body_text = doc.body_text.strip()
+        body_text = _with_inline_page_marks(doc.body_text, getattr(doc, "page_offsets", None), "body").strip()
         if config.h1_use_display_name:
             body_text = _promote_bold_roman_headings(body_text)
         marked_body = inject_verdict_marker(_ensure_h2_headings(body_text), pattern=_verdict_pat)
@@ -563,7 +576,7 @@ def to_markdown(doc: "Document", config: "SourceConfig") -> str:
     if doc.lower_body_text and doc.lower_body_text.strip():
         lower = _ensure_lower_court_h1(
             _ensure_lower_subheadings(
-                _ensure_h2_headings(doc.lower_body_text.strip())
+                _ensure_h2_headings(_with_inline_page_marks(doc.lower_body_text, getattr(doc, "page_offsets", None), "lower_body").strip())
             )
         )
         lower = _promote_late_urskurdur(lower)
@@ -580,6 +593,11 @@ def to_urlausn(doc: "Document", config: "SourceConfig") -> str:
     if config.kind == "journal":
         return journal_citation(doc, config)
     abbr = doc.court or config.abbreviation
+    volume, page = getattr(doc, "volume", None), getattr(doc, "page_start", None)
+    if config.kind == "ruling" and volume is not None and page is not None:
+        # From a printed volume: "Hrd. 1964, bls. 10 (nr. 176/1962)".
+        number = f" (nr. {doc.case_number})" if doc.case_number else ""
+        return f"{abbr} {volume}, bls. {page}{number}"
     parts = [abbr]
     if doc.case_number:
         parts.append(doc.case_number)

@@ -24,7 +24,7 @@ Skipulagðir, staðfestir dálkar: `case_number`, `document_date`, `court`, `ver
 ### Lag 3 — RENDER
 Alltaf afleiðanlegt úr NORM, aldrei geymt sem sannleikur:
 - `.md` skrá á diski — `renderer.to_markdown(doc, config)`
-- `urlausn` tilvitnun — `renderer.to_urlausn(doc, config)`, t.d. `"Hrd. 59/2025 10. júní 2026 – Dómur"`
+- `urlausn` tilvitnun — `renderer.to_urlausn(doc, config)`, t.d. `"Hrd. 59/2025 10. júní 2026 – Dómur"`; úr prentuðu dómasafni `"Hrd. 1964, bls. 10 (nr. 176/1962)"`
 - Markdown í API-svari `/api/document/{id}` er reiknað á staðnum við hverja beiðni
 
 `scripts/backfill_render_all.py` endurgerir allar `.md` skrár fyrir heimild.

@@ -77,6 +77,8 @@ Frumvörp með greinargerð og nefndarálit frá 1999 (ákvörðun 23.12.2026). 
 - **Ekki tekið með:** frumvörp eftir 2. umræðu (engin greinargerð), breytingartillögur, þingsályktanir, fyrirspurnir og svör. Skjöl 148/1241 og 148/1288 eru undanskilin í `robots.txt`.
 - **Texti:** `althingi_parser.py` les sniðið eftir staðsetningu lína í PDF-skjalinu; „Um 3. gr.“ verður fyrirsögn og þar með `anchor` efnisgreinar. Hækkið `PARSER_VERSION` í `import_althingi.py` eftir breytingu á þáttaranum.
 - **Lagnúmer frumvarps** (`raw_api_data.act`): fyrst úr tenglinum „Ferill málsins á Alþingi“ í lagasafninu, annars eftir heiti og dagsetningu í A-deild Stjórnartíðinda (frá 2001).
+- **Skannaðar síður** í fylgiskjölum: `ocr_althingi.py` les þær með Tesseract í `raw/logskyringargogn/ocr/`; `import_althingi.py` bætir textanum aftast í skjalið undir fyrirsögn sem segir að vél hafi lesið hann. Keyrt eftir sókn, svo innflutningur aftur. Milliríkjasamningar standa oft í tveimur dálkum, íslenska og enska: slíkar síður eru lesnar með báðum málum (`isl+eng`), annars tapast ð, þ og æ. Staðan 25.12.2026: 1.115 síður í 121 skjali, 20 þeirra án nothæfs texta.
+- **Þekktar eyður:** fjárlagafrumvörp 2000, 2001 og 2002 (125-0001, 126-0001, 127-0001) eru skannaðar töflur og aðeins heitið er inni. PDF Alþingis fyrir 125-0859 og 125-1011 geymir aðeins síðustu síðuna. 139-0961 hefur að hluta ólesanlegt letur. Ekkert PDF er til fyrir 152 af 157 skjölum á 123. þingi, 219 á 126. þingi og 25 á 125. þingi.
 - **Tengingar** (`document_links`): `enacted_as`, `proposes_change`, `opinion_on` og andhverfur þeirra. Lagasíðan sýnir frumvörpin undir „Lögskýringargögn“.
 
 ## Heimildaskrá — 20 stærstu
@@ -84,7 +86,7 @@ Frumvörp með greinargerð og nefndarálit frá 1999 (ákvörðun 23.12.2026). 
 | Heimild | `short_name` | Skjöl |
 |---|---|---|
 | Héraðsdómstólar | `heradsdomstolar` | 24.192 |
-| Hæstiréttur | `haestirettur` | 12.210 |
+| Hæstiréttur (13.850 úr prentuðu dómasafni 1920–1998) | `haestirettur` | 26.080 |
 | Landsréttur | `landsrettur` | 6.223 |
 | Umboðsmaður Alþingis | `umbodsmadur` | 5.325 |
 | Kærunefnd útlendingamála | `kaeruna_utlend` | 4.450 |

@@ -183,7 +183,7 @@ Staðfest 28.07.2026 með `--listFiles`: `--noEmit` snerti enga skrá úr `src/`
 ### JSX strengir vinna ekki `\n`
 `text="## Titill\n\nMál"` í JSX gefur bókstaflegt bakstrik-n (char 92,110), ekki línuskil (char 10). Verður að vera `text={"## Titill\n\nMál"}`. Þetta olli röngum prófum sem voru „lagfærð" með því að slaka á fullyrðingum áður en rót fannst.
 
-## Tilvitnanir milli dóma — sjö gildrur
+## Tilvitnanir milli dóma — átta gildrur
 
 Kóðinn er í `engine/processors/citations.py` (útdráttur) og `citation_resolver.py` (leysing); hönnunin er skjölluð í `docs/superpowers/specs/2026-09-29-citations-design.md`.
 
@@ -208,6 +208,9 @@ Sama málsnúmersform (`E-1234/2020`) getur átt sitt skjal í hverju héraði. 
 ### `F-` er Félagsdómur, og bara-tölu-form Félagsdómsnúmera þurfa sérstaka fallleið
 Félagsdómur skipti um málsnúmeraform 2010: `13/2001` fyrir þann tíma, `F-9/2019` eftir — en dómstexti vitnar áfram í bara-tölu-formið óháð ártali (`„í máli nr. 5/2012"`). Forskeytið `F-` **ræður alltaf** Félagsdómi, sama hvaða dómstólsorð stendur við hliðina (§5.3: forskeyti vinnur gegn orði). Vísirinn (`CitationIndex.candidates()`) reynir því, fyrir `target_court == 'Féld.'` með bara-tölu-formi, **báða** lyklana — bara-töluna og `F-`-forskeytta útgáfuna — og sameinar niðurstöðurnar; annars myndi bara-lykillinn missa af öllum Félagsdómsmálum eftir 2010. Mæling: þessi fallleið ein og sér bætti þekju um **+0,87 hlutfallsstig** í deterministic A/B-mælingu.
 
+### Blaðsíðutilvitnanir: bindið ræður, ekki málsnúmerið (24.12.2026)
+„Hrd. 1972:920“, „dómasafni réttarins 1996 á bls. 786“, „Hæstaréttar 10. apríl 1997, bls. 1162“ og „Fd. X:282“ finnast í `_reporter_citations()` og leysast á (dómstóll, ártal bindis, blaðsíða). Hefjist nákvæmlega ein úrlausn á síðunni er það hún (1,0); annars sú eina sem nær yfir síðuna (0,7); tvær sem hefjast á sömu síðu → `ambiguous`. Bindi Félagsdóms eru númeruð með rómverskum tölum (`FELD_VOLUMES`). Síður í Hæstaréttardómum frá 1999 leysast ekki: þær úrlausnir komu af vef réttarins án blaðsíðutals (um 490 tilvitnanir, `pre_coverage`).
+
 ## Áfrýjunarbrúnir: þriðji ritarinn með ranga stefnu (lagað 01.10.2026)
 Reglan er sú sama og í `DocumentLink`: lægra dómstig → hærra ber `appealed_to`, hærra → lægra ber `appealed_from`. `check_link_orientation.py` staðfestir hana yfir alla töfluna. Lagfæringin 26.09.2026 (751a5d1) lagaði `link_appeals.py` og `backfill_hrd_lrd_links.py` en missti af þriðja ritaranum, `_link_via_resolution_link` í `scripts/import_haestirettur.py`, sem skrifaði Hrd → neðra dómstig sem `appealed_to`. Fjögur tilvik sem skriptan fann 29.09. og voru skráð hér sem „eldri, óskyld" voru því ekki leifar heldur **tvö pör úr Hæstaréttarinnflutningi 23.09.** (Hrd. 26/2026 ↔ Lrd. 388/2026 og Hrd. 50/2025 ↔ Hérd. Rvk. E-6483/2024), og hver nýr innflutningur hefði bætt við fleirum.
 
@@ -224,6 +227,16 @@ Yfirfarið 01.10.2026. Atriðin sem töflan taldi áður upp um CLAUDE.md (`scri
 ## PDF-skrár bera ekki sama nafn hjá öllum heimildum (lagað 01.10.2026)
 
 Dómstólar (héraðsdómstólar, Landsréttur, Endurupptökudómur) geyma PDF undir `verdict_filename`, bækur undir `external_id` (ISBN) og flestar ritgerðir undir `thesis_stem()`-nafninu frá innflutningi, sem er eldra en núverandi `verdict_filename` þeirra. `has_pdf` og `/api/document/{id}/pdf` leituðu aðeins eftir `external_id` og fundu því **enga** PDF fyrir 30.704 dómsskjöl og ~2.800 ritgerðir sem eiga skrá á diski — lesandinn bauð ekki upp á PDF-sýn fyrir þau. Allir lesendur nota nú `engine.processors.stored_pdf.find_stored_pdf()`, sem reynir nöfnin þrjú í þessari röð. Hæstiréttur á engar PDF-skrár (`raw/haestirettur/` er tóm, dómarnir koma sem HTML).
+
+Úrlausnir úr prentuðu dómasöfnunum eiga enga eigin PDF-skrá: `cut_scan()` klippir síðurnar úr bindinu (`raw_api_data.scan`) þegar beðið er um þær.
+
+## Prentuðu dómasöfnin — gildrur (24.12.2026)
+
+- **Blaðsíðutölur eru oft mislesnar** í textalagi skannanna. `number_pages()` velur númeraröð alls bindisins í einu; ein og ein tala ræður engu.
+- **Auðar síður aftast í einu bindi og ónúmeruð fyrsta síða þess næsta** keppa um sama númer. `Page.rank` ræður: síða sem ber sitt eigið númer vinnur, efnisyfirlit milli binda tapa.
+- **Númer í efnisskránni eru stundum röng og stundum prentvillur bókarinnar.** Prentið ræður þegar ártal skrárinnar er yngra en dómurinn (20/1983 → 20/1953); prentvillur bókarinnar standa (36/1929 dæmt 1925).
+- **Tvær stuttar úrlausnir geta átt sama númer og sama dag.** `dedupe_documents.py` sleppir því röðum með `volume`.
+- **HTML-athugasemdir (`<!-- bls. 11 -->`) birtast sem texti í react-markdown.** `showPageMarks()` breytir þeim í „[bls. 11]“ og fjarlægir hinar.
 
 ## Tvíteknar renderer-skrár — eytt 01.10.2026
 

@@ -65,6 +65,7 @@ WITH scoped AS (
     SELECT d.* FROM documents d
     JOIN sources s ON s.id = d.source_id
     WHERE s.short_name = ANY(:sources)
+      AND d.volume IS NULL          -- printed volumes: two short rulings may share number and date
 ),
 dup AS (
     SELECT {', '.join('d.' + c for c in IDENTITY)}

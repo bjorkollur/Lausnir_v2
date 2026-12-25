@@ -180,7 +180,8 @@ async def run(source_name: str | None, limit: int | None, dry_run: bool, report:
                 continue
             ids = (
                 await session.execute(
-                    select(Document.id).where(Document.source_id == source_id).order_by(Document.id)
+                    # Rulings from printed volumes carry the type their list and heading give.
+                    select(Document.id).where(Document.source_id == source_id, Document.volume.is_(None)).order_by(Document.id)
                 )
             ).scalars().all()
             taken = set(

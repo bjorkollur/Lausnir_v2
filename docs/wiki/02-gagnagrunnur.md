@@ -201,8 +201,8 @@ Hver rað er **ein tilvísun** í texta á aðra úrlausn — fundin af `engine/
 | `target_verdict` | text | `Dómur` \| `Úrskurður` \| `Ákvörðun` \| NULL |
 | `to_doc_id` | uuid FK documents SET NULL | Leyst skjal — NULL nema `status = 'resolved'` (`self`-raðir hafa líka NULL: skjalið vitnar í sjálft sig og engin brú er skrifuð) |
 | `status` | text | `resolved` \| `ambiguous` \| `unresolved` \| `self` \| `pre_coverage` |
-| `method` | text | `casenum_date` \| `casenum_verdict` \| `casenum_unique` \| NULL |
-| `confidence` | float | `1.0` / `0.9` / `0.8` / NULL |
+| `method` | text | `casenum_date` \| `casenum_verdict` \| `casenum_unique` \| `page_first` (úrlausn hefst á síðunni) \| `page_inside` (síðan er inni í úrlausn) \| NULL |
+| `confidence` | float | `1.0` / `0.9` / `0.8` / `0.7` (`page_inside`) / NULL |
 | `created_at` | timestamp without time zone | `now()` — húsreglan (alembic 0004), eins og `created_at` á öðrum töflum |
 
 `UNIQUE (from_doc_id, layer, char_start)`.

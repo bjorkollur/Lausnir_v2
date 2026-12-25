@@ -92,7 +92,7 @@ backfill_passages.py  →  build_citations.py --all  →  build_citations.py --r
 | `--source SHORT_NAME` | Takmarka við eina heimild |
 | `--doc UUID` | Eitt tiltekið skjal |
 | `--since YYYY-MM-DD` | Aðeins skjöl með `document_date` frá og með dagsetningunni |
-| `--relink-unresolved` | Endurleysa `unresolved`/`ambiguous` raðir án útdráttar |
+| `--relink-unresolved` | Endurleysa `unresolved`/`ambiguous`/`pre_coverage` raðir án útdráttar |
 | `--dry-run` | Draga út + leysa, prenta samantekt, skrifa ekkert |
 | `--limit N` | Hámarksfjöldi skjala |
 | `--workers N` | Fjöldi vinnsluferla, sjálfgefið `cpu_count() - 1` |
@@ -152,6 +152,22 @@ Ritgerðir eru einshöfundaverk og sleppa: af 400 könnuðum sýndu aðeins 8 (2
 - Töfluskynjun: `_is_data_table()` → `_table_to_markdown()`
 - `_collapse_spaced_letters()` lagar `S T E F N A` → `STEFNA`
 - `docling_ocr_pdf(bytes, timeout)` — OCR-varaleið þegar textalag er tómt
+
+### Prentuðu dómasöfnin — `import_domasafn.py` (24.12.2026)
+
+Hæstaréttardómar 1920–1998 og Félagsdómur 1939–1999 koma úr skönnuðum bindum í `Lausnir_Data/Urlausnir/Domstolar/` (**aðeins lesin, aldrei breytt**) og efnisskrá urlausnir.is (`raw/urlausnir/{409,949}/listi.json`), sem segir á hvaða blaðsíðum hver úrlausn stendur. Yngri úrlausnir koma af vefjum dómstólanna og eru ekki teknar hér.
+
+```
+read_domasafn.py      línur og staðsetning þeirra í hverju bindi → cache/domasafn/*.json (Tesseract þar sem textalag vantar)
+import_domasafn.py    bindi + efnisskrá → documents (--source, --years 1964, --dry-run)
+backfill_passages.py --source haestirettur ; … felagsdomur
+build_citations.py --all ; build_citations.py --relink-unresolved
+backfill_cited_provisions.py --source haestirettur --missing-only ; … felagsdomur
+```
+
+Klippingin er í `engine/processors/domasafn.py` (hrein föll, prófuð): blaðsíðutöl → úrlausnir → haus, meginmál og dómur undirréttar. Úrlausn sem klippist ekki hreint er **ekki** flutt inn heldur skráð í `cache/domasafn/skipped-*.json`. Þar eru nú sex: þær eiga engan eigin texta í bindinu, aðeins neðanmálsgrein um samhljóða dóm (1927 bls. 508 og 1928 bls. 800).
+
+Sérkenni raðanna: `external_id = domasafn-409-<id>`, `volume` = ártal bindis, `page_start`/`page_end`, `page_offsets` fyrir **bæði** lögin (`"layer": "lower_body"` á færslum undirréttardómsins) og `raw_api_data.scan` = bindi og síður. `case_numbers` geymir öll númer sameinaðra mála; `case_number` er það sem fyrst er prentað. `case_type` er lesið úr prentinu, því island.is flokkar þessa dóma ekki.
 
 ### Lagasafn
 

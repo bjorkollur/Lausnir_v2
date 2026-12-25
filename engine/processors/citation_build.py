@@ -114,7 +114,8 @@ _DANGLING_PRED = "(c.status = 'resolved' AND c.to_doc_id IS NULL)"
 _UNRESOLVED_SQL = (
     "SELECT c.id, c.from_doc_id, c.layer, c.char_start, c.char_end, c.raw_text, c.target_court, c.target_case_number, "
     "c.target_date, c.target_verdict, c.status, d.document_date FROM citations c JOIN documents d ON d.id = c.from_doc_id "
-    f"WHERE (c.status IN ('unresolved','ambiguous') OR {_DANGLING_PRED}) "
+    # pre_coverage: older than the collection, until another printed volume is imported.
+    f"WHERE (c.status IN ('unresolved','ambiguous','pre_coverage') OR {_DANGLING_PRED}) "
     "ORDER BY c.from_doc_id, c.layer, c.char_start")
 
 

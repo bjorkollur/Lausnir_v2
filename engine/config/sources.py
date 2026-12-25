@@ -92,6 +92,8 @@ _SOURCES: list[SourceConfig] = [
         has_lower_court=True,
         parse_parties="gegn",
         verdict_type_default="Dómur",
+        # Ákvörðun: two in the printed volumes (1971, 1982).
+        verdict_types_allowed=["Dómur", "Úrskurður", "Niðurstaða", "Álit", "Dómsúrskurður", "Ákvörðun"],
         case_number_prefix="",
     ),
     SourceConfig(

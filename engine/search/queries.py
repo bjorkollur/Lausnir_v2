@@ -15,6 +15,7 @@ This module is pure data access — no FastAPI / HTTP concerns.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import uuid
@@ -161,7 +162,7 @@ from engine.database.models import Document
 from engine.processors.citation_resolver import norm_case_number
 from engine.processors.lemmatizer import lemmatize_query
 from engine.processors.renderer import to_urlausn
-from engine.processors.stored_pdf import find_stored_pdf
+from engine.processors.stored_pdf import cut_scan, find_stored_pdf, has_scan
 from engine.search.passage_index import passage_anchor
 from engine.search.passage_search import search_by_passages, validate_section_kinds
 from engine.search.relaxation import build_keyword_queries, should_relax
@@ -760,6 +761,7 @@ _CITATIONS_SQL = _CITATIONS_CTE + """
     SELECT c.layer, c.raw_text, c.confidence,
            o.id AS other_id, o.case_number AS other_case, o.court AS other_court,
            o.document_date AS other_date, o.verdict_type AS other_verdict,
+           o.volume AS other_volume, o.page_start AS other_page,
            os.short_name AS other_source,
            p.id AS passage_id, p.layer AS p_layer, p.para_from, p.para_to,
            p.page_from, p.page_to, p.section_path, p.ordinal,
@@ -813,7 +815,8 @@ def _citation_ref(r, my_court: str | None, my_norm_case: str | None) -> dict[str
     return {
         "document_id": str(r["other_id"]),
         "urlausn": _citation(r["other_source"], r["other_court"], r["other_case"],
-                             r["other_date"], r["other_verdict"]),
+                             r["other_date"], r["other_verdict"],
+                             volume=r.get("other_volume"), page_start=r.get("other_page")),
         "source": r["other_source"],
         "document_date": r["other_date"].isoformat() if r["other_date"] else None,
         "layer": r["layer"],
@@ -892,8 +895,8 @@ def _stored_pdf(cfg, row, raw: dict) -> Path | None:
                            raw=raw)
 
 
-async def get_stored_pdf(session: AsyncSession, doc_id: str | uuid.UUID) -> Path | None:
-    """Path of the document's original PDF on disk, or None if none is stored.
+async def get_stored_pdf(session: AsyncSession, doc_id: str | uuid.UUID) -> Path | bytes | None:
+    """The document's original PDF: its path on disk, or its pages cut out of a scanned volume; None if there is neither.
 
     Raises SearchError for a malformed id and LookupError for an unknown one.
     """
@@ -915,7 +918,7 @@ async def get_stored_pdf(session: AsyncSession, doc_id: str | uuid.UUID) -> Path
     except ValueError:
         return None
     raw = row["raw_api_data"] if isinstance(row["raw_api_data"], dict) else {}
-    return _stored_pdf(cfg, row, raw)
+    return _stored_pdf(cfg, row, raw) or await asyncio.to_thread(cut_scan, raw)
 
 
 def _journal_block(cfg, row) -> dict[str, Any] | None:
@@ -997,6 +1000,7 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
                other.id AS other_id, other.case_number AS other_case,
                other.court AS other_court, other.document_date AS other_date,
                other.verdict_type AS other_verdict, os.short_name AS other_source,
+               other.volume AS other_volume, other.page_start AS other_page,
                other.summary AS other_title, other.in_force AS other_in_force
         FROM document_links dl
         JOIN documents other ON other.id = dl.to_doc_id
@@ -1031,7 +1035,8 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
             "document_id": str(L["other_id"]),
             "source": L["other_source"],
             "urlausn": _citation(L["other_source"], L["other_court"], L["other_case"],
-                                 L["other_date"], L["other_verdict"]),
+                                 L["other_date"], L["other_verdict"],
+                                 volume=L.get("other_volume"), page_start=L.get("other_page")),
         })
 
     # Citations. Both directions share the document row already fetched above,
@@ -1069,7 +1074,7 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         # than a case number — the reader must not label it "Mál nr.".
         "case_number_is_title": bool(cfg.case_number_is_title) if cfg else False,
         # True → the original PDF is on disk and /api/document/{id}/pdf will serve it.
-        "has_pdf": bool(cfg and _stored_pdf(cfg, row, raw)),
+        "has_pdf": bool(cfg and (_stored_pdf(cfg, row, raw) or has_scan(raw))),
         "locked": locked if isinstance(locked, bool) else None,
         "embargo_until": raw.get("embargo_until"),
         "urlausn": _citation(row["source"], row["court"], row["case_number"],

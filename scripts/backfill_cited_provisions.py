@@ -9,6 +9,7 @@ Idempotent: re-running overwrites existing values with freshly extracted ones.
 Usage:
     uv run python scripts/backfill_cited_provisions.py
     uv run python scripts/backfill_cited_provisions.py --source haestirettur
+    uv run python scripts/backfill_cited_provisions.py --source haestirettur --missing-only
     uv run python scripts/backfill_cited_provisions.py --limit 50
 """
 import argparse
@@ -33,7 +34,7 @@ log = logging.getLogger(__name__)
 BATCH_SIZE = 200
 
 
-async def backfill(source_name: str | None = None, limit: int | None = None) -> None:
+async def backfill(source_name: str | None = None, limit: int | None = None, missing_only: bool = False) -> None:
     engine = create_async_engine(_get_db_url())
 
     # Fetch document IDs + body_text
@@ -43,6 +44,9 @@ async def backfill(source_name: str | None = None, limit: int | None = None) -> 
         if source_name:
             source_filter = "AND s.short_name = :sn"
             params["sn"] = source_name
+        # NULL also means "read, none found"; those few are simply read again.
+        if missing_only:
+            source_filter += " AND d.cited_provisions IS NULL"
 
         rows = (await conn.execute(text(f"""
             SELECT d.id, d.body_text
@@ -103,8 +107,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", default=None, help="Limit to one source short_name")
     parser.add_argument("--limit", type=int, default=None, help="Process only N docs (smoke test)")
+    parser.add_argument("--missing-only", action="store_true", help="Only documents with no stored provisions")
     args = parser.parse_args()
-    asyncio.run(backfill(args.source, args.limit))
+    asyncio.run(backfill(args.source, args.limit, args.missing_only))
 
 
 if __name__ == "__main__":
