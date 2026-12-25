@@ -39,6 +39,7 @@ import engine.database.connection as _db_conn  # noqa: E402
 from engine.config.sources import get_config  # noqa: E402
 from engine.database.connection import init_db  # noqa: E402
 from engine.database.models import Document, Source  # noqa: E402
+from engine.processors.althingi_ocr import ocr_section  # noqa: E402
 from engine.processors.althingi_parser import (  # noqa: E402
     Case, Parsed, amended_acts, match_act, parse_case, parse_skjal_case, parse_thingskjal,
 )
@@ -46,9 +47,10 @@ from engine.processors.pdf_parser import docling_ocr_pdf  # noqa: E402
 from engine.processors.renderer import unique_verdict_filename, verdict_filename, write_markdown  # noqa: E402
 from engine.processors.validator import validate  # noqa: E402
 from scripts.fetch_althingi import CATALOG, ROOT, Skjal, kind, parse_skjol, wanted, write_atomic  # noqa: E402
+from scripts.ocr_althingi import OCR  # noqa: E402
 
 SHORT_NAME = "logskyringargogn"
-PARSER_VERSION = 2            # raise it after a parser change, so that every document is read again
+PARSER_VERSION = 6            # raise it after a parser change, so that every document is read again
 WORKERS = 6
 _SITE = "https://www.althingi.is"
 
@@ -136,9 +138,16 @@ def _parse_file(path: str) -> Parsed:
     return parse_thingskjal(Path(path).read_bytes())
 
 
+def _ocr_file(s: Skjal) -> bytes:
+    """What ocr_althingi.py read from the document's scanned pages; empty if there are none."""
+    path = OCR / f"{s.external_id}.json"
+    return path.read_bytes() if path.exists() else b""
+
+
 def build_document(s: Skjal, parsed: Parsed, case: Case | None, act: str | None,
                    act_from: str | None, sha: str, source_id: uuid.UUID, config) -> Document:
     doc_type = kind(s.type)
+    scanned = json.loads(_ocr_file(s) or b"{}")
     amends = list(case.amends) if case else []
     if doc_type == "Frumvarp" and (not amends or case.amends_damaged):
         amends += [n for n in amended_acts(parsed.title, parsed.text) if n not in amends]
@@ -151,6 +160,8 @@ def build_document(s: Skjal, parsed: Parsed, case: Case | None, act: str | None,
             "documents": {str(k): v for k, v in case.documents.items()}},
         "amends": amends, "act": act, "act_from": act_from, "sha": sha,
     }
+    if scanned:
+        raw["ocr_pages"] = [int(n) for n in scanned]
     doc = Document(
         id=uuid.uuid4(), source_id=source_id, external_id=s.external_id,
         url=f"{_SITE}/altext/{s.lthing}/s/{s.nr:04d}.html", raw_api_data=raw,
@@ -158,7 +169,7 @@ def build_document(s: Skjal, parsed: Parsed, case: Case | None, act: str | None,
         document_date=date.fromisoformat(s.date) if s.date else None,
         court=config.abbreviation, verdict_type=doc_type, instance_tier=config.instance_tier,
         plaintiffs=None, defendants=None, keywords=(case.subjects if case else None) or None,
-        summary=summary_text(parsed.title, s, case, act), body_text=parsed.text or None,
+        summary=summary_text(parsed.title, s, case, act), body_text=(parsed.text + ocr_section(scanned)) or None,
         lower_body_text=None,
     )
     errors = validate(doc, config)
@@ -187,7 +198,7 @@ def load_lthing(lt: int) -> tuple[list[Skjal], dict[int, Case]]:
 
 
 def _sha(s: Skjal, case: Case | None, act: str | None) -> str:
-    h = hashlib.md5((ROOT / f"{s.external_id}.pdf").read_bytes())
+    h = hashlib.md5((ROOT / f"{s.external_id}.pdf").read_bytes() + _ocr_file(s))
     h.update(json.dumps([PARSER_VERSION, s.type, s.date, s.pdf, act, case and [
         case.nr, case.title, case.subtitle, case.status, case.amends, case.subjects,
         sorted(case.documents)]], ensure_ascii=False).encode())
@@ -247,7 +258,6 @@ async def main(lthings: list[int] | None, dry_run: bool, force: bool, limit: int
             docs, by_doc = load_lthing(lt)
             if not docs:
                 continue
-            titles: dict[int, str] = {}
             todo, acts = [], {}
             # The act is a property of the case, matched by the bill's printed title, so
             # bills are read before the opinions on them.
