@@ -89,8 +89,9 @@ _ÚRSKURÐARORÐ_RE = re.compile(
     r'^(?!#)' + _spaced('Úrskurðarorð') + r'(\:?)(?=[;:_.\s]|$)',
     re.MULTILINE | re.IGNORECASE,
 )
+# A lower-case 'v' on its own stands between the parties of an English ruling.
 _ROMAN_H2_RE = re.compile(
-    r'^(?!#)((?=[MDCLXVI])M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3}))\.?\s*$',
+    r'^(?!#)(?-i:(?!v\.?[ \t]*$))((?=[MDCLXVI])M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3}))\.?\s*$',
     re.MULTILINE | re.IGNORECASE,
 )
 

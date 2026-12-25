@@ -1,4 +1,4 @@
-"""Fetch and import the committee rulings from urlausnir.is. Never part of the regular update.
+"""Fetch and import the committee rulings and the EU court judgments from urlausnir.is. Never part of the regular update.
 
 Runs, in order:
   1. the list of each body in import_urlausnir.BODIES, and the texts not yet on disk

@@ -53,7 +53,7 @@ Landsréttur og Héraðsdómstólar nota `heading_fonts={"Bold": "## "}` því f
 
 | Flokkur | Innihald |
 |---|---|
-| **Dómstólar** | Hæstiréttur (Dómar / Úrskurðir / Málskotsbeiðnir), Landsréttur (Dómar / Úrskurðir), Héraðsdómstólar, Landsdómur, Félagsdómur, Endurupptökudómur, EFTA-dómstóllinn, Mannréttindadómstóll Evrópu |
+| **Dómstólar** | Hæstiréttur (Dómar / Úrskurðir / Málskotsbeiðnir), Landsréttur (Dómar / Úrskurðir), Héraðsdómstólar, Landsdómur, Félagsdómur, Endurupptökudómur, EFTA-dómstóllinn, Dómstóll Evrópusambandsins, Mannréttindadómstóll Evrópu |
 | **Stjórnsýsla o.fl.** | Fjarskiptastofa, Fjölmiðlanefnd, Persónuvernd, Samgöngustofa, Samkeppniseftirlitið, Umboðsmaður Alþingis, Hugverkastofa, Neytendastofa |
 | **Nefndir o.fl.** | Allt annað — kærunefndir, úrskurðarnefndir, ráðuneytaúrskurðir |
 | **Bækur og fræðiskrif** | `logfraediritgerdir` (Skemman), `logfraedibaekur` |

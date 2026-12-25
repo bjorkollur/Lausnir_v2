@@ -201,6 +201,26 @@ uv run --env-file .env python scripts/update_all.py --only urlausnir
 - **Lykilorð** er efnisflokkurinn í fyrirsögn úrskurðarins; 25 mál hafa engan.
 - **Vantar:** sex mál eru á skránni án texta: L-45/2010, L-4/2011, L-29/2011, L-50/2012, L-15/2015 og L-7/2016.
 
+### Dómstóll Evrópusambandsins — `import_urlausnir.py --source esb_domstollinn` (25.12.2026)
+
+Dómar frá 1954 til dagsins í dag, allir á ensku (`lang = 'en'`), úr stofnun 635 á urlausnir.is. Ein heimild fyrir allt safnið; bókstafur málsnúmersins segir til um dómstólinn: C- er Dómstóllinn, T- Almenni dómstóllinn, F- Starfsmannadómstóllinn (2005–2016). Til 1989 var enginn bókstafur („95/78“). Tilvitnun: „ESBd. C-602/22 P 11. desember 2025 – Dómur“. Kemur aðeins með `--only urlausnir`, eins og annað þaðan.
+
+`engine/processors/cjeu.py` les textana, sem eru vefsíður af EUR-Lex og Curia í fimm sniðum eftir tímabilum, og skilar þeim öllum í einu sniði: `## ` fyrirsagnir og hver málsgrein dómsins sem eigin blokk, „N. Texti“, svo leitin vitni í málsgrein.
+
+- **Málsgreinanúmer:** aðeins númer dómsins sjálfs byrja blokk. Tilvitnuð ákvæði, upptalningar og dómsorð fylgja á eftir línuskilum innan blokkar, og númer í reifun eru skrifuð „1)“, svo þau verði ekki að röngum akkerum. `_best_chain` velur öruggustu hækkandi röðina og fylgir útdráttum sem hlaupa úr 12 í 57. Dómar frá því fyrir um 1970 hafa engin númer.
+- **Rangur texti:** um tuttugu mál geyma texta um annað mál (T-73/21 geymir þýskan dóm frá 2018, T-54/02 yngri dóm í sama máli). Þeim er sleppt og þau talin upp í keyrslunni. Texti telst réttur þegar málsnúmerið er í upphafi hans eða dagsetning dómsins í honum.
+- **Dagsetning:** dagsetning dómsins sjálfs gildir umfram skrána (`date_listed` geymir hina), nema ártalið í ECLI sýni að prentvillan sé í dómnum (`settle_day`).
+- **Tegund** er lesin úr titlinum; skráin kallar nær alla dóma „úrskurð“.
+- **Sameinuð mál:** öll númer eru í `raw_api_data.case_numbers`. Tvö eða þrjú eru í málsnúmerinu („C-6/90 og C-9/90“), fleiri verða „C-46/93 o.fl.“.
+- **Reifun** er dómsorðið. **Lykilorð** eru efnisorð dómsins; flest mál frá því fyrir 1979 hafa engin.
+- **Aðeins reifun birt:** um 1.650 dómar, flestir frá 2006–2012, voru aðeins birtir sem stutt reifun á ensku (`summary_only`). Þar vísa „see para. 95“ í heildartexta sem er ekki hér.
+- **Dómsorðið vantar í 72 dóma**, flesta frá 2003 og vorinu 1996: texti urlausnir.is fer beint úr „hereby rules:“ í nöfn dómaranna. Þar er reifunin tóm, `raw_api_data.operative_missing` er satt og `validation_errors` segir frá. Dómsorðið er á EUR-Lex (`url`).
+- **Slitnar setningar:** frá um 2012 stóðu skáletruð orð (nöfn dóma, latína) í eigin línu í frumtextanum. `_put_together` setur setninguna saman aftur, en liðir í upptalningu og nöfn dómara halda sínum línum. Myndir af vörumerkjum fylgja ekki textanum.
+- **Sleppt úr textanum:** efnisyfirliti, tilkynningum, og skýrslu framsögumanns eða áliti aðallögsögumanns sem er prentað á undan dómnum.
+- **Vantar:** 4.346 mál eru á skránni án texta, þar af 3.217 frá Almenna dómstólnum.
+
+Prófun áður en öllu er hleypt af stað: `--sample 100` tekur dóma með jöfnu millibili yfir allt tímabilið. Endurkeyrsla skrifar aðeins það sem hefur breyst.
+
 ### Lagasafn
 
 `sync_lagasafn.py` + `processors/lagasafn_parser.py`. Sækir ZIP af HTML frá Alþingi, þáttar í skipulögð ákvæði:

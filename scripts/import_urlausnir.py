@@ -1,11 +1,13 @@
-"""Import committee rulings from urlausnir.is: insurance 1999–2016, finance 2001–2016, consumer complaints 2006–2019
+"""Import rulings from urlausnir.is. Icelandic committees: insurance 1999–2016, finance 2001–2016, consumer complaints 2006–2019
 (opinions of kærunefnd lausafjár- og þjónustukaupa, which became kærunefnd vöru- og þjónustukaupa at the start of
-2020) and student loans from 2000 on (málskotsnefnd LÍN and its successor, one source).
+2020) and student loans from 2000 on (málskotsnefnd LÍN and its successor, one source). And the judgments of the
+Court of Justice of the European Union from 1954 on, in English (read by engine/processors/cjeu.py); a text filed
+there under a case it is not about is left out.
 
 Input: raw/urlausnir/{body}/listi.json and {id}.json, fetched by sync_urlausnir.py (scripts/fetch_urlausnir.py).
 The committees' own sites begin where this script stops (import_nefndir.py with the cases of 2017,
 import_kaeruna_voruthjonusta.py with those of 2020), so the two never hold the same case; the student loan cases
-come only from here. Rerunning updates the same documents.
+and the EU judgments come only from here. Rerunning updates the same documents.
 
 Most texts come from PDFs whose words are often broken by stray spaces; engine/processors/broken_words.py mends
 them. The student loan rulings come from web pages and need no mending. The text as it was fetched stays on disk.
@@ -34,7 +36,7 @@ from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from sqlalchemy import func, null as sa_null, select
+from sqlalchemy import func, null as sa_null, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 import engine.database.connection as _db_conn
@@ -42,6 +44,7 @@ from engine.config.sources import SourceConfig, get_config
 from engine.database.connection import init_db
 from engine.database.models import Document
 from engine.processors.broken_words import mend
+from engine.processors.cjeu import read_ruling
 from engine.processors.renderer import unique_verdict_filename, verdict_filename, write_markdown
 from engine.processors.validator import validate
 from scripts.import_nefndir import FJA_HEAD_RX, VAT_HEAD_RX, _ensure_source, fja_summary, reykjavik_date, vat_conclusion
@@ -59,6 +62,7 @@ BODIES = {
     "urnefnd_fjarmal": Bodies((51563,), 2016),
     "kaeruna_voruthjonusta": Bodies((390343,), 2019),
     "malskotsnefnd_namsmanna": Bodies((390346, 390345)),
+    "esb_domstollinn": Bodies((635,)),
 }
 _FILES_NAMED_BY_NUMBER = {"urnefnd_vatrygg", "urnefnd_fjarmal"}
 
@@ -347,7 +351,49 @@ def loan_summary(text: str, subject: str) -> str:
 
 # ── Document ──────────────────────────────────────────────────────────────────
 
-def build_document(row: dict, answer: dict, same_number: list[dict], *, source_id: uuid.UUID, config: SourceConfig) -> Document:
+def eu_case_number(numbers: list[str]) -> str:
+    """Joined cases as the EFTA Court's are written here: 'C-6/90 og C-9/90'; more than three by the first."""
+    if len(numbers) > 3:
+        return f"{numbers[0]} o.fl."
+    return " og ".join(filter(None, [", ".join(numbers[:-1]), numbers[-1]]))
+
+
+def build_eu_judgment(row: dict, answer: dict, *, source_id: uuid.UUID, config: SourceConfig) -> Document | None:
+    """The document, or None when the text is not the ruling it is filed under."""
+    listed = date.fromisoformat(row["dagsetning"])
+    ruling = read_ruling(answer["texti_urlausnar"], row["malsnr"], listed, row.get("vefid"))
+    if ruling is None:
+        return None
+    raw: dict[str, Any] = {"origin": "urlausnir.is", "listi": row, "texti_md5": answer.get("texti_urlausnar_md5"), "ecli": row.get("vefid"),
+                           "case_numbers": ruling.numbers}
+    if ruling.report:
+        raw["report"] = ruling.report
+    if ruling.summary_only:
+        raw["summary_only"] = True
+    if ruling.operative_missing:
+        raw["operative_missing"] = True
+    if ruling.day != listed:
+        raw["date_listed"] = row["dagsetning"]
+    summary = ruling.operative
+    if summary and len(summary) > 1500:
+        summary = summary[:1498].rpartition(" ")[0] + " …"
+    doc = Document(
+        id=uuid.uuid4(), source_id=source_id, external_id=f"urlausnir-{row['merkimidi_id']}", url=row.get("html_slod") or row.get("pdf_slod"),
+        raw_api_data=raw, case_number=eu_case_number(ruling.numbers), document_date=ruling.day, court=config.abbreviation,
+        verdict_type=ruling.kind, instance_tier=config.instance_tier,
+        plaintiffs=[{"name": n} for n in ruling.applicants] or None, defendants=[{"name": n} for n in ruling.defendants] or None,
+        keywords=ruling.keywords or None, summary=summary, body_text=ruling.body, lower_body_text=None, lang=config.lang_default,
+    )
+    errors = validate(doc, config)
+    if ruling.operative_missing:
+        errors = [*errors, {"field": "summary", "message": "The operative part is missing from the source text"}]
+    doc.validation_errors = errors or None
+    return doc
+
+
+def build_document(row: dict, answer: dict, same_number: list[dict], *, source_id: uuid.UUID, config: SourceConfig) -> Document | None:
+    if config.short_name == "esb_domstollinn":
+        return build_eu_judgment(row, answer, source_id=source_id, config=config)
     text, mended = ruling_text(answer["texti_urlausnar"], config.short_name)
     if config.short_name == "kaeruna_voruthjonusta":
         number, printed = opinion_number(row, same_number, text)
@@ -394,8 +440,8 @@ def build_document(row: dict, answer: dict, same_number: list[dict], *, source_i
     return doc
 
 
-def _build(job: tuple[str, uuid.UUID, list[tuple[dict, Path, list[dict]]]]) -> list[dict]:
-    """The columns of some documents (runs in a worker process)."""
+def _build(job: tuple[str, uuid.UUID, list[tuple[dict, Path, list[dict]]]]) -> list[dict | str]:
+    """The columns of some documents, or the number of a case whose text is about something else (runs in a worker process)."""
     source, source_id, some = job
     out = []
     for row, file, same_number in some:
@@ -403,22 +449,32 @@ def _build(job: tuple[str, uuid.UUID, list[tuple[dict, Path, list[dict]]]]) -> l
         same = [row if r["merkimidi_id"] == row["merkimidi_id"] else r for r in same_number]
         answer = json.loads(file.read_text(encoding="utf-8"))["færsla"]
         doc = build_document(row, answer, same, source_id=source_id, config=get_config(source))
-        out.append({c: getattr(doc, c) for c in _COLUMNS})
+        out.append({c: getattr(doc, c) for c in _COLUMNS} if doc else f"{row['malsnr'][0]} ({row['dagsetning']})")
     return out
 
 
 _COLUMNS = ("id", "source_id", "external_id", "url", "raw_api_data", "case_number", "document_date", "court", "verdict_type",
-            "instance_tier", "plaintiffs", "defendants", "keywords", "summary", "body_text", "lower_body_text", "validation_errors")
+            "instance_tier", "plaintiffs", "defendants", "keywords", "summary", "body_text", "lower_body_text", "lang", "validation_errors")
 
 
-async def _upsert(session, doc: Document) -> None:
+def upsert_statement(doc: Document):
+    """Insert or update; a document that has not changed is not rewritten."""
     columns = (*_COLUMNS, "verdict_filename")
     stmt = pg_insert(Document).values(**{c: sa_null() if getattr(doc, c) is None else getattr(doc, c) for c in columns})
     changed = {c: stmt.excluded[c] for c in columns if c not in ("id", "source_id", "external_id")}
-    await session.execute(stmt.on_conflict_do_update(constraint="uq_doc_source_external", set_=changed | {"updated_at": func.now()}))
+    differs = or_(*(getattr(Document, c).is_distinct_from(new) for c, new in changed.items()))
+    return stmt.on_conflict_do_update(constraint="uq_doc_source_external", set_=changed | {"updated_at": func.now()}, where=differs)
 
 
-async def run(source: str, *, dry_run: bool, workers: int) -> None:
+def spread(rows: list[dict], sample: int | None) -> list[dict]:
+    """`sample` rulings at even intervals from the oldest to the newest, for a trial."""
+    if sample is None or sample >= len(rows):
+        return rows
+    ordered = sorted(rows, key=lambda r: r["dagsetning"])
+    return [ordered[i * len(ordered) // sample] for i in range(sample)]
+
+
+async def run(source: str, *, dry_run: bool, workers: int, sample: int | None = None) -> None:
     config, bodies = get_config(source), BODIES[source]
     rows, files = [], {}
     for body in bodies.numbers:
@@ -452,12 +508,15 @@ async def run(source: str, *, dry_run: bool, workers: int) -> None:
     taken = set(named.values())
     elsewhere = {n for e, _, n in known if not e.startswith("urlausnir-")}
 
-    jobs = [(r, files[r["merkimidi_id"]], by_number[(r["malsnr"] or [""])[0]]) for r in here]
-    flags, done = Counter(), 0
+    jobs = [(r, files[r["merkimidi_id"]], by_number[(r["malsnr"] or [""])[0]]) for r in spread(here, sample)]
+    flags, refused, done, written = Counter(), [], 0, 0
     with ProcessPoolExecutor(workers) as pool:
         for built in pool.map(_build, [(source, source_id, jobs[i:i + 100]) for i in range(0, len(jobs), 100)]):
             async with _db_conn.AsyncSessionLocal() as session:
                 for columns in built:
+                    if isinstance(columns, str):
+                        refused.append(columns)
+                        continue
                     doc = Document(**columns)
                     if doc.case_number in elsewhere:
                         log.warning("%s is already here from the committee's own site; left out", doc.case_number)
@@ -466,12 +525,15 @@ async def run(source: str, *, dry_run: bool, workers: int) -> None:
                     done += 1
                     if dry_run:
                         continue
-                    doc.verdict_filename = named.get(doc.external_id) or unique_verdict_filename(verdict_filename(doc, config), taken)
+                    doc.verdict_filename = named.get(doc.external_id) or unique_verdict_filename(verdict_filename(doc, config).replace(".", ""), taken)
                     taken.add(doc.verdict_filename)
-                    await _upsert(session, doc)
-                    write_markdown(doc, config, vf=doc.verdict_filename)
+                    if (await session.execute(upsert_statement(doc))).rowcount:
+                        written += 1
+                        write_markdown(doc, config, vf=doc.verdict_filename)
                 await session.commit()
-    log.info("%s: %d rulings%s", source, done, " (dry run, nothing written)" if dry_run else "")
+    log.info("%s: %d rulings, %s", source, done, "nothing written (dry run)" if dry_run else f"{written} new or changed")
+    if refused:
+        log.info("%s: %d left out, the text is about something else: %s", source, len(refused), ", ".join(refused))
     for flag, n in flags.most_common(12):
         log.info("   %5d  %s", n, flag)
 
@@ -480,12 +542,13 @@ async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", choices=sorted(BODIES), help="one committee only")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--sample", type=int, help="a trial: only so many rulings, spread evenly over the years")
     ap.add_argument("--workers", type=int, default=5)
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     await init_db()
     for source in [args.source] if args.source else sorted(BODIES):
-        await run(source, dry_run=args.dry_run, workers=args.workers)
+        await run(source, dry_run=args.dry_run, workers=args.workers, sample=args.sample)
 
 
 if __name__ == "__main__":

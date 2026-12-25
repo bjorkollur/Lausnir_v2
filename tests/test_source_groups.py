@@ -54,3 +54,8 @@ def test_hugverkastofa_in_stjornsysla():
 def test_skemman_in_baekur():
     baekur = next(c for c in SCOPE_TREE if c["key"] == "baekur")
     assert [leaf["key"] for leaf in baekur["children"]] == ["logfraediritgerdir", "logfraedibaekur"]
+
+
+def test_the_european_courts_are_courts():
+    courts = next(c for c in SCOPE_TREE if c["key"] == "domstolar")
+    assert [leaf["key"] for leaf in courts["children"]][-3:] == ["efta_domstollinn", "esb_domstollinn", "mde"]

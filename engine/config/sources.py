@@ -282,6 +282,20 @@ _SOURCES: list[SourceConfig] = [
         h1_use_display_name=True,
     ),
     SourceConfig(
+        short_name="esb_domstollinn",
+        display_name="Dómstóll Evrópusambandsins",
+        abbreviation="ESBd.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",         # úr textanum → plaintiffs/defendants (engine/processors/cjeu.py)
+        verdict_type_default="Dómur",
+        verdict_types_allowed=["Dómur", "Úrskurður", "Álit", "Ákvörðun"],
+        case_number_prefix="",        # C- = Dómstóllinn, T- = Almenni dómstóllinn, F- = Starfsmannadómstóllinn; enginn stafur til 1989
+        foreign_case_numbers=True,
+        h1_use_display_name=True,
+        lang_default="en",
+    ),
+    SourceConfig(
         short_name="mde",
         display_name="Mannréttindadómstóll Evrópu",
         abbreviation="MDE",

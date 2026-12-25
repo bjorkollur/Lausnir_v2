@@ -81,7 +81,7 @@ def test_sync_fetches_only_what_is_missing_from_before_2017(monkeypatch, tmp_pat
 
     lists = {7611: [row(1, "4/1999"), row(2, "5/1999"), row(3, "1/2017")], 51563: [row(4, "8/2001"), row(5, "2/2020")],
              390343: [row(6, "65/2019"), row(7, "1/2020")],
-             390346: [row(8, "L-7/2011")], 390345: [row(9, "M-6/2025")]}
+             390346: [row(8, "L-7/2011")], 390345: [row(9, "M-6/2025")], 635: [row(10, "C-912/15")]}
     (tmp_path / "7611").mkdir()
     (tmp_path / "7611/1.json").write_text("{}")
     asked = []
@@ -92,5 +92,5 @@ def test_sync_fetches_only_what_is_missing_from_before_2017(monkeypatch, tmp_pat
         return httpx.Response(200, json={"listi": listed[0]}) if listed else _text("Mál nr. 5/1999")
 
     su.fetch(_api(monkeypatch, handler), tmp_path)
-    assert sorted(asked) == [f"/api/urlausnalisti/{body}/" for body in (390343, 390345, 390346, 51563, 7611)] + [
-        f"/api/urlausnartexti/{i}/key/KEY" for i in (2, 4, 6, 8, 9)]
+    assert sorted(asked) == [f"/api/urlausnalisti/{body}/" for body in (390343, 390345, 390346, 51563, 635, 7611)] + [
+        f"/api/urlausnartexti/{i}/key/KEY" for i in (10, 2, 4, 6, 8, 9)]
