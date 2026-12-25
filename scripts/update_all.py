@@ -96,12 +96,12 @@ _DEDICATED_SCRIPTS: dict[str, str] = {
     "mde":                    "import_mde.py",
     # Fetch, import and link in one; www.althingi.is is asked once per 5 s.
     "logskyringargogn":       "sync_althingi.py",
-    # Older rulings of three committees; see _BY_NAME_ONLY.
+    # Committee rulings from urlausnir.is; see _BY_NAME_ONLY.
     "urlausnir":              "sync_urlausnir.py",
 }
 
-# Run only when named with --only: these are finished collections that another importer carries on,
-# so the regular update has nothing to fetch there (decision of 25.12.2026).
+# Run only when named with --only, whenever the user wants it (decision of 25.12.2026). Mostly finished
+# collections that another importer carries on; new student loan rulings come only this way.
 _BY_NAME_ONLY: set[str] = {"urlausnir"}
 
 def _stjornarradid_sources() -> list[str]:

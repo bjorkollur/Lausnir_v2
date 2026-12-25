@@ -172,9 +172,9 @@ Klippingin er í `engine/processors/domasafn.py` (hrein föll, prófuð): blaðs
 
 Sérkenni raðanna: `external_id = domasafn-409-<id>`, `volume` = ártal bindis, `page_start`/`page_end`, `page_offsets` fyrir **bæði** lögin (`"layer": "lower_body"` á færslum undirréttardómsins) og `raw_api_data.scan` = bindi og síður. `case_numbers` geymir öll númer sameinaðra mála; `case_number` er það sem fyrst er prentað. `case_type` er lesið úr prentinu, því island.is flokkar þessa dóma ekki.
 
-### Eldri úrskurðir nefnda frá urlausnir.is — `import_urlausnir.py` (25.12.2026)
+### Úrskurðir nefnda frá urlausnir.is — `import_urlausnir.py` (25.12.2026)
 
-Úrskurðarnefnd í vátryggingamálum 1999–2016 og úrskurðarnefnd um viðskipti við fjármálafyrirtæki 2001–2016 koma frá urlausnir.is, yngri mál af nefndir.is (`import_nefndir.py`). Þaðan koma líka álit kærunefndar lausafjár- og þjónustukaupa 2006–2019 (sjá neðar); yngri mál koma af vef arftakans (`import_kaeruna_voruthjonusta.py`). **Mörkin eru ártal málsnúmersins** (`BODIES`), svo tvær heimildir geta aldrei átt sama málið. Keyrt handvirkt:
+Úrskurðarnefnd í vátryggingamálum 1999–2016 og úrskurðarnefnd um viðskipti við fjármálafyrirtæki 2001–2016 koma frá urlausnir.is, yngri mál af nefndir.is (`import_nefndir.py`). Þaðan koma líka álit kærunefndar lausafjár- og þjónustukaupa 2006–2019 (sjá neðar); yngri mál koma af vef arftakans (`import_kaeruna_voruthjonusta.py`). **Mörkin eru ártal málsnúmersins** (`BODIES`), svo tvær heimildir geta aldrei átt sama málið. Málskotsnefnd námsmanna kemur eingöngu þaðan og hefur engin mörk. Keyrt handvirkt:
 
 ```
 uv run --env-file .env python scripts/update_all.py --only urlausnir
@@ -192,6 +192,14 @@ uv run --env-file .env python scripts/update_all.py --only urlausnir
 - **Sama álit undir tveimur númerum:** níu sinnum birti nefndin sama skjalið aftur undir röngu númeri (2/2015 líka sem 1/2015). `published_twice` sleppir þeim: álitið ber sjálft númer annars máls sem er á skrá sama dag. Álitin sem áttu að vera undir þeim númerum (70/2012, 1/2015, 85/2017, 57/2018, 37/2018, 45/2018, 80/2018, 99/2018 og 25/2019) eru því ekki til á urlausnir.is.
 - **Málsnúmer:** skráin er rétt og prentið með rangt ártal, nema þegar skráin á tvö álit undir sama númeri eða skráarheitið styður prentið (6/2008 → 6/2009, 84/2018 → 84/2017).
 - **Reifun** er það sem beðið var um (I. kafli) og álitsorðið, orðrétt. Kafla sem inniheldur kennitölu er sleppt í reifun.
+
+**Málskotsnefnd Menntasjóðs námsmanna** (`malskotsnefnd_namsmanna`, MSKN., 499 mál frá 2000) tekur yfir tvo aðila á urlausnir.is: málskotsnefnd LÍN (390346, „L-mál“) og arftaka hennar (390345, „M-mál“ frá haustinu 2020). Enginn annar innflutningur sækir þau, svo ný mál koma aðeins með `--only urlausnir`.
+
+- **Texti:** vefsíður, ekki PDF, svo orð eru ekki límd saman (`mended_words` = 0). Inndregin lína byrjar efnisgrein; kunnar fyrirsagnir verða `## `, og þannig þekkir leitin málsatvik, sjónarmið, niðurstöðu og úrskurðarorð.
+- **Númer:** „L-07/2011“ og „L-7/2011“ er sama málið; geymt án núllsins. Fimm mál voru á skrá undir báðum myndum og eru tekin einu sinni (`listed_twice`).
+- **Dagsetning:** ellefu úrskurðir bera ártal ársins á undan. `loan_date` færir þá um ár þegar vikudagurinn í textanum stemmir aðeins þannig **og** textinn nefnir tvær eða fleiri dagsetningar þar á milli; upphaflega dagsetningin er í `date_printed`. L-13/2009 er óleyst og merkt í `validation_errors`.
+- **Lykilorð** er efnisflokkurinn í fyrirsögn úrskurðarins; 25 mál hafa engan.
+- **Vantar:** sex mál eru á skránni án texta: L-45/2010, L-4/2011, L-29/2011, L-50/2012, L-15/2015 og L-7/2016.
 
 ### Lagasafn
 

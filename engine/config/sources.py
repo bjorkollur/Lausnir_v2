@@ -307,6 +307,19 @@ _SOURCES: list[SourceConfig] = [
         h1_use_display_name=True,
     ),
     SourceConfig(
+        # Líka málskotsnefnd Lánasjóðs íslenskra námsmanna (L-mál, til 2020), sem varð málskotsnefnd Menntasjóðs (M-mál).
+        short_name="malskotsnefnd_namsmanna",
+        display_name="Málskotsnefnd Menntasjóðs námsmanna",
+        abbreviation="MSKN.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Úrskurður",
+        verdict_types_allowed=["Úrskurður", "Bókun"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
         short_name="samgongustofa",
         display_name="Samgöngustofa",
         abbreviation="SGS.",

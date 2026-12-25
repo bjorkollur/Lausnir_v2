@@ -76,10 +76,12 @@ def test_sync_fetches_only_what_is_missing_from_before_2017(monkeypatch, tmp_pat
 
     def row(ident, number):
         no, year = number.split("/")
-        return {"merkimidi_id": ident, "dagsetning": f"{year}-05-05", "malsnr": [number], "vefid2": f"Nefnd-{year}-{int(no):03d}"}
+        return {"merkimidi_id": ident, "dagsetning": f"{year}-05-05", "malsnr": [number],
+                "vefid2": f"Nefnd-{year}-{int(no.rpartition('-')[2]):03d}"}
 
     lists = {7611: [row(1, "4/1999"), row(2, "5/1999"), row(3, "1/2017")], 51563: [row(4, "8/2001"), row(5, "2/2020")],
-             390343: [row(6, "65/2019"), row(7, "1/2020")]}
+             390343: [row(6, "65/2019"), row(7, "1/2020")],
+             390346: [row(8, "L-7/2011")], 390345: [row(9, "M-6/2025")]}
     (tmp_path / "7611").mkdir()
     (tmp_path / "7611/1.json").write_text("{}")
     asked = []
@@ -90,5 +92,5 @@ def test_sync_fetches_only_what_is_missing_from_before_2017(monkeypatch, tmp_pat
         return httpx.Response(200, json={"listi": listed[0]}) if listed else _text("Mál nr. 5/1999")
 
     su.fetch(_api(monkeypatch, handler), tmp_path)
-    assert sorted(asked) == ["/api/urlausnalisti/390343/", "/api/urlausnalisti/51563/", "/api/urlausnalisti/7611/",
-                             "/api/urlausnartexti/2/key/KEY", "/api/urlausnartexti/4/key/KEY", "/api/urlausnartexti/6/key/KEY"]
+    assert sorted(asked) == [f"/api/urlausnalisti/{body}/" for body in (390343, 390345, 390346, 51563, 7611)] + [
+        f"/api/urlausnartexti/{i}/key/KEY" for i in (2, 4, 6, 8, 9)]

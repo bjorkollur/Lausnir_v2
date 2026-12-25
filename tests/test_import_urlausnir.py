@@ -333,3 +333,106 @@ def test_a_signature_with_the_chair_on_the_same_line_ends_the_operative_part():
 def test_the_committees_own_name_is_made_whole(printed):
     text = iu.ruling_text(_opinion().replace("lausafjár - og\nþjónustukaupa", printed), _KVTH)[0]
     assert "um álit kærunefndar lausafjár- og þjónustukaupa vegna" in " ".join(text.split())
+
+
+# ── Rulings on student loans ──────────────────────────────────────────────────
+
+_LOANS = "malskotsnefnd_namsmanna"
+
+
+def _loan_ruling(title="L-07/2011 - Námslengd - beiðni um undanþágu", opened="Ár 2012, miðvikudaginn 18. janúar", more=""):
+    return f"""
+    {title}
+     Úrskurður
+     {opened}, kvað málskotsnefnd Lánasjóðs
+íslenskra námsmanna upp svohljóðandi úrskurð í málinu nr. L-7/2011.
+     Kæruefni
+     Með kæru dagsettri 4. nóvember 2011 kærði kærandi ákvörðun
+stjórnar. Skuldað er in solidum á
+grundvelli skuldabréfs. {more}
+     Málsatvik og ágreiningsefni
+     Kærandi sótti um lán.
+     Sjónarmið kæranda
+     Kærandi vísar til veikinda.
+     Niðurstaða
+     Niðurstaða stjórnar var rétt.
+     Úrskurðarorð
+     Hinn kærði úrskurður frá 1. október 2011 í máli kæranda er
+staðfestur.
+
+"""
+
+
+def _loan_row(number, day="2012-01-18", ident=1, **more):
+    return {"merkimidi_id": ident, "dagsetning": day, "malsnr": [number], "tegund": "úrskurður", "html_slod": "https://example.is/u/1",
+            "vefid2": "MálskotsnefndMenntasjóðsNámsmanna-52e63ef2-4824-4969-9012-08da5a89e826", **more}
+
+
+def test_loan_ruling_document():
+    doc = _doc(_loan_ruling(), _loan_row("L-07/2011"), _LOANS)
+    assert (doc.case_number, doc.document_date, doc.verdict_type, doc.court) == ("L-7/2011", date(2012, 1, 18), "Úrskurður", "MSKN.")
+    assert doc.url == "https://example.is/u/1"
+    assert doc.keywords == ["Námslengd"]
+    assert doc.summary == ("Námslengd – beiðni um undanþágu. Úrskurðarorð: Hinn kærði úrskurður frá 1. október 2011 í máli kæranda "
+                           "er staðfestur.")
+    paragraphs = doc.body_text.split("\n\n")
+    assert paragraphs[:2] == ["L-07/2011 - Námslengd - beiðni um undanþágu", "## Úrskurður"]
+    assert "## Málsatvik og ágreiningsefni" in paragraphs and "## Úrskurðarorð" in paragraphs
+    assert "Niðurstaða stjórnar var rétt." in paragraphs                            # a sentence, not a heading
+    assert "in solidum á grundvelli skuldabréfs." in doc.body_text                  # words are left alone, lines joined
+    assert doc.raw_api_data["mended_words"] == 0 and doc.validation_errors is None
+
+
+def test_loan_minutes():
+    doc = _doc("    M-4/2024 - Niðurfelling ábyrgðar\n      Bókun um frávísun máls.\n     " + "Kærandi sendi kæru til nefndarinnar. " * 12,
+               _loan_row("M-4/2024", "2024-03-22", tegund="bókun"), _LOANS)
+    assert (doc.verdict_type, doc.keywords, doc.summary) == ("Bókun", ["Niðurfelling ábyrgðar"], "Niðurfelling ábyrgðar.")
+
+
+@pytest.mark.parametrize("title, keyword, subject", [
+    ("L-1/2010 - Umsóknarfrestur og útborgun Beiðni um frest", "Umsóknarfrestur og útborgun", "Umsóknarfrestur og útborgun – beiðni um frest."),
+    ("L-1/2010 - undanþágur frá afborgun – synjun", "Undanþágur frá afborgun", "Undanþágur frá afborgun – synjun."),
+    ("M-1/2023 - Undanþága frá afborgun námsláns", "Undanþágur frá afborgun", "Undanþága frá afborgun námsláns."),
+    ("M-1/2023 - Synjun á framfærsluláni.", None, "Synjun á framfærsluláni."),
+    ("M-1/2023 - Tekjutengd afborgun", "Tekjutengd afborgun", "Tekjutengd afborgun."),
+    ("M-1/2023 - Málinu vísað frá", None, "Málinu vísað frá."),
+])
+def test_loan_subject(title, keyword, subject):
+    assert iu.loan_subject(title) == (keyword, subject)
+
+
+def test_loan_date_with_last_years_number_is_moved_when_the_weekday_and_the_text_agree():
+    text = _loan_ruling(opened="Ár 2011, miðvikudaginn 18. janúar", more="Umsögn barst 2. desember 2011 og svar 9. desember 2011.")
+    assert iu.loan_date(_loan_row("L-07/2011", "2011-01-18"), text) == (date(2012, 1, 18), None)
+    doc = _doc(text, _loan_row("L-07/2011", "2011-01-18"), _LOANS)
+    assert doc.document_date == date(2012, 1, 18) and doc.raw_api_data["date_printed"] == "2011-01-18" and doc.validation_errors is None
+
+
+def test_loan_date_stands_when_only_the_weekday_is_wrong():
+    assert iu.loan_date(_loan_row("L-07/2011", "2012-01-18"), _loan_ruling(opened="Ár 2012, fimmtudaginn 18. janúar")) == (date(2012, 1, 18), None)
+
+
+def test_loan_date_stands_when_the_text_names_later_deadlines():
+    text = _loan_ruling(more="Frestur er til 1. mars 2012 og 1. september 2012.")
+    assert iu.loan_date(_loan_row("L-07/2011"), text) == (date(2012, 1, 18), None)
+
+
+def test_loan_date_that_cannot_be_right_is_kept_and_reported():
+    text = _loan_ruling(opened="Ár 2011, föstudaginn 18. janúar", more="Umsögn barst 2. desember 2011.")
+    day, problem = iu.loan_date(_loan_row("L-07/2011", "2011-01-18"), text)
+    assert day == date(2011, 1, 18) and "1.10.2011" in problem
+
+
+def test_a_ruling_listed_twice_is_taken_once():
+    rows = [_loan_row("L-08/2018", "2019-09-18", 1), _loan_row("L-8/2018", "2019-09-18", 2), _loan_row("L-8/2019", "2019-09-18", 3),
+            _loan_row("L-08/2018", "2020-01-08", 4)]
+    assert iu.listed_twice(rows) == {1}
+
+
+def test_loan_cases_have_no_last_year_and_file_names_are_not_numbers():
+    rows = [_loan_row("L-07/2011"), _loan_row("M-6/2025", "2026-10-06")]
+    assert iu.wanted(rows, _LOANS) == rows
+
+
+def test_student_loans_are_one_source_with_two_bodies():
+    assert iu.BODIES[_LOANS].numbers == (390346, 390345)

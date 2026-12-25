@@ -1,11 +1,11 @@
-"""Fetch and import the older committee rulings from urlausnir.is. Never part of the regular update.
+"""Fetch and import the committee rulings from urlausnir.is. Never part of the regular update.
 
 Runs, in order:
   1. the list of each body in import_urlausnir.BODIES, and the texts not yet on disk
      (two seconds between requests; a list each and nothing more when nothing is new)
   2. import_urlausnir.py
 
-Cases from 2017 on are neither fetched nor imported: they come from the committees' own site.
+Cases that come from a committee's own site (the later ones, see BODIES) are neither fetched nor imported.
 The search is refreshed by update_all.py after every source, so run this through it, by name:
     uv run --env-file .env python scripts/update_all.py --only urlausnir
 """
@@ -25,9 +25,10 @@ from scripts.fetch_urlausnir import Api, fetch_list, fetch_texts, only_one  # no
 
 
 def fetch(api: Api, root: Path) -> None:
-    for source, (body, _) in import_urlausnir.BODIES.items():
-        rows = import_urlausnir.wanted(fetch_list(api, root, body), source)
-        fetch_texts(api, root, [(body, int(r["merkimidi_id"])) for r in rows])
+    for source, bodies in import_urlausnir.BODIES.items():
+        for body in bodies.numbers:
+            rows = import_urlausnir.wanted(fetch_list(api, root, body), source)
+            fetch_texts(api, root, [(body, int(r["merkimidi_id"])) for r in rows])
 
 
 async def import_all() -> None:
