@@ -184,6 +184,34 @@ def _extract_provisions(soup: BeautifulSoup) -> list[dict[str, Any]]:
 
     return provisions
 
+# ── The day the law took effect ───────────────────────────────────────────────
+# "Tóku gildi 1. janúar 1924. Breytt með: L. 61/1932 (tóku gildi …)". A footnote on a coming amendment may stand before it.
+_HISTORY_RE = re.compile(r'\s*(?:Upphaflega|(?:[\d.–,\s]+gr\.\s+)?(?:T[óo]ku?|Taka|Tekur)\s+gildi)', re.IGNORECASE)
+_HEADER_DATE_RE = re.compile(r'\s*(\d{4})\b.*?\b(\d{1,2}\.\s*(?:' + '|'.join(_MONTHS_IS) + r'))\b', re.IGNORECASE | re.DOTALL)
+
+
+def _took_effect(history: str, case_number: str | None) -> date | None:
+    """The day the law took effect under its present number, or None when its history does not say."""
+    history = ' '.join(history.split())
+    if history.startswith('Upphaflega'):        # reissued: "Endurútgefin, sbr. …, sem l. 3/2006. Tóku gildi 26. janúar 2006."
+        m = re.search(rf'sem l\. {re.escape(case_number or "-")}\. (T[óo]ku? gildi .*)', history)
+        history = m[1] if m else ''
+    own = re.split(r'Breytt með|Endurútgefin', history)[0]
+    corrected = re.search(r'\(á að vera ([^)]*)\)', own)
+    return (_parse_date(corrected[1]) if corrected else None) or _parse_date(own)
+
+
+def _signed(header: str) -> date | None:
+    """"1923  nr. 15  20. júní" → 20 June 1923."""
+    m = _HEADER_DATE_RE.match(header.replace('\xa0', ' '))
+    return _parse_date(f'{m[2]} {m[1]}') if m else None
+
+
+def misfiled(parsed: dict[str, Any], case_number: str | None, document_date: date | None) -> bool:
+    """A law is stored under another number or date than the parser now reads from the same text."""
+    return (parsed["case_number"], parsed["document_date"]) != (case_number, document_date)
+
+
 # ── Main parser ───────────────────────────────────────────────────────────────
 def parse_law_html(html_bytes: bytes, filename: str) -> dict[str, Any]:
     """Parse one law HTML file. Returns a dict with all Document fields."""
@@ -207,22 +235,18 @@ def parse_law_html(html_bytes: bytes, filename: str) -> dict[str, Any]:
     title = soup.find('title')
     if title:
         headers.append(title.get_text())
-    found_header, case_number = False, None
+    found_header, case_number, signed = False, None, None
     for text in headers:
         found_header, case_number = _parse_header(text)
         if found_header:
+            signed = _signed(text)
             break
     if not found_header:
         case_number = _case_number_from_filename(external_id)
 
-    # Effective date — search inside <small> tags for "Tók/Tóku gildi"
-    document_date: date | None = None
-    for small in soup.find_all('small'):
-        text = small.get_text()
-        if 'gildi' in text.lower():
-            document_date = _parse_date(text)
-            if document_date:
-                break
+    # The day the law took effect; the day it was signed when the statute book does not say
+    history = next((s.get_text() for s in soup.find_all('small') if _HISTORY_RE.match(s.get_text())), '')
+    document_date = _took_effect(history, case_number) or signed
     # Fallback: year from case_number
     if document_date is None and case_number:
         try:

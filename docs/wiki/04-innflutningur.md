@@ -269,7 +269,7 @@ Hver kafli (1–48) er sín eigin „heimild" (`lagasafn_01` … `lagasafn_48`).
 **Lagnúmer (`case_number`).** Þetta er lesið úr hausnum: `2015  nr. 45  8. júlí` → `45/2015`. Eldri lög sleppa „nr.“ (`1993  37  30. apríl` → `37/1993`). Fyrsta `<strong>` er borðinn „Lagasafn.“, svo þáttarinn prófar allar þar til haus finnst.
 - Forn lög hafa ekkert númer (`1687    15. apríl`) og fá `NULL`. Tala sem endar á punkti er dagur, ekki númer, og talan í skráarnafninu er innra auðkenni Alþingis.
 - Skráarnafnið (`ááááNNN`) er aðeins notað ef enginn haus finnst.
-- `sync_lagasafn.py` þáttar líka óbreyttar skrár og lagfærir `case_number` ef þáttarinn les það öðruvísi en geymt er. Þá er aðeins númerið uppfært, `fts_is` núllað og `backfill_fts_is.py` keyrt á eftir. Fyrir 4.11.2026 vantaði númer á 422 lög, þar á meðal stjórnsýslulög og stjórnarskrá.
+- `sync_lagasafn.py` þáttar líka óbreyttar skrár og lagfærir `case_number` og `document_date` ef þáttarinn les þau öðruvísi en geymt er (`misfiled`). Breytist númerið er `fts_is` núllað og `backfill_fts_is.py` keyrt á eftir. Fyrir 4.11.2026 vantaði númer á 422 lög, þar á meðal stjórnsýslulög og stjórnarskrá.
 - **Brottfallin lög.** Lög sem detta af númeralistanum eru felld brott.
   - Sync tilkynnir þau.
   - `--prune` eyðir þeim. Fyrst er tekið JSONL-afrit af skjölunum og efnisgreinum þeirra í `{DATA_DIR}/snapshots/lagasafn_prune_<dags>/`. Efnisgreinar, tengingar og útfarandi tilvitnanir eyðast með (cascade), en innfarandi tilvitnanir fá `to_doc_id = NULL`.

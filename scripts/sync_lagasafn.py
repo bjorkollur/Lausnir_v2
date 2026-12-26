@@ -27,6 +27,7 @@ import io
 import logging
 import sys
 import zipfile
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -38,7 +39,7 @@ import engine.database.connection as _db
 from engine.config.sources import SOURCE_REGISTRY
 from engine.database.connection import init_db
 from engine.database.models import Document, Source
-from engine.processors.lagasafn_parser import UNCHAPTERED, build_law_map, parse_law_html
+from engine.processors.lagasafn_parser import UNCHAPTERED, build_law_map, misfiled, parse_law_html
 
 ZIP_URL = "https://www.althingi.is/lagasafn/zip/nuna/allt.zip"
 LAST_MODIFIED_FILE = Path("/tmp/lagasafn_last_modified.txt")
@@ -50,17 +51,17 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger(__name__)
 
 
-async def get_stored_md5s(session) -> dict[str, tuple[str, str, str | None, bool | None]]:
-    """Returns {external_id: (md5, source_id, case_number, in_force)} for all lagasafn documents."""
+async def get_stored_md5s(session) -> dict[str, tuple[str, str, str | None, bool | None, date | None]]:
+    """Returns {external_id: (md5, source_id, case_number, in_force, document_date)} for all lagasafn documents."""
     rows = (await session.execute(
         select(Document.external_id, Document.raw_api_data, Document.source_id, Document.case_number,
-               Document.in_force)
+               Document.in_force, Document.document_date)
         .join(Source, Source.id == Document.source_id)
         .where(Source.short_name.like("lagasafn_%"))
     )).all()
     return {
-        ext_id: (raw.get("md5", ""), str(src_id), case_number, in_force)
-        for ext_id, raw, src_id, case_number, in_force in rows
+        ext_id: (raw.get("md5", ""), str(src_id), case_number, in_force, day)
+        for ext_id, raw, src_id, case_number, in_force, day in rows
         if raw
     }
 
@@ -104,20 +105,19 @@ async def move_law(session, ext_id: str, from_source_id: str, to_source_id: str)
     )
 
 
-async def fix_case_number(session, source_id: str, parsed: dict) -> None:
-    """Metadata-only update for a law whose HTML is unchanged but whose case_number
-    the parser now reads differently (e.g. older headers without "nr.")."""
+async def refile(session, source_id: str, parsed: dict) -> None:
+    """Metadata-only update for a law whose HTML is unchanged but whose case_number or
+    date the parser now reads differently (e.g. older headers without "nr.")."""
     existing = (await session.execute(
         select(Document).where(
             Document.source_id == source_id,
             Document.external_id == parsed["external_id"],
         )
     )).scalar_one()
-    existing.case_number = parsed["case_number"]
-    if existing.document_date is None:
-        existing.document_date = parsed["document_date"]
-    # case_number is part of the lemmatized index text
-    existing.fts_is = None
+    existing.document_date = parsed["document_date"]
+    if existing.case_number != parsed["case_number"]:
+        existing.case_number = parsed["case_number"]
+        existing.fts_is = None      # case_number is part of the lemmatized index text
 
 
 async def sync_law(
@@ -218,7 +218,7 @@ async def main(
     source_name = {sid: sn for sn, sid in source_map.items()}
 
     # 5. Compute MD5 for every HTML file and find changes. Unchanged files are still
-    # parsed so that parser fixes to case_number reach rows imported earlier, and
+    # parsed so that parser fixes to case_number and date reach rows imported earlier, and
     # checked for a chapter change.
     changed: list[str] = []
     renumbered: list[tuple[str, dict]] = []
@@ -230,8 +230,8 @@ async def main(
             raw_bytes = zf.read(fname)
             md5 = hashlib.md5(raw_bytes).hexdigest()
             ext_id = fname.removesuffix('.html')
-            stored_md5, stored_source_id, stored_case_number, stored_in_force = stored.get(
-                ext_id, ("", "", None, None))
+            stored_md5, stored_source_id, stored_case_number, stored_in_force, stored_date = stored.get(
+                ext_id, ("", "", None, None, None))
             if md5 != stored_md5:
                 changed.append(fname)
                 continue
@@ -241,13 +241,13 @@ async def main(
             if stored_in_force is False:
                 reinstated.append(ext_id)
             parsed = parse_law_html(raw_bytes, fname)
-            if parsed["case_number"] != stored_case_number:
+            if misfiled(parsed, stored_case_number, stored_date):
                 renumbered.append((fname, parsed))
 
     new = [f for f in changed if f.removesuffix('.html') not in stored]
     log.info(
         f"Changed laws: {len(changed)} / {len(law_names)} ({len(new)} new); "
-        f"case_number fixes: {len(renumbered)}; chapter moves: {len(moved)}"
+        f"case_number or date fixes: {len(renumbered)}; chapter moves: {len(moved)}"
     )
     for ext_id, from_sid, to_sn in moved:
         log.info(f"  move {ext_id}: {source_name.get(from_sid)} → {to_sn}")
@@ -281,9 +281,9 @@ async def main(
         async with _db.AsyncSessionLocal() as session:
             for fname, parsed in renumbered:
                 source_id = stored[parsed["external_id"]][1]
-                await fix_case_number(session, source_id, parsed)
+                await refile(session, source_id, parsed)
             await session.commit()
-        log.info(f"Fixed case_number on {len(renumbered)} laws.")
+        log.info(f"Fixed case_number or date on {len(renumbered)} laws.")
     if moved:
         async with _db.AsyncSessionLocal() as session:
             for ext_id, from_sid, to_sn in moved:

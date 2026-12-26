@@ -1,10 +1,13 @@
 """Tests for lagasafn HTML parser."""
 import hashlib
+from datetime import date
 from pathlib import Path
 import io
 import zipfile
 
-from engine.processors.lagasafn_parser import parse_law_html, build_chapter_map, build_law_map
+import pytest
+
+from engine.processors.lagasafn_parser import parse_law_html, build_chapter_map, build_law_map, misfiled
 
 # Minimal law HTML fixture (iso-8859-1 encoded)
 _STJORNARSKRA_EXCERPT = b"""
@@ -190,3 +193,34 @@ def test_law_map_number_index_decides_what_is_in_force():
 def test_law_map_without_number_index_uses_chapters():
     zip_bytes = _zip({"05.html": '<a href="1991091.html">x</a>', "1991091.html": ""})
     assert build_law_map(zip_bytes) == {"1991091.html": 5}
+
+
+def _law(header: str, *small: str, name: str = "Lög um próf") -> bytes:
+    lines = "".join(f"<p><small>{s}</small></p>" for s in ("<strong>Lagasafn.</strong>&nbsp; Íslensk lög 1. október 2026. &nbsp;Útgáfa 158a.", *small))
+    return f"<html><head><title>{header}/ {name}</title></head><body>{lines}<h2>{name}</h2><p><strong>{header}</strong></p></body></html>".encode("iso-8859-1", "xmlcharrefreplace")
+
+
+@pytest.mark.parametrize("header, small, expected", [
+    # a footnote on a coming amendment, or on the end of the law, stands before the line that tells when the law took effect
+    ("1923  nr. 15  20. júní", ["1)Lögunum var breytt með l. 85/2026, 52. gr.; breytingin tekur gildi 1. janúar 2027.", "Tóku gildi 1. janúar 1924. <i>Breytt með:</i> L. 61/1932 (tóku gildi 1. jan. 1933)."], date(1924, 1, 1)),
+    ("2011  nr. 160  23. desember", ["1)Lögin falla úr gildi 31. desember 2030 skv. 12. gr.", "Tóku gildi 1. janúar 2012."], date(2012, 1, 1)),
+    ("1985  nr. 5  10. október", ["Tók gildi 18. júlí 1985."], date(1985, 7, 18)),
+    ("2011  nr. 48  16. maí", ["1.–3. gr. tóku gildi 20. maí 2011 en að öðru leyti tóku lögin gildi 14. janúar 2013."], date(2011, 5, 20)),
+    # reissued under a new number: the day that number took effect
+    ("2006  nr. 3  17. janúar", ["Upphaflega l. 144/1994. Tóku gildi 1. janúar 1995. <i>Breytt með:</i> L. 37/1995 (tóku gildi 9. mars 1995). <i>Endurútgefin</i>, sbr. 50. gr. l. 45/2005, sem l. 3/2006. Tóku gildi 26. janúar 2006."], date(2006, 1, 26)),
+    # the statute book corrects itself
+    ("1991  nr. 34  25. mars", ["Tóku gildi 17. apríl 1990 (á að vera 17. apríl 1991). <i>Breytt með:</i> L. 90/1991 (tóku gildi 1. júlí 1992)."], date(1991, 4, 17)),
+    # nothing said of when: the day of signing, not that of an amendment and not 1 January
+    ("1885  nr. 29  16. desember", ["<i>Breytt með:</i> L. 31/1915 (tóku gildi 22. janúar 1916). L. 19/1931 (tóku gildi 1. júlí 1931)."], date(1885, 12, 16)),
+    ("1687    15. apríl", ["<i>Breytt með:</i> L. 91/1991 (tóku gildi 1. júlí 1992)."], date(1687, 4, 15)),
+    ("1993  37  30. apríl", [], date(1993, 4, 30)),
+    ("1275", [], None),
+])
+def test_the_date_is_the_day_the_law_itself_took_effect(header, small, expected):
+    assert parse_law_html(_law(header, *small), "x.html")["document_date"] == expected
+
+
+def test_a_law_whose_number_or_date_the_parser_now_reads_differently_is_corrected():
+    parsed = {"case_number": "15/1923", "document_date": date(1924, 1, 1)}
+    assert not misfiled(parsed, "15/1923", date(1924, 1, 1))
+    assert misfiled(parsed, "15/1923", date(2027, 1, 1)) and misfiled(parsed, None, date(1924, 1, 1))
