@@ -29,6 +29,7 @@ class SourceConfig:
     cite_by_date: bool           # vefrit: urlausn gefur útgáfudag, hvorki árgang né blaðsíður
     lang_default: str            # 'is'; enskar greinar fá lang='en' úr textanum
     volume_base_year: int | None # ár 1. árgangs — AÐEINS til vara, greinin þá merkt til yfirferðar
+    has_keywords: bool = True    # False: heimildin ber aldrei lykilorð og það er ekki skráð sem villa
 ```
 
 Hjálparföll: `cfg.markdown_path(vf)` → `{DATA_DIR}/markdown/{short_name}/{vf}.md`, `cfg.pdf_path(vf)` → `{DATA_DIR}/raw/{short_name}/{vf}.pdf`. Til að **finna** PDF skjals skal nota `engine.processors.stored_pdf.find_stored_pdf()` — heimildirnar nefna skrárnar ekki eins (`verdict_filename`, `external_id` eða `thesis_stem()`), sjá [09-gildrur](09-gildrur.md).
@@ -59,6 +60,7 @@ Landsréttur og Héraðsdómstólar nota `heading_fonts={"Bold": "## "}` því f
 | **Bækur og fræðiskrif** | `logfraediritgerdir` (Skemman), `logfraedibaekur`, `eldri_logfraedirit` (skönnuð rit frá 1846–1951, „Eldri rit.“) |
 | **Tímarit og fræðigreinar** | tíu tímarita-/greinaheimildir (`kind="journal"`), sjá næsta kafla |
 | **Lagasafn** | 48 kaflar Alþingis-lagasafnsins, auk `lagasafn_00` fyrir ný lög utan kafla |
+| **Stjórnartíðindi, A-deild (frumtextar)** | `stjornartidindi_a`: Lög / Breytingalög / Bráðabirgðalög / Annað, frá 1930 (`Stjtíð. A 50/1987`), auk 14/1905, 41/1919 og 39/1922. Uppfært vikulega. Sést aðeins í leit þegar beðið er um það, sjá [05-leit](05-leit.md) |
 | **Lögskýringargögn Alþingis** | `logskyringargogn`: Frumvörp / Nefndarálit (`Þskj. 622/148` = þingskjal 622 á 148. þingi), sjá neðar |
 
 **Sjálfviðhaldandi:** „Nefndir" er skilgreint sem *allt sem er ekki í hinum flokkunum* — ný nefndarheimild lendir þar sjálfkrafa. `validate_catalog()` (prófað í `tests/test_source_groups.py`) tryggir að **hver heimild lendi í nákvæmlega einum flokki**.

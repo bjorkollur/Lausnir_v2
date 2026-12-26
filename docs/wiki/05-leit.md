@@ -34,7 +34,7 @@ Orð sem BÍN þekkir ekki (t.d. sérnöfn) fara óbreytt í gegn, lágstöfuð.
 |---|---|
 | Aðeins málsnúmer: „C-311/18“, „mál nr. 527/2024“, „Hrd. 243/2002 5. desember 2002 – Dómur“ | Málið sjálft (`case_match`), svo skjöl sem nefna það, nýjust fyrst |
 | Með heiti dómstóls eða stofnunar: „Hrd. 37/1993“, „umboðsmaður 11315/2021“ | Aðeins mál þess dómstóls. Þekki `citations`-taflan dómstólinn koma tilvitnanir þaðan, annars úr textanum |
-| „lög nr. 37/1993“, „reglugerð nr. 527/2024“ | Lögin eða reglugerðin efst |
+| „lög nr. 37/1993“, „reglugerð nr. 527/2024“ | Lögin eða reglugerðin efst; svo lögin eins og þau birtust fyrst í Stjórnartíðindum |
 | Númer með bókstaf eða heiti dómstóls og fleiri orð: „C-311/18 Schrems“ | Málið efst, svo venjuleg leit að hinum orðunum |
 | Bert númer og fleiri orð: „bætur 50/1993“ | Venjuleg leit; númerið er eins líklega lög og er hunsað eins og áður |
 | Númer án skástriks: „2018-119“, „KNU15010002“ | Telst málsnúmer aðeins ef eitthvert skjal ber það |
@@ -45,6 +45,16 @@ Orð sem BÍN þekkir ekki (t.d. sérnöfn) fara óbreytt í gegn, lágstöfuð.
 - **Mælt 25.12.2026** á 401 máli af handahófi úr öllum heimildum: öll fundust eftir heilli tilvísun eins og Lausnir skrifar hana, þar af 394 í efsta sæti. Miðgildi um 25 ms, 95% undir 250 ms. Bert númer er oft á mörgum málum (allar nefndir eiga mál nr. 5/2018), svo heiti dómstóls eða nefndar borgar sig.
 - **Síur** (`scope`, dagsetningar, `include_repealed`) gilda. Með `section_kind` er ekki leitað að númerum. `sort=newest`/`oldest` raðar öllu eftir dagsetningu.
 - Aðeins `mode=keyword`. Hliðarstikan (`facet_counts`) telur sömu skjöl.
+
+### Frumtextar laga sjást aðeins þegar beðið er um þá
+
+Lög úr A-deild Stjórnartíðinda (`stjornartidindi_a`) eru sýnd án breytinga sem síðar voru gerðar. Þau eru því falin í venjulegri leit (`NOT_ORIGINAL_SQL`: `in_force` NULL og `text_status = 'original'`) og birtast aðeins:
+
+1. þegar heimildin eða undirflokkur hennar er valinn (`scope_includes`),
+2. með `include_repealed=true`,
+3. þegar leitað er að númerinu: „50/1987“, „lög nr. 50/1987“, „Stjtíð. A 50/1987“.
+
+Reglugerðir með `text_status = 'original'` og `in_force = true` eru gildandi réttur og sjást áfram. Hliðarstikan telur frumtextana viljandi með, svo að notandinn sjái hvað bætist við með því að velja heimildina.
 
 Leitin sjálf keyrir í tveimur þrepum í `passage_search.search_by_passages` — sjá „Efnisgreinaleit" hér að neðan.
 
@@ -66,6 +76,8 @@ Sjálfgefið: `["body_text", "lower_body_text"]`.
 **Mikilvæg frammistöðuregla** (skjalfest í kóðanum): fyrir trigram-vísuðu dálkana verður SQL-segðin að vera **beri dálkurinn**. `coalesce(body_text, '')` eyðileggur vísinn og þvingar fram seq-scan yfir 1,7 GB af texta. NULL með `~*` skilar NULL (útilokað) sem er einmitt rétta hegðunin, svo `coalesce` er óþarft hvort eð er.
 
 Regex-fyrirspurnir eru varðar með `SET LOCAL statement_timeout = '10s'` (`REGEX_TIMEOUT_MS`) gegn hörmulegu bakspori. Ógilt mynstur → `SearchError` → HTTP 400.
+
+Sé leitað að mynstri innan fárra heimilda (`NARROW_SCOPE`, mest 60.000 skjöl) eru skjöl heimildarinnar lesin beint (`_read_the_scope`). Annars byrjar Postgres á trigram-vísinum, sem skilar þúsundum skjala úr öllum heimildum: 4,3 sek. á móti 0,1 sek. í reglugerðum (mælt 26.12.2026).
 
 Útdrættir (snippets) fyrir regex eru byggðir Python-megin (`_regex_snippet`), aðeins fyrir raðir síðunnar, og aðeins fyrstu 100.000 stafir meginmáls eru sóttir (`_REGEX_SNIPPET_SCAN`).
 

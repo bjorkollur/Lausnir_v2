@@ -251,6 +251,19 @@ Dómstólar (héraðsdómstólar, Landsréttur, Endurupptökudómur) geyma PDF u
 - **Tvær stuttar úrlausnir geta átt sama númer og sama dag.** `dedupe_documents.py` sleppir því röðum með `volume`.
 - **HTML-athugasemdir (`<!-- bls. 11 -->`) birtast sem texti í react-markdown.** `showPageMarks()` breytir þeim í „[bls. 11]“ og fjarlægir hinar.
 
+## Stjórnartíðindi, A-deild — gildrur (26.12.2026)
+
+- **Númerin í yfirlitinu eru oft mislesin** (77/2000 las „71“). Röðin leiðréttir þau og það er skráð í `problems`; ein tala ræður engu.
+- **Dagsetning í lagasafninu er gildistökudagur laganna**, ekki undirritunardagur: lesin úr línunni „Tóku gildi …“ (`lagasafn_parser._took_effect`). Neðanmálsgrein um væntanlega breytingu getur staðið á undan henni; til 26.12.2026 var dagurinn stundum tekinn þaðan (hegningarlögin fengu 1.4.2027). Endurútgefin lög fá dag endurútgáfunnar, og undirritunardagurinn er notaður þegar gildistöku er ekki getið. Undirskriftin ræður hér, svo yfirlitið, svo spássían. Lög frá desember geta staðið í bindi næsta árs.
+- **Sum bindi voru ljóslesin eins og þau væru dönsk** („å“ fyrir „á“). `_no_ring` lagar íslenskar línur en lætur danskar og sænskar standa. Bindin 1948, 1955–1956, 1958 og 1961 eru lökust: 88–92% orða þekkjast í BÍN, annars 93–99%.
+- **Texti sem tilheyrir engri grein lendir fremst í `reglugerd_parser.build`.** `_in_place` gefur tölusettum ákvæðum til bráðabirgða og köflum án greina því eigin fyrirsögn, annars færist textinn fram fyrir 1. gr.
+- **Röksemdir bráðabirgðalaga eru hluti textans**, en staðfestingarorðin í venjulegum lögum fara í `raw_api_data.preamble`. Lengdin sker úr (250 stafir).
+- **Keyrið backfill-skriftur ekki samtímis á sömu heimild.** Þær skrifa í sömu raðir og Postgres stöðvar aðra þeirra (deadlock); skjalið verður þá án efnisgreina þar til keyrt er aftur.
+- **Vefur Stjórnartíðinda geymir röng PDF-skjöl við 158/2002 og 152/2004** (fjárlög með sama númeri árið áður). `read_pdf` skilar þá `None` og lögin eru ekki flutt inn.
+- **Dagsetningu í texta vefsins og skráðum undirritunardegi ber stundum ekki saman**, og hvorugt er alltaf rétt (72/2012, 32/2020). Hausinn í PDF-skjalinu sker úr.
+- **PDF-skjöl 2001–2003 hafa sum engin bil milli orða** heldur aðeins glufu. `words_of` skilur orðin að þar sem glufan er meiri en 0,115 af leturstærð.
+- **88/1981 vantar:** hluti bls. 298 er ekki í skönnuninni.
+
 ## Smærri aðilar frá urlausnir.is — gildrur (25.12.2026)
 
 - **Tollstjóri: mánuðurinn í listanum er alltaf janúar** (227 af 227). Rétta dagsetningin stendur á síðunni sjálfri, undir titlinum.

@@ -48,7 +48,7 @@ Auðkenni auglýsingar er UUID, ekki númer. Uppfletting eftir númeri fer því
 | `categories` | Málaflokkar, t.d. „Siglingar - skip“ |
 | `involvedParty`, `additionalParties` | Útgefandi, t.d. ráðuneyti eða sveitarfélag, með kennitölu |
 | `document.html` | Textinn sem HTML. Nýlegar auglýsingar nota `article__title`-klasa eins og api.reglugerd.is. **Eldri textar hafa línubil á milli hvers orðs** (`<p>\nBæjarstjórn\nGrundarfjarðar\ner…`), svo það þarf að staðla bil áður en textinn er notaður |
-| `document.pdfUrl` | `https://adverts.stjornartidindi.is/{A\|B\|C}_nr_{nr}_{ár}.pdf`. Sama slóðamynstur og `originalDoc` í api.reglugerd.is |
+| `document.pdfUrl` | `https://adverts.stjornartidindi.is/{A\|B\|C}_nr_{nr}_{ár}.pdf`, þar sem árið er **útgáfuárið** (151/2003 er `A_nr_151_2004.pdf`): lesið slóðina, ekki búa hana til. Sama slóðamynstur og `originalDoc` í api.reglugerd.is |
 | `document.isLegacy` | Merkir eldri auglýsingar. Allar sem prófaðar voru (2005, 2015, 2023) höfðu `false` og HTML-texta |
 | `attachments`, `corrections`, `additions` | Fylgiskjöl, leiðréttingar og viðbætur |
 

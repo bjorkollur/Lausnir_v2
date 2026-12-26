@@ -350,18 +350,24 @@ async def get_provision(
       /api/provision?law=19/1940&gr=218&mgr=1        → 218. gr. 1. mgr.
       /api/provision?law=19/1940&gr=218&gr_suffix=a  → 218. gr. a.
       /api/provision?law=19/1940&gr=218&gr_suffix=a&mgr=1 → 218. gr. a. 1. mgr.
+
+    A law no longer in the statute book is read from Stjórnartíðindi, as it was first
+    printed: `original` is then true, and later amendments are not in the text.
     """
     from sqlalchemy import select as sa_select
 
-    result = (await session.execute(
-        sa_select(Document)
-        .join(Source, Source.id == Document.source_id)
-        .where(
-            Document.case_number == law,
-            Source.short_name.like("lagasafn_%"),
-        )
-        .limit(1)
-    )).scalar_one_or_none()
+    async def _law(sources) -> Document | None:
+        return (await session.execute(
+            sa_select(Document)
+            .join(Source, Source.id == Document.source_id)
+            .where(Document.case_number == law, sources)
+            .limit(1)
+        )).scalar_one_or_none()
+
+    result = await _law(Source.short_name.like("lagasafn_%"))
+    original = result is None
+    if original:
+        result = await _law(Source.short_name == "stjornartidindi_a")
 
     if result is None:
         raise HTTPException(status_code=404, detail=f"Law {law!r} not found")
@@ -398,6 +404,7 @@ async def get_provision(
             "sub_article": mgr,
             "text": sub["text"],
             "url": result.url,
+            "original": original,
         }
 
     return {
@@ -408,4 +415,5 @@ async def get_provision(
         "text": prov["text"],
         "sub_articles": prov.get("sub"),
         "url": result.url,
+        "original": original,
     }

@@ -53,6 +53,7 @@ _TIMARIT_SOURCES = list(JOURNAL_SOURCES)
 _LAGASAFN_KAFLAR = [*LAGASAFN_KAFLAR, LAGASAFN_UTAN_KAFLA]
 _LAGASAFN_SOURCES = [f"lagasafn_{n:02d}" for n, _ in _LAGASAFN_KAFLAR]
 _REGLUGERDIR_SOURCES = ["reglugerdir"]
+_STJORNARTIDINDI_SOURCES = ["stjornartidindi_a"]
 _LOGSKYRINGARGOGN_SOURCES = ["logskyringargogn"]
 
 # Nefndir = everything else (self-maintaining: a new tribunal source lands here
@@ -60,7 +61,7 @@ _LOGSKYRINGARGOGN_SOURCES = ["logskyringargogn"]
 _ASSIGNED = (
     set(_DOMSTOLAR_SOURCES) | set(_STJORNSYSLA_SOURCES)
     | set(_BAEKUR_SOURCES) | set(_TIMARIT_SOURCES) | set(_LAGASAFN_SOURCES)
-    | set(_REGLUGERDIR_SOURCES) | set(_LOGSKYRINGARGOGN_SOURCES)
+    | set(_REGLUGERDIR_SOURCES) | set(_STJORNARTIDINDI_SOURCES) | set(_LOGSKYRINGARGOGN_SOURCES)
 )
 _NEFNDIR_SOURCES = sorted(
     (s for s in SOURCE_REGISTRY if s not in _ASSIGNED),
@@ -152,6 +153,21 @@ SCOPE_TREE: list[dict] = [
         ],
     },
     {
+        "key": "stjornartidindi_a", "label": "Stjórnartíðindi, A-deild (frumtextar)",
+        "children": [
+            {"key": "stjornartidindi_a_log", "label": "Lög",
+             "sources": ["stjornartidindi_a"], "verdict_types": ["Lög"]},
+            {"key": "stjornartidindi_a_breyting", "label": "Breytingalög",
+             "sources": ["stjornartidindi_a"], "verdict_types": ["Breytingalög"]},
+            {"key": "stjornartidindi_a_bradabirgda", "label": "Bráðabirgðalög",
+             "sources": ["stjornartidindi_a"], "verdict_types": ["Bráðabirgðalög"]},
+            {"key": "stjornartidindi_a_annad", "label": "Auglýsingar, tilskipanir o.fl.",
+             "sources": ["stjornartidindi_a"],
+             "verdict_types": [t for t in SOURCE_REGISTRY["stjornartidindi_a"].verdict_types_allowed
+                               if t not in ("Lög", "Breytingalög", "Bráðabirgðalög")]},
+        ],
+    },
+    {
         "key": "logskyringargogn", "label": "Lögskýringargögn Alþingis",
         "children": [
             {"key": "logskyringargogn_frumvorp", "label": "Frumvörp",
@@ -238,6 +254,7 @@ def validate_catalog() -> None:
         "timarit": _TIMARIT_SOURCES,
         "lagasafn": _LAGASAFN_SOURCES,
         "reglugerdir": _REGLUGERDIR_SOURCES,
+        "stjornartidindi_a": _STJORNARTIDINDI_SOURCES,
         "logskyringargogn": _LOGSKYRINGARGOGN_SOURCES,
     }
     seen: dict[str, str] = {}
@@ -256,6 +273,13 @@ def validate_catalog() -> None:
 async def _short_name_to_id(session: AsyncSession) -> dict[str, uuid.UUID]:
     rows = (await session.execute(select(Source.short_name, Source.id))).all()
     return {short: sid for short, sid in rows}
+
+
+def scope_includes(scope: list[str] | None, short_name: str) -> bool:
+    """Whether the user chose this source, or a part of it. A search of everything chooses none."""
+    if not scope or "all" in scope:
+        return False
+    return any(short_name in _RESOLUTIONS[tok][1] for tok in scope if tok in _RESOLUTIONS)
 
 
 async def resolve_scope(

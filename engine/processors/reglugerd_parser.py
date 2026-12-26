@@ -332,6 +332,7 @@ def build(blocks: list[dict], appendixes: list[dict] | None = None) -> tuple[lis
                 current["suffix"] = b["suffix"]
             if b.get("provisional"):
                 current["provisional"] = True
+            if b["num"] is None and b.get("label"):
                 current["label"] = b["label"]
             if b.get("title"):
                 current["title"] = b["title"]

@@ -269,7 +269,7 @@ Hver kafli (1–48) er sín eigin „heimild" (`lagasafn_01` … `lagasafn_48`).
 **Lagnúmer (`case_number`).** Þetta er lesið úr hausnum: `2015  nr. 45  8. júlí` → `45/2015`. Eldri lög sleppa „nr.“ (`1993  37  30. apríl` → `37/1993`). Fyrsta `<strong>` er borðinn „Lagasafn.“, svo þáttarinn prófar allar þar til haus finnst.
 - Forn lög hafa ekkert númer (`1687    15. apríl`) og fá `NULL`. Tala sem endar á punkti er dagur, ekki númer, og talan í skráarnafninu er innra auðkenni Alþingis.
 - Skráarnafnið (`ááááNNN`) er aðeins notað ef enginn haus finnst.
-- `sync_lagasafn.py` þáttar líka óbreyttar skrár og lagfærir `case_number` ef þáttarinn les það öðruvísi en geymt er. Þá er aðeins númerið uppfært, `fts_is` núllað og `backfill_fts_is.py` keyrt á eftir. Fyrir 4.11.2026 vantaði númer á 422 lög, þar á meðal stjórnsýslulög og stjórnarskrá.
+- `sync_lagasafn.py` þáttar líka óbreyttar skrár og lagfærir `case_number` og `document_date` ef þáttarinn les þau öðruvísi en geymt er (`misfiled`). Breytist númerið er `fts_is` núllað og `backfill_fts_is.py` keyrt á eftir. Fyrir 4.11.2026 vantaði númer á 422 lög, þar á meðal stjórnsýslulög og stjórnarskrá.
 - **Brottfallin lög.** Lög sem detta af númeralistanum eru felld brott.
   - Sync tilkynnir þau.
   - `--prune` eyðir þeim. Fyrst er tekið JSONL-afrit af skjölunum og efnisgreinum þeirra í `{DATA_DIR}/snapshots/lagasafn_prune_<dags>/`. Efnisgreinar, tengingar og útfarandi tilvitnanir eyðast með (cascade), en innfarandi tilvitnanir fá `to_doc_id = NULL`.
@@ -336,6 +336,51 @@ uv run --env-file .env python scripts/import_eldri_rit.py --only "Einar Arnórss
 3. **Texti** (`build_text`). Línur → málsgreinar, orðskiptingum lokað (líka „=“ í gotnesku letri), „ſ“ → „s“, síðuhausar og blaðsíðutöl tekin burt, miðjaðar kaflafyrirsagnir → „## “. Málsgrein sem nær yfir síðuskil er ekki klofin. Stafsetning er óbreytt.
 4. **Blaðsíðutöl** (`printed_numbers`) eru ráðin af báðum lestrum saman, efst eða neðst á síðu, með sömu aðferð og í prentuðu dómasöfnunum. Rit þar sem færri en 40% síðna bera tölu fær engin.
 5. **Lýsigögn** koma úr skráarheitinu: `Höfundur - Titill (ár)_útg1.0-OCR.pdf`. Það sem stendur á undan fyrsta striki er höfundur nema í titlunum í `_TITLES`. Ártalabil fær síðasta árið. `lang` er ráðið af textanum.
+
+### Stjórnartíðindi, A-deild (26.12.2026)
+
+Lög, bráðabirgðalög og auglýsingar frá 1930 til dagsins í dag **eins og þau birtust fyrst**, auk 14/1905, 41/1919 og 39/1922, sem dómar vitna enn í.
+
+#### 1930–2000: `import_stjornartidindi.py`
+
+Lesin úr skönnuðum bindum í `Lausnir_Data/Urlausnir/Stjórnartíðindi/A-deild` (mappa notandans, **aðeins lesin**). Hönnun: `docs/superpowers/specs/2026-12-26-stjornartidindi-design.md`. Lesarinn er `engine/processors/stjornartidindi.py`: hrein föll, engar skrár, enginn gagnagrunnur.
+
+```bash
+uv run --env-file .env python scripts/import_stjornartidindi.py --years 1905,1919,1922,1930-2000 --dry-run
+uv run --env-file .env python scripts/import_stjornartidindi.py --years 1987
+# svo hvert á eftir öðru, ALDREI samtímis (sjá gildrur):
+uv run --env-file .env python scripts/backfill_fts_is.py --source stjornartidindi_a
+uv run --env-file .env python scripts/backfill_passages.py --source stjornartidindi_a
+uv run --env-file .env python scripts/backfill_cited_provisions.py --source stjornartidindi_a
+```
+
+1. **`read_index`** les efnisyfirlit bindisins: númer, dagsetning, heiti og blaðsíða hverra laga.
+2. **`lay_out`** raðar orðum síðu í línur og les númerin á spássíu og í síðuhaus.
+3. **`cut`** finnur upphaf hverra laga. Yfirlit, fyrirsögn, spássía og síðuhaus þurfa að koma heim og saman; það sem ber á milli er skráð í `problems`.
+4. **`read_act`** skilar heiti, tegund, dagsetningu, greinum (`provisions`), texta og blaðsíðum. Heitið er lesið af lögunum sjálfum en mislesin orð lagfærð eftir yfirlitinu (`_with_index`).
+
+- **Skjalið:** `case_number` „50/1987“, `external_id` `a-1987-050`, `text_status='original'`, `in_force` NULL (bindin segja ekki hvort lögin gilda), `raw_api_data.scan` vísar á síðurnar í bindinu svo að PDF-hnappurinn klippir þær út.
+- **Undanskilið** (`left_out`): fjárlög og fjáraukalög, danskar þýðingar, og tilkynningar um setningu, frestun, rof og lausnir Alþingis, kosningar til þess og fjarveru forseta. Alls 695 færslur.
+- **Það sem náðist ekki** er skráð í `Lausnir_Data/cache/stjornartidindi/skipped-{fyrsta}-{síðasta}.json`.
+- **Árin 1874–1929 eru ekki tekin inn** (ákvörðun 26.12.2026), nema 14/1905, 41/1919 og 39/1922, sem dómar vitna enn í. Lögin frá þeim tíma sem enn gilda eru í lagasafninu.
+- **Leiðréttingar** (`scripts/stjornartidindi_corrections.json`): dagsetningar, heiti og upphafsstaðir sem voru lesin rangt, hvert borið saman við myndina af síðunni. Það sem lesið var stendur í `raw_api_data.as_read`.
+- **Endurlesin bindi:** `read_stjornartidindi.py` les bindi aftur með Tesseract og geymir orðin í `Lausnir_Data/cache/stjornartidindi/words/`; þau ganga fyrir textalaginu. Nú 1905, 1919, 1922 og 1930–1944.
+
+#### Frá 2001: `fetch_stjornartidindi.py` og `import_stjornartidindi_web.py`
+
+`api.stjornartidindi.is` (textinn, JSON) og `adverts.stjornartidindi.is` (PDF), 1 sek. milli fyrirspurna. Skrárnar eru í `raw/stjornartidindi_a/a-2015-107.json` og `.pdf`. Lesarinn er `engine/processors/stjornartidindi_web.py`.
+
+```bash
+uv run --env-file .env python scripts/update_all.py --only stjornartidindi_a     # það sem vikulega uppfærslan gerir
+uv run --env-file .env python scripts/import_stjornartidindi_web.py --dry-run    # öll árin af diski, ekkert skrifað
+```
+
+- **2001 til hausts 2005 er enginn texti á vefnum**, aðeins PDF. Þau eru klippt og lesin eins og skönnuðu bindin (`clip`, `read_pdf`); heiti og dagsetning koma úr API-inu.
+- **HTML-ið er merkt á þrjá vegu eftir árum**: greinar sem fyrirsagnir, greinar sem fyrsta lína í málsgrein, og hvort tveggja í sömu lögum. Allt er því lesið sem línur (`rows_of`) og númeraröðin sker úr um hvað er grein (`_articles`).
+- **Töluliðir og stafliðir eru `<ol>`** í nýrri lögum: númerin eru ekki í textanum heldur setur vafrinn þau. `_markers` skrifar þau.
+- **Fylgiskjöl eru stundum aðeins í PDF-skjalinu** (samningar og reglugerðir ESB sem lög veita gildi). `_annex` les þau þaðan og bætir þeim aftan við textann. Séu þau í tveimur dálkum er þeim sleppt og skráð í `problems`: „hluti textans er aðeins í PDF-skjalinu“.
+- **Slóð PDF-skjals er lesin úr JSON-inu**, ekki giskað á hana: hún fer eftir útgáfuári (151/2003 er `A_nr_151_2004.pdf`).
+- **Vikuleg uppfærsla:** `sync_stjornartidindi.py`, þetta ár og það síðasta; aðeins ný og breytt lög eru skrifuð.
 
 ### Tímarit og fræðigreinar — `import_timarit.py` (fjögur þrep)
 

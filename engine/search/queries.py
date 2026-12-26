@@ -153,7 +153,7 @@ def _build_keyword_filter(keyword: str) -> tuple[str, dict]:
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from engine.config.source_groups import resolve_scope
+from engine.config.source_groups import ScopeFilter, resolve_scope, scope_includes
 from engine.processors.provision_extractor import reference_kind
 from engine.processors.althingi_links import ALTHINGI_RELATIONS
 from engine.processors.reglugerd_links import REGULATION_RELATIONS
@@ -185,6 +185,10 @@ REGEX_COLUMNS: dict[str, str] = {
 DEFAULT_REGEX_FIELDS = ["body_text", "lower_body_text"]
 
 REGEX_TIMEOUT_MS = 10_000
+# A scope of at most this many documents is read through for a pattern. Measured 26 December 2026, rare pattern, index
+# against reading: regulations (13,725) 4.3 s / 0.1 s, Supreme Court (26,080) 4.1 / 0.8, three courts (58,005) 4.2 / 2.0,
+# six sources (106,813) 4.1 / 7.0.
+NARROW_SCOPE = 60_000
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 # At most this many cases are put before an ordinary search that names a case. A number
@@ -527,6 +531,16 @@ async def _use_the_index(session: AsyncSession) -> None:
     await session.execute(text("SET LOCAL enable_seqscan = off"))
 
 
+async def _read_the_scope(session: AsyncSession, scope_filter: ScopeFilter) -> None:
+    """Look for a pattern in the documents of a narrow scope, for the rest of this transaction.
+
+    The planner thinks a pattern is found in a few documents and starts at the trigram index, which gives thousands
+    that might hold it, from every source; each is read whole before the source is looked at."""
+    frag, params = scope_filter.to_sql()
+    if (await session.execute(text(f"SELECT count(*) FROM documents d WHERE {frag}"), params)).scalar_one() <= NARROW_SCOPE:
+        await session.execute(text("SET LOCAL enable_bitmapscan = off"))        # a trigram index can only be read this way
+
+
 async def search_documents(
     session: AsyncSession,
     *,
@@ -574,6 +588,9 @@ async def search_documents(
         # but a search shows the law in force unless asked otherwise. NULL (every
         # ruling) is not repealed.
         where.append(NOT_REPEALED_SQL)
+    # Acts as first printed are not the law in force either. They come when asked for: by the same box, by
+    # choosing their source, or by their number (below).
+    hide_originals = not include_repealed and not scope_includes(scope, "stjornartidindi_a")
     if date_from is not None:
         where.append("d.document_date >= :date_from")
         params["date_from"] = date_from
@@ -611,6 +628,8 @@ async def search_documents(
     if has_text and mode == "keyword" and not section_kinds:
         case = await _case_in_query(session, q)
         if case is not None and not lemmatize_query(case.rest):
+            if hide_originals:          # the act itself, but not every old act that names it
+                where.append(f"({NOT_ORIGINAL_SQL} OR ({case_sql(case, params)}))")
             total, ids = await _matched_ids(session, case, found_sql(case, params), where, params,
                                             sort=sort, limit=page_size, offset=offset)
             return SearchResults(total=total, page=page, page_size=page_size, strict_total=total, relaxed=False,
@@ -625,6 +644,8 @@ async def search_documents(
                 window = (page_size - len(pinned), max(0, offset - len(ids)))
                 where.append("d.id <> ALL(CAST(:pinned AS uuid[]))")
                 params["pinned"] = ids
+    if hide_originals:
+        where.append(NOT_ORIGINAL_SQL)
 
     if has_text and mode == "keyword":
         # Bug 1 fix: discard FTS when all lemma tokens are provision noise (e.g.
@@ -719,6 +740,8 @@ async def search_documents(
     # Apply timeout to all regex-backed modes.
     if mode in ("regex", "exact", "prefix", "substring", "any") and has_text:
         await session.execute(text(f"SET LOCAL statement_timeout = {REGEX_TIMEOUT_MS}"))
+        if scope_filter is not None and not provision and not keyword:
+            await _read_the_scope(session, scope_filter)
 
     # ── Total count ────────────────────────────────────────────────────────────
     total = (await session.execute(
@@ -764,6 +787,7 @@ async def facet_counts(
     Applies the text and date filters but NOT the source scope — so the facet
     panel can show how many of the current results fall in every source/category,
     including ones the user has not selected (standard faceted-search behaviour).
+    Acts as first printed are counted too: choosing their source shows them.
     Returns (by_source, by_source_vt) which the caller rolls up onto the scope tree.
     """
     if mode not in VALID_MODES:
@@ -1071,6 +1095,9 @@ def _journal_block(cfg, row) -> dict[str, Any] | None:
 
 
 NOT_REPEALED_SQL = "d.in_force IS NOT FALSE"
+# Acts as first printed (stjornartidindi_a): nothing says whether they are still in force, nor is any amendment
+# worked in. A regulation whose text is the original one but which is known to be in force stays.
+NOT_ORIGINAL_SQL = "(d.in_force IS NOT NULL OR d.text_status IS DISTINCT FROM 'original')"
 
 
 def status_note(in_force: bool | None, text_status: str | None, pending: list[str] | None) -> str | None:

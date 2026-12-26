@@ -96,8 +96,8 @@ def validate(doc: "Document", config: "SourceConfig") -> list[dict]:
         if doc.page_start is not None and doc.page_end is not None and doc.page_end < doc.page_start:
             err("page_start", f"page_end ({doc.page_end}) < page_start ({doc.page_start})")
 
-    # keywords (journal articles rarely carry them and old books never — not flagged there)
-    if not doc.keywords and config.kind != "journal" and not config.cite_by_author:
+    # keywords (journal articles rarely carry them, old books and printed acts never — not flagged there)
+    if not doc.keywords and config.kind != "journal" and not config.cite_by_author and config.has_keywords:
         err("keywords", "Missing")
 
     return errors

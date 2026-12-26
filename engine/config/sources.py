@@ -60,6 +60,7 @@ class SourceConfig:
                                       # while labels (markdown header etc.) fall back to display_name
     cite_by_date: bool = False        # web journal: urlausn gives the full publication date, no volume/pages
     cite_by_author: bool = False      # book: urlausn is "Eldri rit. Höfundur: Titill (1945)", no day and no type
+    has_keywords: bool = True         # False → the texts never carry keywords; their absence is no flaw
     lang_default: str = "is"
     # Year of volume 1. Used ONLY as a last resort when no registry, TOC or printed
     # header gives the volume — and then the article is flagged for review: Úlfljótur
@@ -1226,6 +1227,27 @@ SOURCE_REGISTRY["logskyringargogn"] = SourceConfig(
     verdict_types_allowed=["Frumvarp", "Nefndarálit"],
     case_number_prefix="",
     foreign_case_numbers=True,
+)
+
+# ── Stjórnartíðindi, A-deild ─────────────────────────────────────────────────
+# Acts as they were first printed: to 2000 cut out of the scanned volumes (scripts/import_stjornartidindi.py), from
+# 2001 taken from the gazette's website (scripts/import_stjornartidindi_web.py, weekly). documents.text_status is
+# 'original' and in_force NULL, and a search leaves them out unless asked for (engine/search/queries.py). The law in
+# force is in lagasafn_*.
+SOURCE_REGISTRY["stjornartidindi_a"] = SourceConfig(
+    short_name="stjornartidindi_a",
+    display_name="Stjórnartíðindi, A-deild (frumtextar)",
+    abbreviation="Stjtíð. A",
+    instance_tier=0,
+    has_lower_court=False,
+    parse_parties="none",
+    verdict_type_default="Lög",
+    verdict_types_allowed=[
+        "Lög", "Breytingalög", "Bráðabirgðalög", "Auglýsing", "Forsetaúrskurður", "Forsetabréf", "Konungsúrskurður", "Konungsbréf",
+        "Ríkisstjóraúrskurður", "Ríkisstjórabréf", "Ráðuneytisúrskurður", "Ráðuneytisbréf", "Opið bréf", "Tilskipun", "Reglugerð", "Reglur", "Samþykkt", "Þingsályktun", "Annað",
+    ],
+    case_number_prefix="",
+    has_keywords=False,
 )
 
 

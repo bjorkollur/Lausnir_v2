@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from engine.search.case_lookup import parse_case_query
+from engine.search.case_lookup import case_sql, order_sql, parse_case_query
 
 
 def _read(q):
@@ -37,6 +37,9 @@ def _read(q):
     ("ÚRVEL.Atv. 527/2024", ["527/2024"], "ÚRVEL.Atv."),
     ("lög nr. 37/1993", ["37/1993"], "Alþingi"),
     ("reglugerð nr. 527/2024", ["527/2024"], "Rg."),
+    ("Stjtíð. A 50/1987", ["50/1987"], "Stjtíð. A"),
+    ("Stjtíð. A, nr. 50/1987", ["50/1987"], "Stjtíð. A"),
+    ("Stjórnartíðindi A-deild nr. 50/1987", ["50/1987"], "Stjtíð. A"),
     ("E-4/10, E-6/10 og E-7/10", ["E-4/10", "E-6/10", "E-7/10"], None),
     ("C-10/97 o.fl.", ["C-10/97"], None),
 ])
@@ -103,3 +106,17 @@ def test_a_number_with_a_slash_counts_even_if_no_case_has_it():
 def test_the_pattern_matches_the_whole_number(q, stored, same):
     pattern = parse_case_query(q).pattern.replace("[:alpha:]", "A-Za-zÁÐÉÍÓÚÝÞÆÖáðéíóúýþæö")
     assert bool(re.search(pattern, stored, re.IGNORECASE)) is same
+
+
+def test_a_statute_is_looked_for_in_the_printed_gazette_too():
+    params = {}
+    sql = case_sql(parse_case_query("lög nr. 50/1987"), params)
+    assert params["case_court"] == "Alþingi%" and "stjornartidindi_a" in params["case_sources"]
+    params = {}
+    case_sql(parse_case_query("Hrd. 50/1987"), params)
+    assert params["case_sources"] == ["haestirettur"]
+
+
+def test_the_act_as_printed_comes_after_the_law_in_force_and_the_high_courts():
+    keys = order_sql(parse_case_query("50/1987"), "relevance", {})
+    assert keys.index("Alþingi") < keys.index("instance_tier >= 2") < keys.index("Stjtíð. A") < keys.index("same_number")

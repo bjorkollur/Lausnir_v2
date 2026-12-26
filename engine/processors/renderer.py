@@ -555,7 +555,7 @@ def to_markdown(doc: "Document", config: "SourceConfig") -> str:
         else _VERDICT_SECTION_PATTERNS
     )
     body_h2 = f"## {vt} {court_egnf}"
-    if config.short_name == "reglugerdir":
+    if config.short_name in ("reglugerdir", "stjornartidindi_a"):
         # "Reglugerð Rg." heads nothing; the title is "Reglugerð nr. 540/2020".
         title_line = f"# {vt} nr. {case_nr}\n" if case_nr else f"# {vt}\n"
         header = f"{url_line}{title_line}{date_line}\n\n{keywords_block}\n{reifun_block}\n"

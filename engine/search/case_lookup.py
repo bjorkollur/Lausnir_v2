@@ -19,7 +19,8 @@ from engine.processors.citation_resolver import norm_case_number
 from engine.processors.citations import COURT_WORDS, MONTHS
 
 MAX_NUMBERS = 10
-STATUTES, REGULATIONS = "Alþingi", "Rg."       # documents.court of the two
+# documents.court of statutes in force, of regulations, and of acts as first printed (Stjórnartíðindi)
+STATUTES, REGULATIONS, ORIGINALS = "Alþingi", "Rg.", "Stjtíð. A"
 LONG_TEXT_BYTES = 25_000        # stored size of a text that may hold more than 16,383 words
 
 _HYPHENS = "-\u2010\u2011\u2013"               # '-', hyphen, non-breaking hyphen, en dash
@@ -48,6 +49,7 @@ _NAMES: list[tuple[str, str]] = [
     (r"Evrópudómstól\w*|Dómstól\w*\s+Evrópusambandsins|ESB[- ]dómstól\w*|CJEU|ECJ", "ESBd."),
     (r"Mannréttindadómstól\w*(?:\s+Evrópu)?|ECHR", "MDE"),
     (r"umboðsma(?:ður|nn\w*)(?:\s+Alþingis)?|SUA", "UA"),
+    (r"Stj(?:órnar|\.\s?)tíð(?:indi|inda|indum)?\.?\s*A(?:[- ]?deild)?", ORIGINALS),
     (r"l(?:ög|aga|ögum|ögin)", STATUTES),
     (r"reglugerð\w*", REGULATIONS),
     *((re.escape(a[:-1]) + r"\.?", a) for a in ("PFS.", "Samkr.", "Áfr. hásk.", "Ú.Sr.")),
@@ -163,7 +165,9 @@ def case_sql(case: CaseQuery, params: dict[str, Any]) -> str:
     if case.court:
         # The source too: Fjarskiptastofa („FST.“) has older rulings filed under „PFS.“.
         params["case_court"] = case.court + "%"
-        params["case_sources"] = [n for n, c in SOURCE_REGISTRY.items() if c.abbreviation == case.court]
+        # „lög nr. 50/1987“ is an act, whether it is still in force or only in the printed gazette.
+        params["case_sources"] = [n for n, c in SOURCE_REGISTRY.items()
+                                  if c.abbreviation == case.court or (case.court == STATUTES and c.abbreviation == ORIGINALS)]
         sql += (" AND (d.court LIKE :case_court OR d.source_id IN "
                 "(SELECT id FROM sources WHERE short_name = ANY(CAST(:case_sources AS text[]))))")
     return sql
@@ -216,7 +220,7 @@ def order_sql(case: CaseQuery, sort: str, params: dict[str, Any]) -> str:
 
     By relevance the case comes first, then those that mention it, newest first. When
     several have the number: the ruling of the day given; a statute; the highest court;
-    then the source that has given the number to the fewest documents, because some
+    the act as first printed; then the source that has given the number to the fewest documents, because some
     committees' numbers were misread from the statute they apply (95/2000 is on 413
     parental-leave rulings).
     """
@@ -230,6 +234,7 @@ def order_sql(case: CaseQuery, sort: str, params: dict[str, Any]) -> str:
         keys.append("(is_case AND document_date = :case_day) DESC NULLS LAST")
     keys += [f"(is_case AND court = '{STATUTES}') DESC NULLS LAST",
              "CASE WHEN is_case AND instance_tier >= 2 THEN instance_tier ELSE 0 END DESC",
+             f"(is_case AND court = '{ORIGINALS}') DESC NULLS LAST",
              "same_number ASC NULLS LAST", "CASE WHEN is_case THEN instance_tier END DESC NULLS LAST",
              "CASE WHEN is_case THEN length(case_number) END", "document_date DESC NULLS LAST", "id"]
     return ", ".join(keys)
