@@ -98,6 +98,8 @@ _DEDICATED_SCRIPTS: dict[str, str] = {
     "mde":                    "import_mde.py",
     # Fetch, import and link in one; www.althingi.is is asked once per 5 s.
     "logskyringargogn":       "sync_althingi.py",
+    # New acts in Stjórnartíðindi, section A; a few minutes. One request per second.
+    "stjornartidindi_a":      "sync_stjornartidindi.py",
     # Committee rulings from urlausnir.is; see _BY_NAME_ONLY.
     "urlausnir":              "sync_urlausnir.py",
 }

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import unicodedata
@@ -35,18 +36,24 @@ def cache_dir() -> Path:
     return data_dir() / "cache" / "domasafn"
 
 
-def ocr_page(job: tuple[Path, int]) -> list:
-    path, index = job
+def ocr_words(path: Path, index: int) -> list[tuple]:
+    """The words of a scanned page as Tesseract reads them, in the form of fitz's get_text("words")."""
     scale = OCR_DPI / 72
-    png = fitz.open(path)[index].get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY).tobytes("png")
-    tsv = subprocess.run(["tesseract", "-", "-", "-l", "isl", "--psm", "4", "tsv"], input=png, capture_output=True, check=True).stdout.decode()
+    with fitz.open(path) as pdf:
+        png = pdf[index].get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY).tobytes("png")
+    tsv = subprocess.run(["tesseract", "-", "-", "-l", "isl", "--psm", "4", "--dpi", str(OCR_DPI), "tsv"], input=png, capture_output=True, check=True,
+                         env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout.decode()
     words = []
     for row in tsv.splitlines()[1:]:
         c = row.split("\t")
         if len(c) > 11 and c[0] == "5" and c[11].strip() and float(c[10]) >= 0:
             x, y, w, h = map(int, c[6:10])
             words.append((x / scale, y / scale, (x + w) / scale, (y + h) / scale, c[11]))
-    return to_lines(words)
+    return words
+
+
+def ocr_page(job: tuple[Path, int]) -> list:
+    return to_lines(ocr_words(*job))
 
 
 def text_layer(path: Path) -> list[list]:

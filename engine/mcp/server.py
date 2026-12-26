@@ -138,7 +138,8 @@ def build_server() -> MCPServer:
         "reifun, malsmedferd, malsatvik, malsastaedur, nidurstada, domsord, annad. sort: relevance "
         "(sjálfgefið), newest eða oldest. Dagsetningar ISO. Brottfallin lög og reglugerðir eru "
         "sjálfgefið undanskilin; include_repealed=true tekur þau með (t.d. reglugerð sem gilti á "
-        "dómsdegi)."))
+        "dómsdegi). Sama gildir um lög eins og þau birtust fyrst í A-deild Stjórnartíðinda frá 1930 "
+        "(scope 'stjornartidindi_a', text_status 'original'): breytingar eru ekki færðar inn í þann texta."))
     async def search(q: str, mode: SearchMode = "keyword", scope: list[str] | None = None,
                      date_from: str | None = None, date_to: str | None = None,
                      sort: SortOrder = "relevance",

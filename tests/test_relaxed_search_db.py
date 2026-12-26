@@ -57,3 +57,20 @@ async def test_a_word_search_never_reads_every_document(search, options, scans):
     finally:
         await conn.rollback()
         await eng.dispose()
+
+
+@pytest.mark.parametrize("options, bitmaps", [({"mode": "prefix", "scope": ["reglugerdir"]}, "off"), ({"mode": "regex", "scope": ["landsrettur"]}, "off"),
+                                              ({"mode": "prefix"}, "on"), ({"mode": "prefix", "scope": ["domstolar", "reglugerdir", "esb_domstollinn", "logskyringargogn"]}, "on"),
+                                              ({"mode": "prefix", "scope": ["reglugerdir"], "provision": "4. gr. laga nr. 71/2008"}, "on")])
+async def test_a_pattern_is_looked_for_in_the_documents_of_a_narrow_scope(options, bitmaps):
+    """The planner went through every document in the database that might hold the pattern (4 s), and only then looked
+    at the source, where reading the 13,725 regulations takes 0.1 s."""
+    eng, conn = await _conn()
+    try:
+        await search_documents(conn, q="zqxjkwv", **options)
+        assert (await conn.execute(text("SHOW enable_bitmapscan"))).scalar_one() == bitmaps
+        await conn.rollback()
+        assert (await conn.execute(text("SHOW enable_bitmapscan"))).scalar_one() == "on"
+    finally:
+        await conn.rollback()
+        await eng.dispose()

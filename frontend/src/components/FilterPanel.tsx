@@ -267,7 +267,7 @@ export function FilterPanel({ state, onChange, open = false, onClose }: {
                 onChange={(e) => onChange({ include_repealed: e.target.checked || undefined })}
                 className="mt-0.5 h-[15px] w-[15px] shrink-0 accent-[var(--accent)]"
               />
-              Taka með brottfallin lög og reglugerðir
+              Taka með brottfallin lög og reglugerðir og frumtexta laga
             </label>
           </section>
 

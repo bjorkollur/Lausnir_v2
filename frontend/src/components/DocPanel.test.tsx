@@ -56,6 +56,13 @@ describe("DocPanel", () => {
     expect(screen.getByRole("heading", { name: "Dómsorð" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Lrd\. 1\/2024/ })).toHaveAttribute("href", "/domur/b");
   });
+
+  it("names an act out of Stjórnartíðindi by its number and says the text is the original", () => {
+    renderWithProviders(<DocPanel doc={{ ...doc, source: "stjornartidindi_a", source_display: "Stjórnartíðindi, A-deild (frumtextar)",
+      case_number: "50/1987", verdict_type: "Lög", text_status: "original" }} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Lög nr. 50/1987");
+    expect(screen.getByTestId("status-original")).toHaveTextContent("Frumtexti");
+  });
 });
 
 function words(n: number, wordsPerParagraph = 50): string {

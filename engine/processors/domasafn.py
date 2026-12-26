@@ -61,8 +61,8 @@ class Reading:
 
 # ── lines ────────────────────────────────────────────────────────────────────
 
-def to_lines(words: Iterable[tuple]) -> list[list]:
-    """(x0, y0, x1, y1, text) words → [x0, y, x1, height, text] lines, top to bottom.
+def chain(words: Iterable[tuple]) -> list[list[tuple]]:
+    """(x0, y0, x1, y1, text) words → the words of each line, left to right.
 
     Words are chained from left to right, so a slightly turned page still gives whole lines."""
     lines: list[list[tuple]] = []
@@ -78,9 +78,14 @@ def to_lines(words: Iterable[tuple]) -> list[list]:
             best[1].append(w)
         else:
             lines.append([w])
+    return lines
+
+
+def to_lines(words: Iterable[tuple]) -> list[list]:
+    """(x0, y0, x1, y1, text) words → [x0, y, x1, height, text] lines, top to bottom."""
     out = [[round(ws[0][0], 1), round(sum((w[1] + w[3]) / 2 for w in ws) / len(ws), 1),
             round(max(w[2] for w in ws), 1), round(sorted(w[3] - w[1] for w in ws)[len(ws) // 2], 1),
-            " ".join(w[4] for w in ws)] for ws in lines]
+            " ".join(w[4] for w in ws)] for ws in chain(words)]
     return sorted(out, key=lambda line: line[1])
 
 
@@ -91,25 +96,26 @@ _DIGITS = str.maketrans("OoIl|SBZ", "00111582")
 _ONLY_NUMBER = re.compile(r"\W*[\dOoIl|SBZ]{1,4}\W*")
 
 
-def _offsets_said(lines: list, i: int, top: int = 2) -> set[int]:
-    """index − number for every number that stands at either end of the page's first two (`top`) lines."""
+def _offsets_said(lines: list, i: int, top: int = 2, every: bool = False) -> set[int]:
+    """index − number for every number that stands at either end of the page's first two (`top`) lines,
+    or anywhere in them (`every`)."""
     out = set()
     for line in lines[:top]:
         words = line[4].split()
-        for w in words[:1] + words[-1:]:
+        for w in words if every else words[:1] + words[-1:]:
             w = re.sub(r"[^\w]", "", w).translate(_DIGITS)
             if w.isdigit() and len(w) < 5:
                 out.add(i - int(w))
     return out
 
 
-def number_pages(pages: list[list], top: int = 2) -> tuple[list[int | None], list[bool]]:
+def number_pages(pages: list[list], top: int = 2, every: bool = False) -> tuple[list[int | None], list[bool]]:
     """(printed number of every page, whether the page itself says so).
 
     The best path of offsets through the volume: a page that agrees counts one, a change of offset costs.
     The number may jump ahead (lost pages) but hardly back (700 read as 100), so stepping back costs most."""
     n = len(pages)
-    said = [_offsets_said(pages[i], i, top) for i in range(n)]
+    said = [_offsets_said(pages[i], i, top, every) for i in range(n)]
     seen = Counter(o for s in said for o in s)
     offsets = [o for o, k in seen.items() if k >= 4]
     if not offsets:
@@ -277,7 +283,7 @@ def unlisted_headings(pages: dict[int, Page], rulings: list[Ruling]) -> list[tup
 # ── reading one ruling ───────────────────────────────────────────────────────
 
 _RULING_WORD = r"(?:D[óo]mur|[ÚU]r?skur[ðd]ur|[ÁA]kv[öo]r[ðd]un)"
-_TOP = re.compile(rf"^\W*(?:\w\s+)?(?:\w{{3,9}}\s+(?:h[æa]\w*r[jí]?[éeiíó]?t\w*|f[ée]lagsd[óo]ms)|(?-i:D[óo]mur|[ÚU]r?skur[ðd]ur|[ÁA]kv[öo]r[ðd]un))\W*$", re.I)
+_TOP = re.compile(r"^\W*(?:\w\s+)?(?:\w{3,9}\s+(?:h[æa]\w*r[jí]?[éeiíó]?t\w*|f[ée]lagsd[óo]ms)|(?-i:D[óo]mur|[ÚU]r?skur[ðd]ur|[ÁA]kv[öo]r[ðd]un))\W*$", re.I)
 # A ruling printed without its heading begins with one of the court's set phrases.
 _FIRST_SENTENCE = re.compile(r"^\W*(?:M[áa]l\s+[þb]etta|M[áa]lss?[óo]kn\s+[þb]essi|[ÁA]fr[ýy]jandi|Me[ðd]\s+(?:k[æa]ru|stefnu)|[ÁA]r\s+1[89]\d\d)")
 _ORDER = re.compile(

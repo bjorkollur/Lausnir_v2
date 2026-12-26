@@ -49,7 +49,7 @@ Flokkunartréð með skjalatölum + flatur heimildalisti.
 | `provision` | — | T.d. `"218. gr. 19/1940"` |
 | `keyword` | — | Sía eingöngu á `keywords`-dálkinn, hlutastrengur |
 | `section_kind` | — | Endurtekið. Þrengir `keyword`/`proximity` við tilteknar efnisgreinategundir: `reifun`, `malsmedferd`, `malsatvik`, `malsastaedur`, `nidurstada`, `domsord`, `annad`. Óþekkt gildi → HTTP 400. |
-| `include_repealed` | `false` | Brottfallin lög og reglugerðir (`in_force = false`) eru undanskilin nema `true`. Gildir líka um `/api/facets` og MCP-`search`. Úrlausnir (`in_force` NULL) síast aldrei. |
+| `include_repealed` | `false` | Brottfallin lög og reglugerðir (`in_force = false`) eru undanskilin nema `true`. Gildir líka um `/api/facets` og MCP-`search`. Úrlausnir (`in_force` NULL) síast aldrei. Tekur líka með frumtexta laga úr Stjórnartíðindum, sjá [05-leit](05-leit.md). |
 
 ```json
 {
@@ -192,6 +192,8 @@ Sækir texta einnar lagagreinar.
 /api/provision?law=19/1940&gr=218&gr_suffix=a           → 218. gr. a.
 /api/provision?law=19/1940&gr=218&gr_suffix=a&mgr=1     → 218. gr. a. 1. mgr.
 ```
+
+Lög sem eru ekki lengur í lagasafninu eru lesin úr Stjórnartíðindum (frá 1930) eins og þau birtust fyrst. Svarið ber þá `"original": true`: síðari breytingar eru ekki í textanum.
 
 404 með lýsandi skilaboðum ef lögin, greinin eða málsgreinin finnst ekki (t.d. *„218. gr. not found in law '19/1940' (has 264 articles)"*).
 
