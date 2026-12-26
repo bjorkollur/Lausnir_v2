@@ -41,7 +41,7 @@ from engine.config.sources import SourceConfig, get_config
 from engine.database.connection import init_db
 from engine.database.models import Document, Source
 from engine.processors.extractor import Extractor
-from engine.processors.http_utils import get_with_retry, make_client
+from engine.processors.http_utils import USER_AGENT, get_with_retry, make_client
 from engine.processors.renderer import (
     unique_verdict_filename,
     verdict_filename,
@@ -831,7 +831,7 @@ def _collect_blazor_listing(
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
+        page = browser.new_page(user_agent=USER_AGENT)
         try:
             index = 0
             while True:
@@ -891,7 +891,7 @@ def _scrape_blazor_detail(
     """
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
+        page = browser.new_page(user_agent=USER_AGENT)
         try:
             page.goto(url, timeout=_PW_NAV_TIMEOUT)
             page.wait_for_selector(_H1_SEL, timeout=_PW_RENDER_TIMEOUT)

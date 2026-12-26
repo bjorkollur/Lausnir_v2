@@ -45,20 +45,14 @@ def validate(doc: "Document", config: "SourceConfig") -> list[dict]:
     # document_date
     if doc.document_date is None:
         err("document_date", "Missing")
-    elif not (_MIN_DATE <= doc.document_date <= _MAX_DATE):
+    elif not ((date(1800, 1, 1) if config.cite_by_author else _MIN_DATE) <= doc.document_date <= _MAX_DATE):
         err("document_date", f"Out of range: {doc.document_date}")
     elif doc.case_number and not (config.case_number_is_title or config.foreign_case_numbers):
-        # Year-first format "YYYY/NNN": extract year from prefix, not suffix
-        m_yf = _CASE_YEAR_FIRST_RE.match(doc.case_number)
-        m = None if m_yf else _CASE_YEAR_RE.search(doc.case_number)
-        if m_yf:
-            case_year = int(m_yf.group(1))
-        elif m:
-            case_year = int(m.group(1))
-        else:
-            case_year = None
+        # The year stands last ("1009/2026") or first ("2017/1453"); where both could be a year, the one nearer the date.
+        doc_year = doc.document_date.year
+        years = [int(m.group(1)) for rx in (_CASE_YEAR_RE, _CASE_YEAR_FIRST_RE) if (m := rx.search(doc.case_number))]
+        case_year = min((y for y in years if 1800 <= y <= 2100), key=lambda y: abs(doc_year - y), default=years[0] if years else None)
         if case_year:
-            doc_year = doc.document_date.year
             if doc_year < case_year:
                 err("document_date", f"Dagsetning ({doc_year}) á undan stofnunarári máls ({case_year})")
             elif doc_year - case_year >= 6:
@@ -102,8 +96,8 @@ def validate(doc: "Document", config: "SourceConfig") -> list[dict]:
         if doc.page_start is not None and doc.page_end is not None and doc.page_end < doc.page_start:
             err("page_start", f"page_end ({doc.page_end}) < page_start ({doc.page_start})")
 
-    # keywords (journal articles rarely carry them — never flagged there)
-    if not doc.keywords and config.kind != "journal":
+    # keywords (journal articles rarely carry them and old books never — not flagged there)
+    if not doc.keywords and config.kind != "journal" and not config.cite_by_author:
         err("keywords", "Missing")
 
     return errors

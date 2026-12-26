@@ -74,9 +74,13 @@ def build_passage_rows(summary: str | None, body: str | None,
                        page_offsets: list[dict] | None = None) -> list[dict[str, Any]]:
     """Segment all three layers into insert-ready rows (without lemmas).
 
-    page_offsets (documents.page_offsets) maps body_text characters to printed
-    pages, so only the body layer gets a page range; other layers get NULLs."""
+    page_offsets (documents.page_offsets) maps characters to printed pages. An entry
+    counts in body_text unless it names another layer (rulings from printed volumes
+    also have them for the lower court's text); a layer without any gets NULLs."""
     rows: list[dict[str, Any]] = []
+    by_layer: dict[str, list[dict]] = {}
+    for p in page_offsets or []:
+        by_layer.setdefault(p.get("layer", "body"), []).append(p)
     for layer, src in zip(LAYERS, (summary, body, lower)):
         if not src or not src.strip():
             continue
@@ -85,15 +89,16 @@ def build_passage_rows(summary: str | None, body: str | None,
             # is a segmenter bug: fail this document loudly rather than store bad rows.
             if src[p.char_start:p.char_end] != p.text:
                 raise ValueError(f"offset mismatch in layer {layer!r} at ordinal {len(rows)}")
-            page_from, page_to = (pages_for_span(page_offsets, p.char_start, p.char_end)
-                                  if layer == "body" else (None, None))
+            page_from, page_to = pages_for_span(by_layer.get(layer), p.char_start, p.char_end)
+            # A text with printed pages is cited by page; "1." and "2." in it are items of a list.
+            numbered = layer != "summary" and page_from is None
             rows.append({
                 "ordinal": len(rows),
                 "layer": layer,
                 "section_path": p.section_path,
                 "section_kind": "reifun" if layer == "summary" else p.section_kind,
-                "para_from": None if layer == "summary" else p.para_from,
-                "para_to": None if layer == "summary" else p.para_to,
+                "para_from": p.para_from if numbered else None,
+                "para_to": p.para_to if numbered else None,
                 "char_start": p.char_start,
                 "char_end": p.char_end,
                 "text": p.text,

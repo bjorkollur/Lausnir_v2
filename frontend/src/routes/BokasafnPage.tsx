@@ -10,6 +10,7 @@ import { formatCount } from "../lib/formatNumber";
 const SECTIONS = [
   { key: "logfraediritgerdir", label: "Lögfræðiritgerðir", hint: "Meistara- og BA-ritgerðir úr Skemmunni" },
   { key: "logfraedibaekur", label: "Lögfræðibækur", hint: "Fræðirit og handbækur" },
+  { key: "eldri_logfraedirit", label: "Eldri lögfræðirit", hint: "Skönnuð rit frá 1846–1951" },
 ];
 
 export default function BokasafnPage() {

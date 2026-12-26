@@ -57,11 +57,18 @@ uv run python scripts/update_all.py                 # fullur endurinnflutningur
 uv run python scripts/update_all.py --new-only      # aðeins ný skjöl (hratt)
 uv run python scripts/update_all.py --only haestirettur landsrettur
 uv run python scripts/update_all.py --skip logfraediritgerdir
+uv run --env-file .env python scripts/update_all.py --only urlausnir   # aðeins handvirkt, sjá neðar
 ```
 
 Keyrir hverja heimild í röð, loggar í `$DATA_DIR/logs/update/{heimild}.log` (var `/tmp/lausnir_update/` til 01.10.2026, sem hreinsaðist við endurræsingu). Á eftir heimildunum koma fjögur eftirvinnsluskref: `case_type_refresh` (3), `fts_refresh` (4), `passages_refresh` (5) og tilvitnanir (6 — `citations_refresh` + `citations_relink`). `--skip` tekur líka við `case_type`, `fts`, `passages` og `citations` til að sleppa þeim.
 
 **`--new-only`** virkar aðeins fyrir heimildir í `_NEW_ONLY_CAPABLE` (19 heimildir). Þær styðja allar að hætta um leið og þekkt skjal finnst — t.d. `umbodsmadur` byrjar á `max(id)+1` og hættir eftir 50 samfelld 404, `fjolmidlanefnd` les WP REST í dagsetningarröð og hættir við fyrsta þekkta færslu. Stjornarradid-heimildir sleppa þekktum skjölum sjálfgefið.
+
+**Landsréttur og héraðsdómstólar lesa 12 mánuði aftur** (`_TWELVE_MONTHS_BACK`, frá 25.12.2026). Með `--new-only` keyra þeir `import_island_missing.py --source … --days 366` í stað þess að hætta við fyrstu þekktu síðu, því þeir birta dóma seint undir eldri dagsetningu. Um 95 síður hjá Landsrétti og 130 hjá héraðsdómstólunum, ein á tveggja sekúndna fresti. Heildarkeyrsla án `--new-only` notar áfram `import_landsrettur.py` og `import_heradsdomstolar.py`.
+
+**Auðkenning:** allar tengingar kynna sig sem `USER_AGENT` úr `engine/processors/http_utils.py`, líka Playwright-vafrinn, og senda enga `Referer`-línu (frá 25.12.2026; áður sagðist `make_client()` vera Chrome). Hafni vefur því nafni hefur hann hafnað okkur, og þá á ekki að skipta um nafn. `tests/test_http_utils.py` gætir þess að engin ný tenging gleymist.
+
+**Aðeins þegar beðið er um það:** heimildir í `_BY_NAME_ONLY` (nú `urlausnir`) keyra aldrei í heildarkeyrslu, hvorki fullri né `--new-only`, heldur eingöngu þegar þær eru nefndar með `--only` (ákvörðun notanda 25.12.2026).
 
 ## Checkpoints
 
@@ -92,7 +99,7 @@ backfill_passages.py  →  build_citations.py --all  →  build_citations.py --r
 | `--source SHORT_NAME` | Takmarka við eina heimild |
 | `--doc UUID` | Eitt tiltekið skjal |
 | `--since YYYY-MM-DD` | Aðeins skjöl með `document_date` frá og með dagsetningunni |
-| `--relink-unresolved` | Endurleysa `unresolved`/`ambiguous` raðir án útdráttar |
+| `--relink-unresolved` | Endurleysa `unresolved`/`ambiguous`/`pre_coverage` raðir án útdráttar |
 | `--dry-run` | Draga út + leysa, prenta samantekt, skrifa ekkert |
 | `--limit N` | Hámarksfjöldi skjala |
 | `--workers N` | Fjöldi vinnsluferla, sjálfgefið `cpu_count() - 1` |
@@ -152,6 +159,95 @@ Ritgerðir eru einshöfundaverk og sleppa: af 400 könnuðum sýndu aðeins 8 (2
 - Töfluskynjun: `_is_data_table()` → `_table_to_markdown()`
 - `_collapse_spaced_letters()` lagar `S T E F N A` → `STEFNA`
 - `docling_ocr_pdf(bytes, timeout)` — OCR-varaleið þegar textalag er tómt
+
+### Prentuðu dómasöfnin — `import_domasafn.py` (24.12.2026)
+
+Hæstaréttardómar 1920–1998 og Félagsdómur 1939–1999 koma úr skönnuðum bindum í `Lausnir_Data/Urlausnir/Domstolar/` (**aðeins lesin, aldrei breytt**) og efnisskrá urlausnir.is (`raw/urlausnir/{409,949}/listi.json`), sem segir á hvaða blaðsíðum hver úrlausn stendur. Yngri úrlausnir koma af vefjum dómstólanna og eru ekki teknar hér.
+
+```
+read_domasafn.py      línur og staðsetning þeirra í hverju bindi → cache/domasafn/*.json (Tesseract þar sem textalag vantar)
+import_domasafn.py    bindi + efnisskrá → documents (--source, --years 1964, --dry-run)
+backfill_passages.py --source haestirettur ; … felagsdomur
+build_citations.py --all ; build_citations.py --relink-unresolved
+backfill_cited_provisions.py --source haestirettur --missing-only ; … felagsdomur
+```
+
+Klippingin er í `engine/processors/domasafn.py` (hrein föll, prófuð): blaðsíðutöl → úrlausnir → haus, meginmál og dómur undirréttar. Úrlausn sem klippist ekki hreint er **ekki** flutt inn heldur skráð í `cache/domasafn/skipped-*.json`. Þar eru nú sex: þær eiga engan eigin texta í bindinu, aðeins neðanmálsgrein um samhljóða dóm (1927 bls. 508 og 1928 bls. 800).
+
+Sérkenni raðanna: `external_id = domasafn-409-<id>`, `volume` = ártal bindis, `page_start`/`page_end`, `page_offsets` fyrir **bæði** lögin (`"layer": "lower_body"` á færslum undirréttardómsins) og `raw_api_data.scan` = bindi og síður. `case_numbers` geymir öll númer sameinaðra mála; `case_number` er það sem fyrst er prentað. `case_type` er lesið úr prentinu, því island.is flokkar þessa dóma ekki.
+
+### Úrskurðir nefnda frá urlausnir.is — `import_urlausnir.py` (25.12.2026)
+
+Úrskurðarnefnd í vátryggingamálum 1999–2016 og úrskurðarnefnd um viðskipti við fjármálafyrirtæki 2001–2016 koma frá urlausnir.is, yngri mál af nefndir.is (`import_nefndir.py`). Þaðan koma líka álit kærunefndar lausafjár- og þjónustukaupa 2006–2019 (sjá neðar); yngri mál koma af vef arftakans (`import_kaeruna_voruthjonusta.py`). **Mörkin eru ártal málsnúmersins** (`BODIES`), svo tvær heimildir geta aldrei átt sama málið. Málskotsnefnd námsmanna kemur eingöngu þaðan og hefur engin mörk. Keyrt handvirkt:
+
+```
+uv run --env-file .env python scripts/update_all.py --only urlausnir
+```
+
+`sync_urlausnir.py` sækir skrá hverrar nefndar og þá texta sem vantar á diskinn (2 sek. á milli beiðna), flytur inn, og `update_all.py` uppfærir leitina á eftir. Lásinn `raw/urlausnir/.lock` hindrar að tvær sóknir gangi í einu. Ný nefnd bætist við með einni línu í `BODIES` og eigin lestri á haus ef snið hennar er annað.
+
+- **Slitin orð:** um 47.000 orð í textunum voru slitin af PDF-lesaranum („va nrækslu“, „199 9“). `engine/processors/broken_words.py` límir þau saman með BÍN sem dómar (mælieining á undan orði, „1,33 g af“, er ekki hálft orð): aðeins þegar brot sem er ekki orð verður að orði. Mælt 25.12.2026: um 91% nást, og 44 límingar í 375.000 orðum af heilum texta, flestar réttar. Fjöldinn er í `raw_api_data.mended_words`; upphaflegi textinn er óbreyttur á diski.
+- **Málsnúmer:** prentað númer víkur fyrir númerinu í skráarheiti þegar annað mál á það (213/2012 → 213/2013, 392/2015 → 392/2014); prentaða númerið er í `case_number_printed`. Endurupptökur (`reopened`, lykilorðið „Endurupptaka“) halda númeri málsins, svo sama númer getur átt tvo úrskurði.
+- **Dagsetning:** dagsetning skrárinnar gildir nema hún sé á undan því að málið barst og undirskriftin segi annað. Í 49 úrskurðum er ártalið rangt í frumritinu sjálfu (oftast fyrra ár í janúarúrskurðum); þar stendur dagsetningin óbreytt en `validation_errors` segir frá.
+- **Reifun** er ágreiningslínan úr haus og niðurstaðan; lykilorð eru tegund vátryggingar.
+
+**Kærunefnd lausafjár- og þjónustukaupa** (1.145 álit, 2006–2019) varð kærunefnd vöru- og þjónustukaupa í ársbyrjun 2020 og er því undir `kaeruna_voruthjonusta` (KVÞ.), með tegundina „Álit“ og forskeytið „M-“ eins og nefndin skrifaði það: „KVÞ. M-46/2011 9. nóvember 2011 – Álit“.
+
+- **Sama álit undir tveimur númerum:** níu sinnum birti nefndin sama skjalið aftur undir röngu númeri (2/2015 líka sem 1/2015). `published_twice` sleppir þeim: álitið ber sjálft númer annars máls sem er á skrá sama dag. Álitin sem áttu að vera undir þeim númerum (70/2012, 1/2015, 85/2017, 57/2018, 37/2018, 45/2018, 80/2018, 99/2018 og 25/2019) eru því ekki til á urlausnir.is.
+- **Málsnúmer:** skráin er rétt og prentið með rangt ártal, nema þegar skráin á tvö álit undir sama númeri eða skráarheitið styður prentið (6/2008 → 6/2009, 84/2018 → 84/2017).
+- **Reifun** er það sem beðið var um (I. kafli) og álitsorðið, orðrétt. Kafla sem inniheldur kennitölu er sleppt í reifun.
+
+**Málskotsnefnd Menntasjóðs námsmanna** (`malskotsnefnd_namsmanna`, MSKN., 499 mál frá 2000) tekur yfir tvo aðila á urlausnir.is: málskotsnefnd LÍN (390346, „L-mál“) og arftaka hennar (390345, „M-mál“ frá haustinu 2020). Enginn annar innflutningur sækir þau, svo ný mál koma aðeins með `--only urlausnir`.
+
+- **Texti:** vefsíður, ekki PDF, svo orð eru ekki límd saman (`mended_words` = 0). Inndregin lína byrjar efnisgrein; kunnar fyrirsagnir verða `## `, og þannig þekkir leitin málsatvik, sjónarmið, niðurstöðu og úrskurðarorð.
+- **Númer:** „L-07/2011“ og „L-7/2011“ er sama málið; geymt án núllsins. Fimm mál voru á skrá undir báðum myndum og eru tekin einu sinni (`listed_twice`).
+- **Dagsetning:** ellefu úrskurðir bera ártal ársins á undan. `loan_date` færir þá um ár þegar vikudagurinn í textanum stemmir aðeins þannig **og** textinn nefnir tvær eða fleiri dagsetningar þar á milli; upphaflega dagsetningin er í `date_printed`. L-13/2009 er óleyst og merkt í `validation_errors`.
+- **Lykilorð** er efnisflokkurinn í fyrirsögn úrskurðarins; 25 mál hafa engan.
+- **Vantar:** sex mál eru á skránni án texta: L-45/2010, L-4/2011, L-29/2011, L-50/2012, L-15/2015 og L-7/2016.
+
+### Dómstóll Evrópusambandsins — `import_urlausnir.py --source esb_domstollinn` (25.12.2026)
+
+Dómar frá 1954 til dagsins í dag, allir á ensku (`lang = 'en'`), úr stofnun 635 á urlausnir.is. Ein heimild fyrir allt safnið; bókstafur málsnúmersins segir til um dómstólinn: C- er Dómstóllinn, T- Almenni dómstóllinn, F- Starfsmannadómstóllinn (2005–2016). Til 1989 var enginn bókstafur („95/78“). Tilvitnun: „ESBd. C-602/22 P 11. desember 2025 – Dómur“. Kemur aðeins með `--only urlausnir`, eins og annað þaðan.
+
+`engine/processors/cjeu.py` les textana, sem eru vefsíður af EUR-Lex og Curia í fimm sniðum eftir tímabilum, og skilar þeim öllum í einu sniði: `## ` fyrirsagnir og hver málsgrein dómsins sem eigin blokk, „N. Texti“, svo leitin vitni í málsgrein.
+
+- **Málsgreinanúmer:** aðeins númer dómsins sjálfs byrja blokk. Tilvitnuð ákvæði, upptalningar og dómsorð fylgja á eftir línuskilum innan blokkar, og númer í reifun eru skrifuð „1)“, svo þau verði ekki að röngum akkerum. `_best_chain` velur öruggustu hækkandi röðina og fylgir útdráttum sem hlaupa úr 12 í 57. Dómar frá því fyrir um 1970 hafa engin númer.
+- **Rangur texti:** um tuttugu mál geyma texta um annað mál (T-73/21 geymir þýskan dóm frá 2018, T-54/02 yngri dóm í sama máli). Þeim er sleppt og þau talin upp í keyrslunni. Texti telst réttur þegar málsnúmerið er í upphafi hans eða dagsetning dómsins í honum.
+- **Dagsetning:** dagsetning dómsins sjálfs gildir umfram skrána (`date_listed` geymir hina), nema ártalið í ECLI sýni að prentvillan sé í dómnum (`settle_day`).
+- **Tegund** er lesin úr titlinum; skráin kallar nær alla dóma „úrskurð“.
+- **Sameinuð mál:** öll númer eru í `raw_api_data.case_numbers`. Tvö eða þrjú eru í málsnúmerinu („C-6/90 og C-9/90“), fleiri verða „C-46/93 o.fl.“.
+- **Reifun** er dómsorðið. **Lykilorð** eru efnisorð dómsins; flest mál frá því fyrir 1979 hafa engin.
+- **Aðeins reifun birt:** um 1.650 dómar, flestir frá 2006–2012, voru aðeins birtir sem stutt reifun á ensku (`summary_only`). Þar vísa „see para. 95“ í heildartexta sem er ekki hér.
+- **Dómsorðið vantar í 72 dóma**, flesta frá 2003 og vorinu 1996: texti urlausnir.is fer beint úr „hereby rules:“ í nöfn dómaranna. Þar er reifunin tóm, `raw_api_data.operative_missing` er satt og `validation_errors` segir frá. Dómsorðið er á EUR-Lex (`url`).
+- **Slitnar setningar:** frá um 2012 stóðu skáletruð orð (nöfn dóma, latína) í eigin línu í frumtextanum. `_put_together` setur setninguna saman aftur, en liðir í upptalningu og nöfn dómara halda sínum línum. Myndir af vörumerkjum fylgja ekki textanum.
+- **Sleppt úr textanum:** efnisyfirliti, tilkynningum, og skýrslu framsögumanns eða áliti aðallögsögumanns sem er prentað á undan dómnum.
+- **Vantar:** 4.346 mál eru á skránni án texta, þar af 3.217 frá Almenna dómstólnum.
+
+Prófun áður en öllu er hleypt af stað: `--sample 100` tekur dóma með jöfnu millibili yfir allt tímabilið. Endurkeyrsla skrifar aðeins það sem hefur breyst.
+
+### Smærri aðilar frá urlausnir.is — `import_urlausnir_smaerri.py` (25.12.2026)
+
+Sjö aðilar sem við eigum enga aðra heimild um (Tollstjóri, Ríkistollanefnd, nefnd um eftirlit með lögreglu, Óbyggðanefnd, nefnd um dómarastörf, Endurskoðendaráð, reikningsskila- og upplýsinganefnd) og það sem vantaði í heimildir sem fyrir voru (ráðuneytin, EFTA-dómstóllinn, eftirlitsnefnd fasteignasala, kærunefnd útlendingamála). Hver aðili hefur sinn lesara í `engine/processors/smaerri_nefndir.py`.
+
+- **Systurmál:** fimm úrskurðir eru nær samhljóða úrskurði sem við áttum (annar bátur, annar aðili, önnur sekt) en þó aðrir úrskurðir. Þeir voru lesnir saman og eru taldir upp í `SISTERS`.
+- **Samanburður:** úrlausn sem á heima í eldri heimild er borin saman við **allan** texta hennar (fjögurra orða runur, 80%), óháð dagsetningu, því dagsetningar í lista urlausnir.is eru ekki alltaf réttar. Úrskurðir ráðuneyta eru bornir saman þvert á allar ráðuneytaheimildirnar.
+- **Hvert ráðuneytisúrskurður fer** ræðst af `cname` í slóðinni á stjornarradid.is. `external_id` er auðkenni ráðuneytisins sjálfs, svo venjulegi innflutningurinn hittir á sama skjal.
+- Uppfærist með `update_all.py --only urlausnir`; aðeins aðilarnir sjö eru sóttir þar.
+
+### Dómar sem vikulega uppfærslan missti af — `import_island_missing.py` (25.12.2026)
+
+Vikulega uppfærslan las áður nýjustu síður island.is og hætti við fyrstu síðu sem hún þekkti. Úrskurður sem birtist seint með eldri dagsetningu varð því eftir: 442 frá Landsrétti og 337 frá héraðsdómstólunum. Listi urlausnir.is segir hverja vantar, en úrlausnin sjálf er sótt á island.is með sama auðkenni og vikulega uppfærslan notar, ein á tveggja sekúndna fresti og undir okkar eigin `User-Agent`. Auðkenni úrlausna sem dómstóllinn hefur tekið af vefnum (72 þann 25.12.2026) eru í `cache/island/gone.txt` og ekki er spurt um þær aftur nema skránni sé eytt. Með `--days` er listi dómstólsins sjálfs lesinn; úrlausn sem er á honum en svarar 404 fer **ekki** í þá skrá, því island.is svarar öllu með 404 á meðan ný útgáfa vefsins fer upp. Inn fóru 433 frá Landsrétti og 325 frá héraðsdómstólunum. Auðkennið í gömlu slóðunum á heradsdomstolar.is og landsrettur.is er það sama og á island.is, án `g-`.
+
+**Ný úrlausn undir gömlu auðkenni:** island.is setur stundum nýja úrlausn Landsréttar undir auðkenni eldri úrlausnar í sama máli. Með `--days` er dagsetningin á listanum því borin saman við þá sem við höfum (`reissued`); sé hún önnur er úrlausnin sótt og sú eldri geymd sem `{auðkenni}~{dagsetning}` með tengingum sínum (`_archive_replaced_ruling`, PR #4). Dagsetning sem við höfum sjálf leiðrétt telst ekki breyting. Þegar ekki er víst að um aðra úrlausn sé að ræða (engin `pdf_sha256`, á við um 611 eldri skjöl, eða sama PDF) er engu breytt og viðvörun skráð. Fimm af 860 úrlausnum síðustu 12 mánaða vantaði af þessum sökum 25.12.2026.
+
+### Dómar sem eru horfnir af island.is — `import_withdrawn_rulings.py` (25.12.2026)
+
+Af úrlausnunum 72 eru 39 til með texta hjá urlausnir.is, allar frá héraðsdómstólunum, og notandinn ákvað 25.12.2026 að sækja þær þangað. Inn fóru **34**. Hinar 33 (14 frá Landsrétti, 19 frá héraðsdómstólunum) eru þar aðeins á lista.
+
+- **Sleppt:** tvær prufufærslur („Bara prufa“), tveir dómar sem eru hér undir öðru auðkenni og eldri útgáfa S-69/2014. Dómstóllinn birtir stundum dóm aftur með afmáðum nöfnum og tekur eldri útgáfuna niður; þá er sú yngri látin gilda.
+- **Sami dómur eða nýr?** Sama málsnúmer og sami dagur, eða sama málsnúmer og nær sami texti, telst sami dómur, nema málið hafi verið dómtekið á öðrum degi. Mál sem er vísað heim getur fengið nær samhljóða dóm aftur (E-445/2024).
+- `external_id` er auðkennið á island.is, svo dómurinn kemur ekki inn tvisvar verði hann birtur aftur. `validation_errors` segir að hann sé ekki lengur birtur þar. Lykilorð, reifun og PDF vantar.
+- Textalag PDF-skjalsins slítur orð, tölur og ártöl („g egn“, „202 5“, „1. 238 . 76 0 krónur“) og týnir reitunum þar sem nöfn eru afmáð; `, ,` verður `, […],` eins og á island.is.
 
 ### Lagasafn
 
@@ -221,6 +317,22 @@ Pípan:
 5. Keyrir `backfill_fts_is` og `backfill_passages` sjálfkrafa í lokin
 
 Kortlagning bókagilda (sjá [02-gagnagrunnur](02-gagnagrunnur.md)): titill → `case_number`, höfundar → `plaintiffs` (ein færsla per höfund), ISBN → `isbn`, útgefandi → `publisher`.
+
+### Eldri lögfræðirit — `read_eldri_rit.py` og `import_eldri_rit.py` (25.12.2026)
+
+194 skönnuð rit frá 1846–1951 af urlausnir.is (17.192 síður, CC0) í `Lausnir_Data/Urlausnir/Eldri Lögfræðirit`. Mappan er notandans og er **aðeins lesin**; skönnunin er afrituð í `raw/eldri_logfraedirit/{external_id}.pdf`. Sér heimild, `eldri_logfraedirit`, svo að úreltur réttur blandist ekki nýju bókunum. Tilvísun: „Eldri rit. Einar Arnórsson: Réttarsaga Alþingis (1945)“ með akkerinu „bls. 23“ (`SourceConfig.cite_by_author`).
+
+```bash
+uv run --env-file .env python scripts/read_eldri_rit.py --workers 5      # Tesseract → cache/eldri_rit/, sleppir lesnum ritum
+uv run --env-file .env python scripts/import_eldri_rit.py --dry-run
+uv run --env-file .env python scripts/import_eldri_rit.py --only "Einar Arnórsson"
+```
+
+1. **Lestur.** PDF-skjölin bera textalag, en það er lélegt í vélrituðum handritum og ónothæft í gotnesku letri. Hver síða er því lesin aftur og báðir lestrar geymdir. Tesseract-líkanið er valið fyrir hvert rit eftir öryggi á þremur síðum (`best_model`); síða undir 75 í öryggi er reynd með öðrum líkönum. Gotneskt letur: `frk` á þýsku og dönsku, `isl+script/Fraktur` á íslensku. Forsíðu urlausnir.is er sleppt (`is_cover`).
+2. **Val á lestri** (`_better`). Mælikvarðinn er hlutfall orða sem báðir lestrar ritsins þekkja; hann þarf enga orðabók og dugar á öll tungumál. Nýi lesturinn gildir nema textalagið sé meira en 6 stigum betra, sem gerist helst á efnisyfirlitum. Valið er skráð fyrir hverja síðu í `raw_api_data.pages`.
+3. **Texti** (`build_text`). Línur → málsgreinar, orðskiptingum lokað (líka „=“ í gotnesku letri), „ſ“ → „s“, síðuhausar og blaðsíðutöl tekin burt, miðjaðar kaflafyrirsagnir → „## “. Málsgrein sem nær yfir síðuskil er ekki klofin. Stafsetning er óbreytt.
+4. **Blaðsíðutöl** (`printed_numbers`) eru ráðin af báðum lestrum saman, efst eða neðst á síðu, með sömu aðferð og í prentuðu dómasöfnunum. Rit þar sem færri en 40% síðna bera tölu fær engin.
+5. **Lýsigögn** koma úr skráarheitinu: `Höfundur - Titill (ár)_útg1.0-OCR.pdf`. Það sem stendur á undan fyrsta striki er höfundur nema í titlunum í `_TITLES`. Ártalabil fær síðasta árið. `lang` er ráðið af textanum.
 
 ### Tímarit og fræðigreinar — `import_timarit.py` (fjögur þrep)
 

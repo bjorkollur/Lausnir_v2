@@ -1,7 +1,8 @@
 """Icelandic lemmatizer using BÍN (Beygingarlýsing íslensks nútímamáls).
 
 Converts inflected Icelandic word forms to their base/lemma form for FTS indexing.
-Words not found in BÍN are kept as-is (lowercase), preserving case numbers etc.
+Words not found in BÍN are kept as-is (lowercase). Digits are dropped: case numbers
+are looked up separately, see engine/search/case_lookup.py.
 """
 import re
 
@@ -21,7 +22,7 @@ def _lemmatize_word(word: str) -> str:
 def lemmatize_text(text: str) -> str:
     """Return space-separated lemmas for all Icelandic words in text.
 
-    Numbers, case identifiers, and unknown words pass through unchanged.
+    Unknown words are kept in lower case; numbers are dropped.
     """
     if not text:
         return ""

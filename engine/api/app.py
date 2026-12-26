@@ -18,7 +18,7 @@ import re as _re_law
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -196,21 +196,23 @@ async def document(
 async def document_pdf(
     doc_id: str,
     session: AsyncSession = Depends(get_session),
-) -> FileResponse:
+) -> Response:
     """Serve the original PDF for a document, for the 'PDF' reader view.
 
     Renders the exact source page (headers, footers, footnotes) — the frontend
     falls back to this when markdown reconstruction can't be trusted.
     """
     try:
-        pdf_path = await get_stored_pdf(session, doc_id)
+        pdf = await get_stored_pdf(session, doc_id)
     except SearchError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except LookupError:
         raise HTTPException(status_code=404, detail="Document not found")
-    if pdf_path is None:
+    if pdf is None:
         raise HTTPException(status_code=404, detail="No PDF stored for this document")
-    return FileResponse(pdf_path, media_type="application/pdf")
+    if isinstance(pdf, bytes):          # pages cut out of a printed volume
+        return Response(pdf, media_type="application/pdf")
+    return FileResponse(pdf, media_type="application/pdf")
 
 
 @app.get("/api/document/{doc_id}/passages")

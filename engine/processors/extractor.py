@@ -252,7 +252,8 @@ _LOWER_COURT_BLOCK_RE = re.compile(
 
 def _split_lower_court(text: str) -> tuple[str, str | None]:
     """Split body at first lower court section header. Returns (body, lower_body)."""
-    m = _LOWER_COURT_SPLIT_RE.search(text)
+    # A header at the very top is the court's own first line, joined to its case number.
+    m = next((m for m in _LOWER_COURT_SPLIT_RE.finditer(text) if text[:m.start()].strip()), None)
     if not m:
         return text, None
     body = text[:m.start()].rstrip()

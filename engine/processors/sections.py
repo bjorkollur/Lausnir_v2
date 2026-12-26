@@ -38,9 +38,13 @@ _VERDICT_SECTION_PATTERNS = re.compile(
     + r"[ÚúUu]\s*[rR]?\s*(?:[sS]\s*)?[kK]\s*[uU]\s*(?:[rRðÐdDaAsS]\s*)*[oO]\s*[rR]?\s*[ðÐdD]" + r"|"
     + _spaced_eth("Ályktunarorð") + r"|"
     + _spaced_eth("Ályktarorð")
-    + r")(?:[;:.\s]|$|(?-i:[A-ZÁÐÉÍÓÚÝÞÆÖ]))",
+    + r")(?:[;:.\s]|$|(?-i:[A-ZÁÐÉÍÓÚÝÞÆÖ]))"
+    # "## Því dæmist rétt vera:" — how rulings introduced the operative part until about 1960.
+    # Only as a heading: the phrase also opens ordinary sentences.
+    r"|^#{1,6}\s*[ÞP][víi]{2}\s+(?:d[æa]mist|[úu]rskur[ðd]ast)\b",
     re.MULTILINE | re.IGNORECASE,
 )
+_OLD_OPERATIVE_RE = re.compile(r"^[ÞP][víi]{2}\s+(?:d[æa]mist|[úu]rskur[ðd]ast)\b", re.IGNORECASE)
 
 # Extended pattern for committee/ministry sources (h1_use_display_name=True).
 # Adds Niðurstaða as a verdict-section marker — in committee rulings "IV. Niðurstaða"
@@ -87,7 +91,7 @@ def classify_section(heading: str | None) -> str:
     if not heading:
         return "annad"
     h = normalize_heading(heading)
-    if _VERDICT_SECTION_PATTERNS.search(h):
+    if _VERDICT_SECTION_PATTERNS.search(h) or _OLD_OPERATIVE_RE.match(h):
         return "domsord"
     body = _ENUM_PREFIX_RE.sub("", h)
     if _NIDURSTADA_RE.search(body):

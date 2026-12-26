@@ -77,9 +77,21 @@ _ABBREV_RX = re.compile(
     r"\b(?:(?P<hrd>Hrd)\.\s*(?P<hn>\d{1,4}/\d{4})|(?P<lrd>Lrd)\.\s*(?P<ln>\d{1,4}/\d{4})"
     r"|(?P<herd>Hérd)\.\s*(?P<place>Rvk|Reykn|Suðl|Norðeyst|Norðvest|Vestl|Austl|Vestfj)\.\s*"
     r"(?P<dn>[A-ZÞÆÖ]{1,2}-\d{1,5}/\d{4}))")
-_REPORTER_RX = re.compile(
-    r"\bHrd\.?\s*(?P<y>\d{4})[,:/]\s*(?:bls\.\s*)?(?P<p>\d{1,5})\b"
-    r"|\bH\s?(?P<y2>\d{4}):(?P<p2>\d{1,5})\b")
+# A ruling cited by the page of the printed volume: "Hrd. 1972:920", "dómasafni réttarins 1996 á bls. 786",
+# "Hæstaréttar 10. apríl 1997, bls. 1162", "Fd. X:282". The year and page are found first; what stands before
+# them decides whose page it is. A bare comma ("Hrd. 1984, 560") counts only right after the abbreviation.
+_PAGE_REF_RX = re.compile(
+    r"(?<![\d/\-])(?P<v>19[2-9]\d|200\d|(?<!\w)[IVX]{1,5}(?!\w))(?P<sep>\s?[:/]\s?|,?\s+(?:á\s+)?bls\.?\s*|\.\s?|,\s)"
+    r"(?P<p>\d{1,4})(?![\d/]|\.\d|\.\s*(?:m?gr|tl|kafl)\b)")
+_MONTH_ALT = "|".join(MONTHS)
+_PAGE_FILLER = (r"(?:[\s,;:(.]|Íslands|frá|fyrir|árinu|árið|árin|ársins|árs|í|nr|máli|málinu|málum|sem|birt\w+|er|var|dags|þann"
+                r"|\d{1,2}\.|\d{1,4}/\d{4}|" + _MONTH_ALT + r")*")
+_HRD_LEAD_RX = re.compile(
+    r"(?:(?P<short>(?<!\w)(?:Hrd|hrd|HRD|H)\b[.:]?\s*)|(?P<book>\b[Dd]óma(?:safn|bind)\w*(?:\s+(?:Hæstaréttar|réttarins))?" + _PAGE_FILLER + r")"
+    r"|(?P<court>\b(?:Hæstarétt(?:ar|i)?|[Hh]æstaréttardóm\w*)" + _PAGE_FILLER + r"))$")
+_FELD_LEAD_RX = re.compile(r"(?:(?<!\w)(?:Fd|Féld|Fél)\b\.?\s*|\bFélagsdóm\w*" + _PAGE_FILLER + r")$")
+_NEXT_REF_RX = re.compile(r"(?:[\s,;()]|og|eða|svo|einnig|sbr\.|nr\.|bls\.)*")
+_LEAD_WINDOW = 80
 _DATE_RX = re.compile(
     r"(?P<d>\d{1,2})\.\s+(?P<m>janúar|febrúar|mars|apríl|maí|júní|júlí|ágúst|september|október|nóvember|desember)"
     r"\s+(?P<y>\d{4}|sama\s+ár|s\.á\.|þess\s+árs|sl\.|síðastliðin\w*)")
@@ -238,17 +250,30 @@ def _apply_prefix_rule(abbr: str, number: str) -> str:
     return abbr
 
 
-def _reporter_ok(m: re.Match[str]) -> bool:
-    """Tell 'Hrd.1983/1538' (reporter: year/page) from 'Hrd. 700/2017' (case number).
-
-    A reporter reference starts with a plausible year; a case number ends with one.
-    """
-    if m.group("y2"):
-        return True
-    year, page = int(m.group("y")), m.group("p")
-    if not 1800 <= year <= 2100:
-        return False
-    return not (len(page) == 4 and 1800 <= int(page) <= 2100)
+def _reporter_citations(text: str) -> list[tuple[int, int, str]]:
+    """(start, end, court) of every reference to a page of the printed volumes, also in a row:
+    "H 1993:2230, 1994:748 og 1995:1175"."""
+    out: list[tuple[int, int, str]] = []
+    for m in _PAGE_REF_RX.finditer(text):
+        sep, roman = m["sep"].strip(), not m["v"].isdigit()
+        if "/" in sep and not roman and 1900 <= int(m["p"]) <= 2100:
+            continue                                    # "1996/1997" is a span of years
+        lead = text[max(0, m.start() - _LEAD_WINDOW):m.start()]
+        court = lead_start = None
+        if f := _FELD_LEAD_RX.search(lead):
+            court, lead_start = "Féld.", f.start()
+        elif not roman and (h := _HRD_LEAD_RX.search(lead)):
+            if sep in (",", ".") and h["short"] is None:
+                continue
+            court, lead_start = "Hrd.", h.start()
+        if court and (sep not in (",", ".") or court == "Hrd."):
+            start = m.start() - len(lead) + lead_start
+            if not (roman and sep in (",", ".")):
+                out.append((start, m.end(), court))
+        elif out and sep not in (",", ".") and _NEXT_REF_RX.fullmatch(text, out[-1][1], m.start()) \
+                and roman == (not re.search(r"\d{4}\D+\d+$", text[out[-1][0]:out[-1][1]])):
+            out.append((m.start(), m.end(), out[-1][2]))
+    return out
 
 
 def extract_citations(text: str, *, doc_date: date | None) -> list[RawCitation]:
@@ -313,14 +338,14 @@ def extract_citations(text: str, *, doc_date: date | None) -> list[RawCitation]:
 
     # --- reporter form first, so 'Hrd.1983/1538' is not read as a case number --
     reporter_spans: list[tuple[int, int]] = []
-    for m in _REPORTER_RX.finditer(text):
-        if not _reporter_ok(m) or in_law(m.start()):
+    for start, end, court in _reporter_citations(text):
+        if in_law(start):
             continue
-        reporter_spans.append((m.start(), m.end()))
-        if m.start() in seen:
+        reporter_spans.append((start, end))
+        if start in seen:
             continue
-        seen.add(m.start())
-        out.append(RawCitation(m.start(), m.end(), m.group(0), "Hrd.", None, None, None, "reporter"))
+        seen.add(start)
+        out.append(RawCitation(start, end, text[start:end][-MAX_RAW:], court, None, None, None, "reporter"))
 
     # --- abbreviations: 'Hrd. 700/2017', 'Hérd. Reykn. E-12/2020' -------------
     for m in _ABBREV_RX.finditer(text):

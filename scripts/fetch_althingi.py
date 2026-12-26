@@ -58,6 +58,9 @@ FIRST_LTHING, LAST_LTHING = 123, 158
 FIRST_DATE = "1999-01-01"
 # robots.txt disallows these two documents by name.
 DISALLOWED = {(148, 1241), (148, 1288)}
+# The PDF that Alþingi serves under these numbers is another document: a question to a
+# minister that was also numbered 23, a copy of 139/1273 and a copy of 151/454.
+WRONG_PDF = {(139, 23), (139, 1263), (151, 456)}
 
 log = logging.getLogger("fetch_althingi")
 
@@ -104,7 +107,7 @@ def parse_skjol(xml: bytes) -> list[Skjal]:
 
 def wanted(skjol: list[Skjal]) -> list[Skjal]:
     return [s for s in skjol if kind(s.type) and s.date >= FIRST_DATE
-            and (s.lthing, s.nr) not in DISALLOWED]
+            and (s.lthing, s.nr) not in DISALLOWED | WRONG_PDF]
 
 
 def bill_cases(xml: bytes) -> list[int]:
@@ -175,6 +178,23 @@ class Host:
         return None
 
 
+def names_a_case(xml: bytes) -> bool:
+    """False for the empty but well-formed answers Alþingi's XML service gives while it is
+    down (24.12.2026, 04:01-04:22). They are never kept, so a later run asks again."""
+    return next(ET.fromstring(xml.strip()).iter("mál"), None) is not None
+
+
+def case_list(host: Host, lt: int, url: str) -> bytes | None:
+    """The case list, waiting out an outage of up to an hour."""
+    for wait in (600, 600, 1200, 1200, 0):
+        data = host.get(url, f"mal {lt}", b"<?xml")
+        if data is None or names_a_case(data):
+            return data
+        log.warning("%d: empty case list, trying again in %d min", lt, wait // 60)
+        time.sleep(wait)
+    return None
+
+
 def write_atomic(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".part")
@@ -194,8 +214,8 @@ def fetch_lthing(host: Host, lt: int, refresh: bool) -> None:
     lists = {}
     for name, url in (("skjol", f"{XML}/thingskjol/?lthing={lt}"), ("mal", f"{XML}/thingmalalisti/?lthing={lt}")):
         path = CATALOG / name / f"{lt}.xml"
-        if refresh or not path.exists():
-            data = host.get(url, f"{name} {lt}", b"<?xml")
+        if refresh or not path.exists() or (name == "mal" and not names_a_case(path.read_bytes())):
+            data = case_list(host, lt, url) if name == "mal" else host.get(url, f"{name} {lt}", b"<?xml")
             if data is None:
                 log.warning("%d: no list, skipped", lt)
                 return
@@ -218,14 +238,15 @@ def fetch_lthing(host: Host, lt: int, refresh: bool) -> None:
     log.info("%d: %d bills (%d fetched), %d documents wanted", lt, len(cases), new, len(docs))
 
     reprints = _reprints()
-    pdfs = metas = missing = 0
+    pdfs = metas = missing = empty = 0
     for s in docs:
         if s.nr not in covered:
             path = ROOT / "skjal" / f"{s.external_id}.xml"
-            if not path.exists():
+            if not path.exists() or not names_a_case(path.read_bytes()):
                 data = host.get(f"{XML}/thingskjol/thingskjal/?lthing={lt}&skjalnr={s.nr}",
                                 f"skjal {s.external_id}", b"<?xml")
-                if data is not None:
+                empty += data is not None and not names_a_case(data)
+                if data is not None and names_a_case(data):
                     write_atomic(path, data)
                     metas += 1
         if not s.pdf:
@@ -244,8 +265,8 @@ def fetch_lthing(host: Host, lt: int, refresh: bool) -> None:
         pdfs += 1
         if pdfs % 100 == 0:
             log.info("%d: %d PDFs fetched", lt, pdfs)
-    log.info("%d done: %d PDFs and %d metadata files fetched, %d documents have no PDF",
-             lt, pdfs, metas, missing)
+    log.info("%d done: %d PDFs and %d metadata files fetched, %d documents have no PDF, "
+             "%d empty answers", lt, pdfs, metas, missing, empty)
 
 
 def fetch_adopted(host: Host) -> None:

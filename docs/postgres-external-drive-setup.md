@@ -42,6 +42,21 @@ DATABASE_URL=postgresql+asyncpg://geiri@localhost:5433/lausnir_v2
 Ásamt sérmerkimiðanum (sjá næsta kafla) þýðir þetta að okkar tilvik og Postgres
 hýsilvélarinnar geta keyrt samtímis án nokkurra árekstra.
 
+## Vinnsluminni: `shared_buffers = 4GB`
+
+Frá 2026-12-25; var 128 MB. Gildið er í `postgresql_data/postgresql.conf` og fylgir
+því diskinum á milli véla. Það miðast við Mac með 24 GB minni. Á vél með 8 GB á að
+lækka það í 1–2 GB. Breyting tekur ekki gildi fyrr en við endurræsingu:
+
+```bash
+/opt/homebrew/opt/postgresql@17/bin/pg_ctl -D /Volumes/RuleOfLaw/postgresql_data -m fast -W stop
+```
+
+`launchd` (`KeepAlive`) ræsir þjóninn strax aftur. `-m fast` þarf, því annars bíður
+Postgres eftir því að MCP-þjónar með opna tengingu hætti sjálfir. Án `-W` segir
+`pg_ctl` ranglega að þjónninn hætti ekki, því nýr er þá þegar kominn upp. Eldri stillingaskrár eru við hlið hennar sem
+`postgresql.conf.bak-ÁÁÁÁMMDD`.
+
 ## Þjónustan heitir `is.lausnir.postgres`, ekki `homebrew.mxcl.postgresql@17`
 
 Frá 2026-09-23 keyrir þessi uppsetning undir **eigin launchd-merkimiða**,

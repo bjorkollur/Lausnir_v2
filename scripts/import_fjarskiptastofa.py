@@ -44,6 +44,7 @@ import engine.database.connection as _db_conn
 from engine.config.sources import SourceConfig, get_config
 from engine.database.connection import init_db
 from engine.database.models import Document, Source
+from engine.processors.http_utils import USER_AGENT
 from engine.processors.pdf_parser import docling_ocr_pdf, parse_pdf
 from engine.processors.renderer import unique_verdict_filename, verdict_filename, write_markdown
 from engine.processors.validator import validate
@@ -110,7 +111,7 @@ def _collect_all_slugs(year_filter: str | None = None) -> list[dict]:
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
+        page = browser.new_page(user_agent=USER_AGENT)
 
         for yr in years:
             visited_indices: set[int] = set()
@@ -171,7 +172,7 @@ def _scrape_detail_standalone(slug: str) -> dict:
     """Open a fresh Playwright browser, scrape one detail page, close."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
+        page = browser.new_page(user_agent=USER_AGENT)
         try:
             return _scrape_detail(page, slug)
         finally:

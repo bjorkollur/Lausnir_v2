@@ -24,7 +24,27 @@ Ef `sort=relevance` er valið í ham án FTS-vægis fellur það sjálfkrafa í 
 
 Aðal-hamurinn. Fyrirspurnin er lemmuð með BÍN (`processors/lemmatizer.py`, pakkinn `islenska`) áður en hún fer í `to_tsquery`. Þannig finnur *„gæsluvarðhald"* líka *„gæsluvarðhaldi"*, *„gæsluvarðhaldsins"*.
 
-Orð sem BÍN þekkir ekki (málsnúmer, sérnöfn) fara óbreytt í gegn, lágstöfuð.
+Orð sem BÍN þekkir ekki (t.d. sérnöfn) fara óbreytt í gegn, lágstöfuð. **Tölustafir falla brott** (`_WORD_RE` heldur aðeins bókstöfum) og eru því hvorki í `documents.fts_is` né `passages.fts_is`. Málsnúmer eru fundin á annan hátt:
+
+#### Uppfletting eftir málsnúmeri
+
+`engine/search/case_lookup.py` les leitarstrenginn áður en hann er lemmaður. Fram til 25.12.2026 skilaði „527/2024“ öllum grunninum og „C-311/18“ öllum skjölum með orðinu „c“.
+
+| Leitarstrengur | Niðurstaða |
+|---|---|
+| Aðeins málsnúmer: „C-311/18“, „mál nr. 527/2024“, „Hrd. 243/2002 5. desember 2002 – Dómur“ | Málið sjálft (`case_match`), svo skjöl sem nefna það, nýjust fyrst |
+| Með heiti dómstóls eða stofnunar: „Hrd. 37/1993“, „umboðsmaður 11315/2021“ | Aðeins mál þess dómstóls. Þekki `citations`-taflan dómstólinn koma tilvitnanir þaðan, annars úr textanum |
+| „lög nr. 37/1993“, „reglugerð nr. 527/2024“ | Lögin eða reglugerðin efst |
+| Númer með bókstaf eða heiti dómstóls og fleiri orð: „C-311/18 Schrems“ | Málið efst, svo venjuleg leit að hinum orðunum |
+| Bert númer og fleiri orð: „bætur 50/1993“ | Venjuleg leit; númerið er eins líklega lög og er hunsað eins og áður |
+| Númer án skástriks: „2018-119“, „KNU15010002“ | Telst málsnúmer aðeins ef eitthvert skjal ber það |
+
+- **Röð þegar margir bera númerið:** úrlausn þess dags sem nefndur er, lög, æðsti dómstóllinn, og loks sú heimild sem gefur fæstum skjölum númerið. Hið síðasta er vegna mislesinna númera: 413 úrskurðir í fæðingarorlofsmálum bera númer laganna (95/2000).
+- **Skjöl sem nefna málið** finnast með `documents.fts` (`ix_doc_fts`), sem geymir tölustafi. Fall PostgreSQL hættir að telja orðasæti eftir 16.383 orð, svo í löngum skjölum er textinn sjálfur borinn saman (annars töpuðust 90 af 360 tilvitnunum í C-189/02). `lower_body_text` er ekki í `fts`, svo tilvitnun sem stendur aðeins í innfelldum héraðsdómi finnst ekki.
+- **Sameinuð mál** með stytt númer („C-10/97 o.fl.“) finnast eftir öllum númerunum, úr `raw_api_data->'case_numbers'`.
+- **Mælt 25.12.2026** á 401 máli af handahófi úr öllum heimildum: öll fundust eftir heilli tilvísun eins og Lausnir skrifar hana, þar af 394 í efsta sæti. Miðgildi um 25 ms, 95% undir 250 ms. Bert númer er oft á mörgum málum (allar nefndir eiga mál nr. 5/2018), svo heiti dómstóls eða nefndar borgar sig.
+- **Síur** (`scope`, dagsetningar, `include_repealed`) gilda. Með `section_kind` er ekki leitað að númerum. `sort=newest`/`oldest` raðar öllu eftir dagsetningu.
+- Aðeins `mode=keyword`. Hliðarstikan (`facet_counts`) telur sömu skjöl.
 
 Leitin sjálf keyrir í tveimur þrepum í `passage_search.search_by_passages` — sjá „Efnisgreinaleit" hér að neðan.
 
@@ -146,6 +166,6 @@ Tilvitnun er staðsett í texta með `char_start`/`char_end` í sama textadálki
 ## Tímarit — blaðsíðuakkeri, tungumál og `scope=timarit`
 
 - **`scope=timarit`** (flokkslykillinn í `source_groups.py`) þrengir leit að tímaritum og fræðigreinum; einstök tímarit eru valin með `short_name` (sjá [03-heimildir](03-heimildir.md)). Skipanin kemur með í `list_sources`.
-- **Akkeri `bls.`:** `passage_anchor()` fær röðina málsgreinanúmer → **prentuð blaðsíða** → `section_path` → „hluti N“. Efnisgrein á einni síðu fær `bls. 23`, yfir tvær `bls. 23–24`. Blaðsíðan er afleidd úr `documents.page_offsets` í `build_passage_rows()` (`pages_for_span`, aðeins `body`-lagið) og geymd í `passages.page_from`/`page_to`; síður án lesinnar tölu eru sleppt. Dómar breytast ekki — þeir hafa málsgreinanúmer. 98% efnisgreina tímarita bera blaðsíðu (S&S 98%, vefrit 0% með hönnun — engar prentaðar blaðsíður; þar verður akkerið `section_path` eða `hluti N`).
+- **Akkeri `bls.`:** `passage_anchor()` fær röðina málsgreinanúmer → **prentuð blaðsíða** → `section_path` → „hluti N“. Efnisgrein á einni síðu fær `bls. 23`, yfir tvær `bls. 23–24`. Blaðsíðan er afleidd úr `documents.page_offsets` í `build_passage_rows()` (`pages_for_span`) og geymd í `passages.page_from`/`page_to`; síður án lesinnar tölu eru sleppt. Dómar úr prentuðu dómasöfnunum fá líka blaðsíðu, í báðum lögum (`"layer": "lower_body"` í `page_offsets`); aðrir dómar hafa málsgreinanúmer. Texti með prentuðum síðum fær aldrei málsgreinanúmer: „1.“ og „2.“ í honum eru liðir í upptalningu. 98% efnisgreina tímarita bera blaðsíðu (S&S 98%, vefrit 0% með hönnun — engar prentaðar blaðsíður; þar verður akkerið `section_path` eða `hluti N`).
 - **`lang`:** `lemmatize_rows(rows, lang=…)` notar BÍN aðeins þegar `documents.lang = 'is'`. Á ensku „lemmar“ BÍN alvöru orð í hávaða, svo ensk skjöl (um 130 greinar, mest Stjórnmál og stjórnsýsla) fá lágstafa-tákn óbreytt og finnast á orðréttri leit. `lang` fyllist við innflutning (`engine/timarit/lang.py`).
 - `urlausn` greinar: `Höfundur: „Titill“ Tímarit, N. árg. M. hefti (ár), bls. a–b`; fleiri en tveir höfundar → „Fyrsti o.fl.“; enginn höfundur → titillinn fyrst; vefrit: `… Úlfljótur vefrit, 21. janúar 2022` (án blaðsíðna, ártal eitt og sér ef `date_precision` er `year`).

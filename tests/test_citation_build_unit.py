@@ -17,7 +17,7 @@ def test_citation_hash_matches_sql_formula():
 
 def test_build_rows_per_layer_and_resolution():
     body = "Með dómi Hæstaréttar 8. nóvember 2017 í máli nr. 700/2017 var …"
-    rows = build_rows(uuid.UUID(int=1), summary="sbr. Hrd. 700/2017.", body=body, lower="sbr. dóm Hæstaréttar í máli nr. 1/1990.",
+    rows = build_rows(uuid.UUID(int=1), summary="sbr. Hrd. 700/2017.", body=body, lower="sbr. dóm Hæstaréttar í máli nr. 1/1915.",
                       doc_date=dt.date(2020, 1, 1), index=IDX)
     by_layer = {r["layer"]: r for r in rows}
     assert set(by_layer) == {"summary", "body", "lower_body"}
@@ -78,7 +78,8 @@ def test_relink_also_picks_up_dangling_resolved_rows():
     row claiming status='resolved' with no target. --all never revisits it (the
     citing text is unchanged, so citation_hash still matches), so relink has to."""
     assert "(c.status = 'resolved' AND c.to_doc_id IS NULL)" in _UNRESOLVED_SQL
-    assert "c.status IN ('unresolved','ambiguous')" in _UNRESOLVED_SQL
+    # pre_coverage too: a newly imported printed volume can hold the ruling it names
+    assert "c.status IN ('unresolved','ambiguous','pre_coverage')" in _UNRESOLVED_SQL
     # the row's own status is selected, so relink can tell a dangling row apart
     # from an ordinary unresolved one and demote it instead of leaving it be
     assert "c.status, d.document_date" in _UNRESOLVED_SQL

@@ -8,13 +8,11 @@ import httpx
 
 log = logging.getLogger(__name__)
 
+# Who we are, said to every site. Never the name of a browser: a site that refuses this name has refused us.
+USER_AGENT = "Mozilla/5.0 (compatible; Lausnir/2.0; +https://lausnir.is)"
+
 _HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    ),
-    "Referer": "https://island.is/",
+    "User-Agent": USER_AGENT,
     "Accept": "application/json, text/html, */*",
     "Accept-Language": "is, en;q=0.9",
 }
@@ -25,7 +23,7 @@ _MAX_RETRIES = 3
 
 
 def make_client(**kwargs) -> httpx.AsyncClient:
-    """AsyncClient with browser headers and 30 s timeout."""
+    """AsyncClient that says who we are, with a 30 s timeout."""
     return httpx.AsyncClient(headers=_HEADERS, timeout=30.0, **kwargs)
 
 

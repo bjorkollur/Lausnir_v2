@@ -15,6 +15,7 @@ This module is pure data access — no FastAPI / HTTP concerns.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import uuid
@@ -161,7 +162,8 @@ from engine.database.models import Document
 from engine.processors.citation_resolver import norm_case_number
 from engine.processors.lemmatizer import lemmatize_query
 from engine.processors.renderer import to_urlausn
-from engine.processors.stored_pdf import find_stored_pdf
+from engine.processors.stored_pdf import cut_scan, find_stored_pdf, has_scan
+from engine.search.case_lookup import CaseQuery, case_sql, found_sql, order_sql as case_order_sql, parse_case_query
 from engine.search.passage_index import passage_anchor
 from engine.search.passage_search import search_by_passages, validate_section_kinds
 from engine.search.relaxation import build_keyword_queries, should_relax
@@ -185,6 +187,9 @@ DEFAULT_REGEX_FIELDS = ["body_text", "lower_body_text"]
 REGEX_TIMEOUT_MS = 10_000
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
+# At most this many cases are put before an ordinary search that names a case. A number
+# with a letter is on six documents at most, a bare one within one court on few.
+MAX_PINNED_CASES = 50
 # Cap how much body text we pull back to build a regex snippet (per page row).
 _REGEX_SNIPPET_SCAN = 100_000
 _SNIPPET_RADIUS = 160
@@ -375,6 +380,153 @@ async def _strict_doc_count(
     )).scalar() or 0
 
 
+async def _page_rows(session: AsyncSession, hits_sql: str, params: dict[str, Any], *,
+                     snip_pattern: str | None = None, case: CaseQuery | None = None) -> list[dict[str, Any]]:
+    """The result rows of one page. ``hits_sql`` is a WITH clause defining ``hits(id, rn)``.
+
+    ``snip_pattern`` is what the regex-backed modes highlight; ``case`` is set when the
+    page was found by a case number (see case_lookup).
+    """
+    # Include lower_body_text so _regex_snippet can find matches there too.
+    body_head_select = (
+        f"left(coalesce(d.body_text, '') || E'\\n\\n' || coalesce(d.lower_body_text, ''), "
+        f"{_REGEX_SNIPPET_SCAN}) AS body_head"
+        if snip_pattern else "NULL AS body_head"
+    )
+
+    case_select, passage_join = "NULL AS is_case, NULL AS passage_id", ""
+    if case is not None:
+        # The case itself is shown by its first passage; a document that mentions it by the
+        # first passage with the number in it.
+        case_select = f"""({case_sql(case, params)}) IS TRUE AS is_case, bp.id AS passage_id, bp.text AS passage_text,
+               bp.layer, bp.section_kind, bp.section_path, bp.para_from, bp.para_to, bp.page_from, bp.page_to, bp.ordinal"""
+        params["case_in_text"] = case.text_pattern
+        passage_join = f"""
+        LEFT JOIN LATERAL (
+            SELECT p.* FROM passages p WHERE p.document_id = d.id
+            ORDER BY (({case_sql(case, params)}) IS NOT TRUE AND p.text ~* :case_in_text) DESC, p.ordinal LIMIT 1
+        ) bp ON TRUE"""
+    rows = (await session.execute(text(f"""
+        {hits_sql}
+        SELECT d.id, s.short_name AS source, s.display_name AS source_display,
+               d.court, d.case_number, d.document_date, d.verdict_type,
+               d.summary, d.keywords, d.plaintiffs, d.defendants,
+               d.volume, d.issue, d.page_start, d.page_end, {DATE_PRECISION_SQL},
+               d.in_force, d.text_status,
+               {body_head_select},
+               {case_select},
+               -- 'cites' is one-way (citing → cited), so this is exactly the
+               -- number of documents citing this one. One index scan per page
+               -- row (ix_link_to today, ix_link_to_rel once 0004 is applied).
+               (SELECT count(*) FROM document_links l
+                WHERE l.to_doc_id = d.id AND l.relation = 'cites') AS cited_by_count,
+               -- 'leyfisbeidni_um' is a one-way edge petition → judgment, so it
+               -- counts only from the petition (from) side. Counting it from the
+               -- judgment's side would flag the judgment as having an appeal
+               -- chain it is not part of; the detail query likewise follows only
+               -- from_doc_id, so the judgment never lists the petition either.
+               -- Only appeal relations count: a citation ('cites') or a regulation
+               -- link (amends, authorized_by, ...) is not an appeal chain, and the
+               -- reader lists each under its own heading.
+               EXISTS (SELECT 1 FROM document_links dl
+                       WHERE dl.relation IN ('appealed_to', 'appealed_from', 'leyfisbeidni_um', 'leiddi_til_doms')
+                         AND (dl.from_doc_id = d.id
+                           OR (dl.to_doc_id = d.id AND dl.relation <> 'leyfisbeidni_um'))) AS has_appeal_links
+        FROM hits
+        JOIN documents d ON d.id = hits.id
+        JOIN sources s ON s.id = d.source_id{passage_join}
+        ORDER BY hits.rn
+    """), params)).mappings().all()
+
+    results: list[dict[str, Any]] = []
+    for r in rows:
+        passage_id = r.get("passage_id")
+        if case is not None and passage_id:
+            snippet = _regex_snippet(r["passage_text"], None, case.snippet_pattern)
+        elif snip_pattern:
+            snippet = _regex_snippet(r.get("body_head"), r.get("summary"), snip_pattern)
+        else:
+            snippet = (r.get("summary") or "")[:240]
+        results.append({
+            "id": str(r["id"]),
+            "urlausn": _citation(r["source"], r["court"], r["case_number"],
+                                 r["document_date"], r["verdict_type"],
+                                 plaintiffs=r["plaintiffs"], volume=r["volume"], issue=r["issue"],
+                                 page_start=r["page_start"], page_end=r["page_end"],
+                                 date_precision=r.get("date_precision")),
+            "source": r["source"],
+            "source_display": r["source_display"],
+            "court": r["court"],
+            "case_number": r["case_number"],
+            "document_date": r["document_date"].isoformat() if r["document_date"] else None,
+            "verdict_type": r["verdict_type"],
+            "keywords": r["keywords"] or [],
+            "plaintiffs": r["plaintiffs"] or [],
+            "defendants": r["defendants"] or [],
+            "snippet": snippet,
+            "has_appeal_links": r["has_appeal_links"],
+            "cited_by_count": r["cited_by_count"],
+            "passage_id": str(passage_id) if passage_id else None,
+            "anchor": passage_anchor(r["layer"], r["para_from"], r["para_to"], r["section_path"], r["ordinal"],
+                                     page_from=r["page_from"], page_to=r["page_to"]) if passage_id else None,
+            "section_kind": r["section_kind"] if passage_id else None, "layer": r["layer"] if passage_id else None,
+            "match_count": None, "match_tier": 0, "case_match": bool(r.get("is_case")),
+            "in_force": r.get("in_force"), "text_status": r.get("text_status"),
+        })
+    return results
+
+
+async def _matched_ids(session: AsyncSession, case: CaseQuery, matched: str, where: list[str], params: dict[str, Any], *,
+                       sort: str, limit: int, offset: int) -> tuple[int, list[uuid.UUID]]:
+    """How many documents a case number finds, and the ids of one page of them.
+
+    ``matched`` is the fragment to find by: case_sql (the case alone) or found_sql.
+    """
+    p = {**params, "limit": limit, "offset": offset}
+    frags = " AND ".join([f"({matched})", *where])
+    order = case_order_sql(case, sort, p)
+    row = (await session.execute(text(f"""
+        WITH m AS MATERIALIZED (
+            SELECT d.id, d.court, d.source_id, d.instance_tier, d.case_number, d.document_date,
+                   ({case_sql(case, p)}) IS TRUE AS is_case
+            FROM documents d WHERE {frags}
+        ), k AS (
+            SELECT m.*, CASE WHEN is_case THEN count(*) OVER (PARTITION BY is_case, source_id, court) END AS same_number FROM m
+        )
+        SELECT (SELECT count(*) FROM m) AS total,
+               ARRAY(SELECT id FROM k ORDER BY {order} LIMIT :limit OFFSET :offset) AS ids
+    """), p)).mappings().one()
+    return row["total"], row["ids"]
+
+
+async def _case_rows(session: AsyncSession, case: CaseQuery, ids: list[uuid.UUID]) -> list[dict[str, Any]]:
+    if not ids:
+        return []
+    return await _page_rows(
+        session, "WITH hits AS (SELECT id, rn FROM unnest(CAST(:ids AS uuid[])) WITH ORDINALITY AS h(id, rn))",
+        {"ids": ids}, case=case)
+
+
+async def _case_in_query(session: AsyncSession, q: str) -> CaseQuery | None:
+    """The case ``q`` names. A number without a slash („2018-119“) names one only if some document has it."""
+    case = parse_case_query(q)
+    if case is not None and case.must_exist:
+        params: dict[str, Any] = {}
+        exists = (await session.execute(
+            text(f"SELECT EXISTS (SELECT 1 FROM documents d WHERE {case_sql(case, params)})"), params)).scalar()
+        return case if exists else None
+    return case
+
+
+async def _use_the_index(session: AsyncSession) -> None:
+    """Never read every document to find a word, for the rest of this transaction.
+
+    The planner counts a row's cost without its word list (fts_is), which is stored apart. For a common word it therefore
+    chose to read every list: 8.3 GB, against 0.2-0.3 GB through the index for the same rows (measured 25 December 2026).
+    Only for searches by fts_is: regular expressions and plain browsing are left to the planner."""
+    await session.execute(text("SET LOCAL enable_seqscan = off"))
+
+
 async def search_documents(
     session: AsyncSession,
     *,
@@ -451,6 +603,29 @@ async def search_documents(
     snip_pattern: str | None = None
     words = [w for w in q.split() if w] if q else []
 
+    # A search that names a case („C-311/18“, „Hrd. 123/2020“): the case itself comes
+    # first. The passages are filed without digits, so a section_kind filter cannot
+    # look for a number and such a search is left as it was.
+    pinned: list[dict[str, Any]] = []
+    window: tuple[int, int] | None = None
+    if has_text and mode == "keyword" and not section_kinds:
+        case = await _case_in_query(session, q)
+        if case is not None and not lemmatize_query(case.rest):
+            total, ids = await _matched_ids(session, case, found_sql(case, params), where, params,
+                                            sort=sort, limit=page_size, offset=offset)
+            return SearchResults(total=total, page=page, page_size=page_size, strict_total=total, relaxed=False,
+                                 results=await _case_rows(session, case, ids))
+        if case is not None:
+            # Other words too („C-311/18 Schrems“): the case, then an ordinary search for the words.
+            q = case.rest
+            _, ids = await _matched_ids(session, case, case_sql(case, params), where, params,
+                                        sort=sort, limit=MAX_PINNED_CASES, offset=0)
+            if ids and sort == "relevance":
+                pinned = await _case_rows(session, case, ids[offset:offset + page_size])
+                window = (page_size - len(pinned), max(0, offset - len(ids)))
+                where.append("d.id <> ALL(CAST(:pinned AS uuid[]))")
+                params["pinned"] = ids
+
     if has_text and mode == "keyword":
         # Bug 1 fix: discard FTS when all lemma tokens are provision noise (e.g.
         # "2. mgr. 218. gr. laga nr. 19/1940" → {"mgr", "gr"}) and the user has
@@ -469,6 +644,7 @@ async def search_documents(
                 has_text = False
             else:
                 params["q_strict"] = kq.strict
+                await _use_the_index(session)
                 strict_total = await _strict_doc_count(
                     session, "to_tsquery('simple', :q_strict)", where, params)
                 relaxed = should_relax(strict_total, kq.n)
@@ -481,10 +657,15 @@ async def search_documents(
                     if kq.nminus1:
                         params["q_nminus1"] = kq.nminus1
                     relax_params = ("q_any", "q_nminus1" if kq.nminus1 else None)
-                return await search_by_passages(
+                res = await search_by_passages(
                     session, tsq_fn="to_tsquery", tsq_param="q_strict", where=where, params=params,
                     sort=sort, page=page, page_size=page_size, section_kinds=section_kinds,
-                    or_tsq_param=or_param, relax_params=relax_params, strict_total=strict_total)
+                    or_tsq_param=or_param, relax_params=relax_params, strict_total=strict_total,
+                    **({"window": window} if window else {}))
+                if window:
+                    n = len(params["pinned"])
+                    res.total, res.strict_total, res.results = res.total + n, res.strict_total + n, pinned + res.results
+                return res
         else:
             has_text = False  # nothing lemmatizable → filter-only browse
     elif has_text and mode == "regex":
@@ -511,6 +692,7 @@ async def search_documents(
         if text_frags:
             if mode == "proximity":
                 params["prox_q"] = text_params["prox_q"]
+                await _use_the_index(session)
                 return await search_by_passages(
                     session, tsq_fn="to_tsquery", tsq_param="prox_q", where=where, params=params,
                     sort=sort, page=page, page_size=page_size, section_kinds=section_kinds)
@@ -557,77 +739,7 @@ async def search_documents(
         )
     """
 
-    # keyword/proximity always return early via search_by_passages above when
-    # has_text — only regex-backed modes (or a filter-only browse) reach here.
-    snippet_select = "NULL AS snippet"
-    # Include lower_body_text so _regex_snippet can find matches there too.
-    body_head_select = (
-        f"left(coalesce(d.body_text, '') || E'\\n\\n' || coalesce(d.lower_body_text, ''), "
-        f"{_REGEX_SNIPPET_SCAN}) AS body_head"
-        if snip_pattern else "NULL AS body_head"
-    )
-
-    rows = (await session.execute(text(f"""
-        {hits_sql}
-        SELECT d.id, s.short_name AS source, s.display_name AS source_display,
-               d.court, d.case_number, d.document_date, d.verdict_type,
-               d.summary, d.keywords, d.plaintiffs, d.defendants,
-               d.volume, d.issue, d.page_start, d.page_end, {DATE_PRECISION_SQL},
-               d.in_force, d.text_status,
-               {snippet_select},
-               {body_head_select},
-               -- 'cites' is one-way (citing → cited), so this is exactly the
-               -- number of documents citing this one. One index scan per page
-               -- row (ix_link_to today, ix_link_to_rel once 0004 is applied).
-               (SELECT count(*) FROM document_links l
-                WHERE l.to_doc_id = d.id AND l.relation = 'cites') AS cited_by_count,
-               -- 'leyfisbeidni_um' is a one-way edge petition → judgment, so it
-               -- counts only from the petition (from) side. Counting it from the
-               -- judgment's side would flag the judgment as having an appeal
-               -- chain it is not part of; the detail query likewise follows only
-               -- from_doc_id, so the judgment never lists the petition either.
-               -- Only appeal relations count: a citation ('cites') or a regulation
-               -- link (amends, authorized_by, ...) is not an appeal chain, and the
-               -- reader lists each under its own heading.
-               EXISTS (SELECT 1 FROM document_links dl
-                       WHERE dl.relation IN ('appealed_to', 'appealed_from', 'leyfisbeidni_um', 'leiddi_til_doms')
-                         AND (dl.from_doc_id = d.id
-                           OR (dl.to_doc_id = d.id AND dl.relation <> 'leyfisbeidni_um'))) AS has_appeal_links
-        FROM hits
-        JOIN documents d ON d.id = hits.id
-        JOIN sources s ON s.id = d.source_id
-        ORDER BY hits.rn
-    """), page_params)).mappings().all()
-
-    results: list[dict[str, Any]] = []
-    for r in rows:
-        if snip_pattern:
-            snippet = _regex_snippet(r.get("body_head"), r.get("summary"), snip_pattern)
-        else:
-            snippet = r.get("snippet") or (r.get("summary") or "")[:240]
-        results.append({
-            "id": str(r["id"]),
-            "urlausn": _citation(r["source"], r["court"], r["case_number"],
-                                 r["document_date"], r["verdict_type"],
-                                 plaintiffs=r["plaintiffs"], volume=r["volume"], issue=r["issue"],
-                                 page_start=r["page_start"], page_end=r["page_end"],
-                                 date_precision=r.get("date_precision")),
-            "source": r["source"],
-            "source_display": r["source_display"],
-            "court": r["court"],
-            "case_number": r["case_number"],
-            "document_date": r["document_date"].isoformat() if r["document_date"] else None,
-            "verdict_type": r["verdict_type"],
-            "keywords": r["keywords"] or [],
-            "plaintiffs": r["plaintiffs"] or [],
-            "defendants": r["defendants"] or [],
-            "snippet": snippet,
-            "has_appeal_links": r["has_appeal_links"],
-            "cited_by_count": r["cited_by_count"],
-            "passage_id": None, "anchor": None, "section_kind": None, "layer": None, "match_count": None,
-            "match_tier": 0,
-            "in_force": r.get("in_force"), "text_status": r.get("text_status"),
-        })
+    results = await _page_rows(session, hits_sql, page_params, snip_pattern=snip_pattern)
 
     # I1: every mode that reaches here (regex/exact/prefix/substring/any, and a
     # filter-only browse with no lemmatisable text) is non-relaxed — strict_total
@@ -674,6 +786,19 @@ async def facet_counts(
 
     words = [w for w in q.split() if w] if q else []
 
+    # The same documents as search_documents finds when the search names a case.
+    case = await _case_in_query(session, q) if q and mode == "keyword" else None
+    also = ""
+    if case is not None and not lemmatize_query(case.rest):
+        where.append(found_sql(case, params))
+        q = ""
+    elif case is not None:
+        _, ids = await _matched_ids(session, case, case_sql(case, params), where, params,
+                                    sort="relevance", limit=MAX_PINNED_CASES, offset=0)
+        q = case.rest
+        if ids:
+            also, params["pinned"] = " OR d.id = ANY(CAST(:pinned AS uuid[]))", ids
+
     if q and mode == "keyword":
         lemmas = lemmatize_query(q)
         if lemmas:
@@ -692,7 +817,7 @@ async def facet_counts(
                 pass  # M6: nothing left after stripping operator chars
             else:
                 params["q_strict"] = kq.strict
-                where.append("d.fts_is @@ to_tsquery('simple', :q_strict)")
+                where.append(f"(d.fts_is @@ to_tsquery('simple', :q_strict){also})")
     elif q and mode == "regex":
         try:
             re.compile(q)
@@ -715,6 +840,8 @@ async def facet_counts(
             await session.execute(text(f"SET LOCAL statement_timeout = {REGEX_TIMEOUT_MS}"))
 
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    if "d.fts_is @@" in where_sql:
+        await _use_the_index(session)
     rows = (await session.execute(text(f"""
         SELECT s.short_name, d.verdict_type, count(*) AS n
         FROM documents d JOIN sources s ON s.id = d.source_id{where_sql}
@@ -760,6 +887,7 @@ _CITATIONS_SQL = _CITATIONS_CTE + """
     SELECT c.layer, c.raw_text, c.confidence,
            o.id AS other_id, o.case_number AS other_case, o.court AS other_court,
            o.document_date AS other_date, o.verdict_type AS other_verdict,
+           o.volume AS other_volume, o.page_start AS other_page,
            os.short_name AS other_source,
            p.id AS passage_id, p.layer AS p_layer, p.para_from, p.para_to,
            p.page_from, p.page_to, p.section_path, p.ordinal,
@@ -813,7 +941,8 @@ def _citation_ref(r, my_court: str | None, my_norm_case: str | None) -> dict[str
     return {
         "document_id": str(r["other_id"]),
         "urlausn": _citation(r["other_source"], r["other_court"], r["other_case"],
-                             r["other_date"], r["other_verdict"]),
+                             r["other_date"], r["other_verdict"],
+                             volume=r.get("other_volume"), page_start=r.get("other_page")),
         "source": r["other_source"],
         "document_date": r["other_date"].isoformat() if r["other_date"] else None,
         "layer": r["layer"],
@@ -892,8 +1021,8 @@ def _stored_pdf(cfg, row, raw: dict) -> Path | None:
                            raw=raw)
 
 
-async def get_stored_pdf(session: AsyncSession, doc_id: str | uuid.UUID) -> Path | None:
-    """Path of the document's original PDF on disk, or None if none is stored.
+async def get_stored_pdf(session: AsyncSession, doc_id: str | uuid.UUID) -> Path | bytes | None:
+    """The document's original PDF: its path on disk, or its pages cut out of a scanned volume; None if there is neither.
 
     Raises SearchError for a malformed id and LookupError for an unknown one.
     """
@@ -915,7 +1044,7 @@ async def get_stored_pdf(session: AsyncSession, doc_id: str | uuid.UUID) -> Path
     except ValueError:
         return None
     raw = row["raw_api_data"] if isinstance(row["raw_api_data"], dict) else {}
-    return _stored_pdf(cfg, row, raw)
+    return _stored_pdf(cfg, row, raw) or await asyncio.to_thread(cut_scan, raw)
 
 
 def _journal_block(cfg, row) -> dict[str, Any] | None:
@@ -997,6 +1126,7 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
                other.id AS other_id, other.case_number AS other_case,
                other.court AS other_court, other.document_date AS other_date,
                other.verdict_type AS other_verdict, os.short_name AS other_source,
+               other.volume AS other_volume, other.page_start AS other_page,
                other.summary AS other_title, other.in_force AS other_in_force
         FROM document_links dl
         JOIN documents other ON other.id = dl.to_doc_id
@@ -1031,7 +1161,8 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
             "document_id": str(L["other_id"]),
             "source": L["other_source"],
             "urlausn": _citation(L["other_source"], L["other_court"], L["other_case"],
-                                 L["other_date"], L["other_verdict"]),
+                                 L["other_date"], L["other_verdict"],
+                                 volume=L.get("other_volume"), page_start=L.get("other_page")),
         })
 
     # Citations. Both directions share the document row already fetched above,
@@ -1069,7 +1200,7 @@ async def get_document(session: AsyncSession, doc_id: str | uuid.UUID) -> dict[s
         # than a case number — the reader must not label it "Mál nr.".
         "case_number_is_title": bool(cfg.case_number_is_title) if cfg else False,
         # True → the original PDF is on disk and /api/document/{id}/pdf will serve it.
-        "has_pdf": bool(cfg and _stored_pdf(cfg, row, raw)),
+        "has_pdf": bool(cfg and (_stored_pdf(cfg, row, raw) or has_scan(raw))),
         "locked": locked if isinstance(locked, bool) else None,
         "embargo_until": raw.get("embargo_until"),
         "urlausn": _citation(row["source"], row["court"], row["case_number"],

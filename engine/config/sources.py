@@ -59,6 +59,7 @@ class SourceConfig:
     citation_name: str | None = None  # journal name in urlausn; None (standalone works) → urlausn omits it,
                                       # while labels (markdown header etc.) fall back to display_name
     cite_by_date: bool = False        # web journal: urlausn gives the full publication date, no volume/pages
+    cite_by_author: bool = False      # book: urlausn is "Eldri rit. Höfundur: Titill (1945)", no day and no type
     lang_default: str = "is"
     # Year of volume 1. Used ONLY as a last resort when no registry, TOC or printed
     # header gives the volume — and then the article is flagged for review: Úlfljótur
@@ -92,6 +93,8 @@ _SOURCES: list[SourceConfig] = [
         has_lower_court=True,
         parse_parties="gegn",
         verdict_type_default="Dómur",
+        # Ákvörðun: two in the printed volumes (1971, 1982).
+        verdict_types_allowed=["Dómur", "Úrskurður", "Niðurstaða", "Álit", "Dómsúrskurður", "Ákvörðun"],
         case_number_prefix="",
     ),
     SourceConfig(
@@ -280,6 +283,20 @@ _SOURCES: list[SourceConfig] = [
         h1_use_display_name=True,
     ),
     SourceConfig(
+        short_name="esb_domstollinn",
+        display_name="Dómstóll Evrópusambandsins",
+        abbreviation="ESBd.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",         # úr textanum → plaintiffs/defendants (engine/processors/cjeu.py)
+        verdict_type_default="Dómur",
+        verdict_types_allowed=["Dómur", "Úrskurður", "Álit", "Ákvörðun"],
+        case_number_prefix="",        # C- = Dómstóllinn, T- = Almenni dómstóllinn, F- = Starfsmannadómstóllinn; enginn stafur til 1989
+        foreign_case_numbers=True,
+        h1_use_display_name=True,
+        lang_default="en",
+    ),
+    SourceConfig(
         short_name="mde",
         display_name="Mannréttindadómstóll Evrópu",
         abbreviation="MDE",
@@ -300,7 +317,105 @@ _SOURCES: list[SourceConfig] = [
         has_lower_court=False,
         parse_parties="none",
         verdict_type_default="Úrskurður",
+        verdict_types_allowed=["Úrskurður", "Álit"],  # Álit: kærunefnd lausafjár- og þjónustukaupa, til 2019
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        # Líka málskotsnefnd Lánasjóðs íslenskra námsmanna (L-mál, til 2020), sem varð málskotsnefnd Menntasjóðs (M-mál).
+        short_name="malskotsnefnd_namsmanna",
+        display_name="Málskotsnefnd Menntasjóðs námsmanna",
+        abbreviation="MSKN.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Úrskurður",
+        verdict_types_allowed=["Úrskurður", "Bókun"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    # Smærri aðilar af urlausnir.is (scripts/import_urlausnir_smaerri.py).
+    SourceConfig(
+        short_name="tollstjori",
+        display_name="Tollstjóri",
+        abbreviation="TOLL.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Úrskurður",
         verdict_types_allowed=["Úrskurður"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="rikistollanefnd",
+        display_name="Ríkistollanefnd",
+        abbreviation="RTN.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Úrskurður",
+        verdict_types_allowed=["Úrskurður"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="nefnd_eftirlit_logreglu",
+        display_name="Nefnd um eftirlit með lögreglu",
+        abbreviation="NEL.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Ákvörðun",
+        verdict_types_allowed=["Ákvörðun"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="obyggdanefnd",
+        display_name="Óbyggðanefnd",
+        abbreviation="ÓBN.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Úrskurður",
+        verdict_types_allowed=["Úrskurður", "Bókun"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="nefnd_domarastorf",
+        display_name="Nefnd um dómarastörf",
+        abbreviation="NUD.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Ákvörðun",
+        verdict_types_allowed=["Ákvörðun", "Álit"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="endurskodendarad",
+        display_name="Endurskoðendaráð",
+        abbreviation="ESR.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Ákvörðun",
+        verdict_types_allowed=["Ákvörðun", "Álit", "Áminning"],
+        case_number_prefix="",
+        h1_use_display_name=True,
+    ),
+    SourceConfig(
+        short_name="reikningsskilanefnd",
+        display_name="Reikningsskila- og upplýsinganefnd",
+        abbreviation="RSN.",
+        instance_tier=1,
+        has_lower_court=False,
+        parse_parties="none",
+        verdict_type_default="Álit",
+        verdict_types_allowed=["Álit"],
         case_number_prefix="",
         h1_use_display_name=True,
     ),
@@ -944,6 +1059,22 @@ _SOURCES: list[SourceConfig] = [
         case_number_is_title=True, # titill, ekki málsnúmer — sama og logfraediritgerdir
             has_footnotes=True,   # fræðirit með neðanmálsgreinum
         kind="book",               # bók eða ritgerð, ekki dómur (spec 2026-10-03 §4.1)
+    ),
+    # Rit frá 1846–1951, skönnuð á urlausnir.is. Sér heimild svo að úreltur réttur blandist ekki nýju bókunum
+    # (samþykkt 25.12.2026). Neðanmálsgreinar standa í textanum eins og þær voru lesnar.
+    SourceConfig(
+        short_name="eldri_logfraedirit",
+        display_name="Eldri lögfræðirit",
+        abbreviation="Eldri rit.",
+        instance_tier=1,           # á ekki við bækur — sama og logfraedibaekur
+        has_lower_court=False,
+        parse_parties="none",      # höfundar → plaintiffs, einn í færslu
+        verdict_type_default="Bók",
+        verdict_types_allowed=["Bók"],
+        h1_use_display_name=True,
+        case_number_is_title=True,
+        kind="book",
+        cite_by_author=True,
     ),
     # ── Tímarit og fræðigreinar (spec 2026-10-03) ─────────────────────────────
     *[

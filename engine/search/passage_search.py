@@ -166,12 +166,18 @@ def _lateral_hits_sql(*, rank_fn: str, hit_tsq: str, section_filter: bool,
     (``count(*) = 0``, the rest NULL, for a candidate with no matching passage), so
     ``WHERE x.match_count > 0`` restores the semantics of the GROUP BY form.
 
+    ``OFFSET 0`` in the inner query is what guarantees that walk (2026-12-25). With
+    the word match next to ``p.document_id = c.id`` the planner may combine
+    ``ix_passage_doc`` with a scan of ``ix_passage_fts_is`` for *every* candidate;
+    it estimated 20 matching passages where there were 2,897. That happened when the
+    21,000 EU judgments came in: 1,936 scans of 2.2 ms, 4.5 s instead of 0.5 s.
+
     Column names and their order (``document_id, best_rank, match_count,
     best_passage_id, doc_rank, tier``) match what the former GROUP BY CTEs
     produced — ``hits`` unions the two and downstream SQL reads them by name.
     """
     rank = f"{rank_fn}(p.fts_is, {hit_tsq})"
-    inner_where = ["p.document_id = c.id", f"p.fts_is @@ {hit_tsq}"]
+    inner_where = [f"p.fts_is @@ {hit_tsq}"]
     if section_filter:
         inner_where.append("p.section_kind = ANY(:section_kinds)")
     outer_where = ["x.match_count > 0"]
@@ -189,7 +195,8 @@ def _lateral_hits_sql(*, rank_fn: str, hit_tsq: str, section_filter: bool,
                 SELECT max({rank}) AS best_rank,
                        count(*) AS match_count,
                        (array_agg(p.id ORDER BY {rank} DESC, p.ordinal))[1] AS best_passage_id
-                FROM passages p
+                FROM (SELECT p.id, p.ordinal, p.section_kind, p.fts_is
+                      FROM passages p WHERE p.document_id = c.id OFFSET 0) p
                 WHERE {" AND ".join(inner_where)}
             ) x
             WHERE {" AND ".join(outer_where)}"""
@@ -325,8 +332,10 @@ async def search_by_passages(
     session: AsyncSession, *, tsq_fn: str, tsq_param: str, where: list[str], params: dict[str, Any],
     sort: str, page: int, page_size: int, section_kinds: list[str] | None,
     or_tsq_param: str | None = None, relax_params: tuple[str, str | None] | None = None,
-    strict_total: int | None = None,
+    strict_total: int | None = None, window: tuple[int, int] | None = None,
 ):
+    """One page of passage hits. ``window`` (limit, offset) replaces the page's own when
+    the caller puts rows of its own in front (a case named in the search)."""
     from engine.search.queries import DATE_PRECISION_SQL, SearchResults, _citation  # local import (cycle)
 
     tsq = f"{tsq_fn}('simple', :{tsq_param})"
@@ -409,6 +418,7 @@ async def search_by_passages(
     # 'colocated' rows (exact same-passage match) highlight against tsq; OR-fallback
     # rows highlight against or_tsq (the only lexemes actually present in that
     # passage) — but 'colocated' itself is internal and never exposed in results.
+    limit, offset = window or (page_size, (page - 1) * page_size)
     snippet_query = f"CASE WHEN h.colocated THEN {tsq} ELSE {or_tsq} END" if or_tsq is not None else tsq
     rows = (await session.execute(text(f"""
         WITH {ctes}
@@ -440,7 +450,7 @@ async def search_by_passages(
         JOIN passages bp ON bp.id = h.best_passage_id
         ORDER BY {order_sql(sort)}
         LIMIT :limit OFFSET :offset
-    """), {**p, "limit": page_size, "offset": (page - 1) * page_size})).mappings().all()
+    """), {**p, "limit": limit, "offset": offset})).mappings().all()
 
     results = []
     for r in rows:
@@ -462,7 +472,7 @@ async def search_by_passages(
             "anchor": passage_anchor(r["layer"], r["para_from"], r["para_to"], r["section_path"], r["ordinal"],
                                      page_from=r["page_from"], page_to=r["page_to"]),
             "section_kind": r["section_kind"], "layer": r["layer"], "match_count": r["match_count"],
-            "match_tier": r["tier"],
+            "match_tier": r["tier"], "case_match": False,
             # statutes and regulations only; NULL elsewhere
             "in_force": r.get("in_force"), "text_status": r.get("text_status"),
         })

@@ -13,9 +13,9 @@ API: `https://island.is/api/graphql` + Next.js detail via `/_next/data/{build_id
 
 | short_name | Heiti | Skst. | Tier | Aðilar | Skjöl | Tímabil | Athugasemdir |
 |---|---|---|---|---|---|---|---|
-| `haestirettur` | Hæstiréttur | Hrd. | 3 | gegn | 12.216 | 1999–2026 | richText + PDF fallback |
-| `landsrettur` | Landsréttur | Lrd. | 2 | gegn | 6.294 | 2018–2026 | PDF-only; validation_errors = missing keywords (eðlilegt) |
-| `heradsdomstolar` | Héraðsdómstólar | Hérd. | 1 | role_based | 24.280 | 2002–2026 | PDF-only; court í skammstöfun inniheldur staðsetningu, t.d. `Hérd. Rvk.` |
+| `haestirettur` | Hæstiréttur | Hrd. | 3 | gegn | 26.080 | 1920–2026 | 1999–: richText + PDF fallback; 1920–1998: 13.850 úr prentuðu Hæstaréttardómum (`import_domasafn.py`) |
+| `landsrettur` | Landsréttur | Lrd. | 2 | gegn | 6.914 | 2018–2026 | PDF-only; 433 sem vikulega uppfærslan missti af komu með `import_island_missing.py` 25.12.2026; validation_errors = missing keywords (eðlilegt) |
+| `heradsdomstolar` | Héraðsdómstólar | Hérd. | 1 | role_based | 25.011 | 2002–2026 | PDF-only; 325 sem vikulega uppfærslan missti af komu með `import_island_missing.py` 25.12.2026; 34 sem eru horfnir af island.is eru frá urlausnir.is (`import_withdrawn_rulings.py`); court í skammstöfun inniheldur staðsetningu, t.d. `Hérd. Rvk.` |
 | `endurupptokudomur` | Endurupptökudómur | Eud. | 3 | role_based | 103 | 2021–2026 | PDF-only (`pdfString`); lykilorð sjaldgæf |
 | `malskotsbeidnir` | Málskotsbeiðnir Hæstaréttar | Hrd. málsk. | 3 | gegn | 1.297 | 2018–2026 | verdict_type: Ákvörðun; engin reifun |
 
@@ -37,7 +37,7 @@ API: `https://www.stjornarradid.is/gogn/urskurdir-og-alit-/`
 
 | short_name | Heiti | Skst. | Aðilar | Skjöl | Tímabil | Athugasemdir |
 |---|---|---|---|---|---|---|
-| `kaeruna_utlend` | Kærunefnd útlendingamála | KNU | none | 5.156 | 2015–2026 | |
+| `kaeruna_utlend` | Kærunefnd útlendingamála | KNU | none | 5.222 | 2015–2026 | |
 | `knhus` | Kærunefnd húsamála | KNHÚS | gegn | 2.016 | 1995–2026 | |
 | `kaeruna_utbod` | Kærunefnd útboðsmála | KÚ. | gegn | 1.416 | 2001–2026 | |
 | `kaeruna_jafnr` | Kærunefnd jafnréttismála | KJM. | none | 358 | 1991–2026 | |
@@ -73,7 +73,7 @@ API: `https://www.stjornarradid.is/gogn/urskurdir-og-alit-/`
 
 | short_name | Heiti | Skst. | Tier | Aðilar | Skjöl | Tímabil | Athugasemdir |
 |---|---|---|---|---|---|---|---|
-| `felagsdomur` | Félagsdómur | Féld. | 1 | gegn | 307 | 2000–2026 | 106 söguleg frá stjornarradid.is (2000–2010); 198 frá felagsdomur.is (2010–2026) með F- forskeyti |
+| `felagsdomur` | Félagsdómur | Féld. | 1 | gegn | 828 | 1939–2026 | 519 úr prentuðu safni 1939–1999 (`import_domasafn.py`); 106 söguleg frá stjornarradid.is (2000–2010); 198 frá felagsdomur.is (2010–2026) með F- forskeyti |
 | `lausn_stundar` | Nefnd vegna lausnar um stundarsakir | Nefnd.Lausn | 1 | none | 27 | 2002–2019 | |
 | `landsdomar` | Landsdómur | Ld. | 3 | gegn | 5 | 2011–2012 | HTML scrape; 4/5 PDF skönnuð→Docling OCR; engin mál síðan 2012 |
 
@@ -83,20 +83,20 @@ API: `https://www.stjornarradid.is/gogn/urskurdir-og-alit-/`
 
 | short_name | Heiti | Skst. | Skjöl | Tímabil | Athugasemdir |
 |---|---|---|---|---|---|
-| `innvida` | Úrskurðir á málefnasviði innviðaráðuneytisins | Ú.Ir. | 812 | 1996–2026 | Söguleg, lokað 2012 |
+| `innvida` | Úrskurðir á málefnasviði innviðaráðuneytisins | Ú.Ir. | 814 | 1996–2026 | Söguleg, lokað 2012 |
 | `velferdar_raduneyti` | Úrskurðir velferðarráðuneytisins 2011–2018 | ÚRVEL.11-18 | 236 | 2005–2018 | Söguleg, lokað 2018 |
-| `sjavarutv` | Úrskurðir um sjávarútveg og fiskeldi | ÚRSJÁ. | 209 | 2001–2026 | |
+| `sjavarutv` | Úrskurðir um sjávarútveg og fiskeldi | ÚRSJÁ. | 219 | 2001–2026 | |
 | `heilbrigdi_raduneyti` | Úrskurðir heilbrigðisráðuneytis | Ú.Hr. | 172 | 2019–2026 | |
-| `stjornsyslu_kaerur` | Stjórnsýslukærur – úrskurðir | Ú.SSK | 170 | 2005–2026 | |
+| `stjornsyslu_kaerur` | Stjórnsýslukærur – úrskurðir | Ú.SSK | 174 | 2005–2026 | |
 | `umhverfi_raduneyti` | Úrskurðir umhverfis-, orku- og loftslagsráðuneytisins | Ú.UOLr. | 141 | 2000–2018 | Söguleg, lokað 2018 |
-| `matvael_land` | Úrskurðir um matvæli og landbúnað | ÚRMAT. | 127 | 1999–2026 | |
+| `matvael_land` | Úrskurðir um matvæli og landbúnað | ÚRMAT. | 132 | 1999–2026 | |
 | `mennta_raduneyti` | Úrskurðir mennta- og barnamálaráðuneytisins | Ú.MBr. | 112 | 1997–2024 | |
 | `felag_hus_raduneyti` | Úrskurðir félags- og húsnæðismálaráðuneytisins | Ú.FHr. | 175 | 2018–2026 | |
 | `sveitarstj_alit` | Álit á sviði sveitarstjórnarmála | Sveitastj.M. | 50 | 2012–2025 | verdict_type: Álit |
-| `ferdathjod` | Úrskurðir ferðaþjónusta | ÚRFÞ. | 41 | 2014–2026 | |
+| `ferdathjod` | Úrskurðir ferðaþjónusta | ÚRFÞ. | 47 | 2013–2026 | |
 | `mnh_raduneyti` | Úrskurðir menningar-, nýsköpunar- og háskólaráðuneytisins | Ú.MNHr. | 12 | 2017–2026 | |
 | `innanr_utl` | Úrskurðir innanríkisráðuneytisins – útlendingamál (–2015) | Ú.Ir.Ú. | 12 | 2014 | Söguleg, lokað 2015; IRR-númer (t.d. IRR12030163) |
-| `vidskiptamal` | Úrskurðir viðskiptamál | ÚRVM. | 16 | 2020–2025 | |
+| `vidskiptamal` | Úrskurðir viðskiptamál | ÚRVM. | 22 | 2020–2025 | |
 | `forseta_raduneyti` | Úrskurðir forsætisráðuneytisins | Ú.Fr. | 5 | 2013–2016 | Söguleg |
 | `kosninga_ursk` | Úrskurðir vegna kosninga | ÚRKOSN. | 4 | 2012–2019 | |
 | `utanr_raduneyti` | Úrskurðir utanríkisráðuneytisins | Ú.ur. | 1 | 2021 | |
@@ -112,15 +112,23 @@ API: `https://www.stjornarradid.is/gogn/urskurdir-og-alit-/`
 | `fjolmidlanefnd` | Fjölmiðlanefnd | FMN. | 1 | none | 83 | 2012–2026 | WP REST cat=6; summary=HTML, body_text=PDF; 2/81 án PDF (7/2016 404, 1/2018 skannað) |
 | `fjarskiptastofa` | Fjarskiptastofa | FST. / PFS. | 1 | defendants | 731 | 1999–2026 | Blazor/Playwright scrape; FST. ≥2021-07-01, PFS. eldra; ÚRSK-PDF via Docling OCR (Tesseract/isl) |
 | `samgongustofa` | Samgöngustofa | SGS. | 1 | none | 539 | 2015–2026 | Contentful rich-text síða; PDF-tenglar úr assets.ctfassets.net; dagsetning neðst í PDF |
-| `kaeruna_voruthjonusta` | Kærunefnd vöru- og þjónustukaupa | KVÞ. | 1 | none | 617 | 2020–2026 | POST /dashboard/odr/rulings — opið API án auðkenningar; keywords úr subject; dagsetning úr PDF |
+| `kaeruna_voruthjonusta` | Kærunefnd vöru- og þjónustukaupa | KVÞ. | 1 | none | 1.781 | 2006–2026 | Álit kærunefndar lausafjár- og þjónustukaupa (forverans) til og með 2019 (1.145, „M-46/2011“) frá urlausnir.is: `import_urlausnir.py`. Úrskurðir frá 2020: POST /dashboard/odr/rulings — opið API án auðkenningar; keywords úr subject; dagsetning úr PDF |
+| `malskotsnefnd_namsmanna` | Málskotsnefnd Menntasjóðs námsmanna | MSKN. | 1 | none | 499 | 2000–2026 | Líka málskotsnefnd LÍN (L-mál til 2020, síðan M-mál). Aðeins frá urlausnir.is: `import_urlausnir.py`, keyrt með `update_all.py --only urlausnir`. Lykilorð úr fyrirsögn; tegundir Úrskurður og Bókun |
+| `tollstjori` | Tollstjóri | TOLL. | 1 | none | 227 | 2003–2019 | Úrskurðir í tollamálum. Aðeins frá urlausnir.is: `import_urlausnir_smaerri.py`, keyrt með `update_all.py --only urlausnir`. Mánuðurinn í lista urlausnir.is er rangur, dagsetningin er lesin af síðunni; 2/2005 eru tveir ólíkir úrskurðir |
+| `rikistollanefnd` | Ríkistollanefnd | RTN. | 1 | none | 135 | 2002–2014 (úr málsnúmerum) | 129 úrskurðir án dagsetningar (stendur hvergi); númerið sýnir árið. Sama skrifta og `tollstjori` |
+| `nefnd_eftirlit_logreglu` | Nefnd um eftirlit með lögreglu | NEL. | 1 | none | 164 | 2020–2024 | Ákvarðanir; skönnuðu ákvarðanirnar frá 2022 með afmáðum nöfnum, 11 enda í miðjum texta. Sama skrifta og `tollstjori` |
+| `obyggdanefnd` | Óbyggðanefnd | ÓBN. | 1 | none | 96 | 2002–2025 | Úrskurðir, viðaukar („2/2022 (viðauki)“) og bókanir; allt að 2 milljónir stafa hver. Sama skrifta og `tollstjori` |
+| `nefnd_domarastorf` | Nefnd um dómarastörf | NUD. | 1 | none | 72 | 2010–2026 | Ákvarðanir og álit. Sama skrifta og `tollstjori` |
+| `endurskodendarad` | Endurskoðendaráð | ESR. | 1 | none | 28 | 2011–2022 | 26 af 28 án númers → `ESR-ÁÁÁÁ-MM-DD` (okkar númer, `raw_api_data.case_number_ours`). Sama skrifta og `tollstjori` |
+| `reikningsskilanefnd` | Reikningsskila- og upplýsinganefnd | RSN. | 1 | none | 12 | 2007–2024 | Álit um reikningsskil sveitarfélaga; dagsetning er fyrsti dagur mánaðarins þar sem álitið nefnir aðeins mánuð (skráð). Sama skrifta og `tollstjori` |
 | `urskurdarnefnd_logmanna` | Úrskurðarnefnd lögmanna | ÚLM. | 1 | gegn | 453 | 2006–2025 | HTML scrape; reifun milli ÚRSKURÐUR: og Málsatvik; aðilar nafnlægar (A, B lögmanni) |
 | `uua` | Úrskurðarnefnd umhverfis- og auðlindamála | UUA. | 2 | none | 3.012 | 1998–2026 | HTML scrape; ein listing síða með öllum tenglum; keyword=staðarheiti úr H1; áður: úrskurðarnefnd skipulags- og byggingarmála |
-| `enf` | Eftirlitsnefnd fasteignasala | ENF. | 1 | none | 128 | 2012–2026 | PDF-only; 3 tegundir: Álit (88), Ákvörðun (11), Umburðarbréf (26 skannað→Docling) |
+| `enf` | Eftirlitsnefnd fasteignasala | ENF. | 1 | none | 131 | 2012–2026 | PDF-only; 3 tegundir: Álit (88), Ákvörðun (11), Umburðarbréf (26 skannað→Docling) |
 | `hugverkastofa` | Hugverkastofa | HVS. | 1 | gegn | 1.086 | 1985–2026 | Umbraco Delivery API; öll PDF; 9 verdict_types (Andmæli/Áfrýjun/Niðurfelling vörumerki o.fl.); aðilar úr content-reit + PDF-fallback |
 | `neytendastofa` | Neytendastofa | NS. / Samkr. | 1 | none | 1.157 | 1994–2026 | `import_neytendastofa.py`; ein HTML-tafla á ári (`/akvardanir/akvardanir-YYYY/`, 2008 stafsett `akvardandir`, 2005 í tveimur undirsíðum); öll PDF; ákvarðanir samkeppnisráðs í neytendamálum (til 1.7.2005, 160) fá `court="Samkr."`; skönnuð PDF → Docling OCR; 27/2015 með brotinn tengil á vefnum |
 | `afryjunarnefnd_neytendamala` | Áfrýjunarnefnd neytendamála | ÁNM. | 1 | kærandi úr titli | 231 | 2006–2026 | Sama skrifta og `neytendastofa` (sami vefþjónn, aldrei samhliða); kærandi(r) í eignarfalli úr „Kæra X á ákvörðun…“, Neytendastofa sem gagnaðili; kærð ákvörðun í `raw_api_data.appealed_decision` |
-| `urnefnd_vatrygg` | Úrskurðarnefnd í vátryggingamálum | ÚRVÁT. | 1 | none (M/V nafnlaus) | 3.805 | 2017–2026 | `import_nefndir.py`; nefndir.is birtir aðeins eina „Samantekt úrskurða“ á ári (WP REST `pages?slug=`); skipt á línunni „Mál nr. N/ÁÁÁÁ“; dags. úr „Reykjavík, …“; lykilorð = heiti vátryggingar + efnisorð milli hauss og „Gögn.“; `external_id` = „{ár skrár}:{málsnr.}“ |
-| `urnefnd_fjarmal` | Úrskurðarnefnd um viðskipti við fjármálafyrirtæki | ÚRFJÁR. | 1 | none (M/F nafnlaus) | 168 | 2017–2026 | Sama skrifta; skipt á „Ár ÁÁÁÁ, …daginn D. mánuður, er fundur haldinn“; málsnr. úr „Fyrir er tekið mál nr.“ (endurupptaka merkt `reopened`); summary = úrskurðarorð |
+| `urnefnd_vatrygg` | Úrskurðarnefnd í vátryggingamálum | ÚRVÁT. | 1 | none (M/V nafnlaus) | 7.665 | 1999–2026 | Mál til og með 2016 (3.855) frá urlausnir.is: `import_urlausnir.py`, `external_id` = „urlausnir-{merkimidi_id}“. Mál frá 2017: `import_nefndir.py`; nefndir.is birtir aðeins eina „Samantekt úrskurða“ á ári (WP REST `pages?slug=`); skipt á línunni „Mál nr. N/ÁÁÁÁ“; dags. úr „Reykjavík, …“; lykilorð = heiti vátryggingar + efnisorð milli hauss og „Gögn.“; `external_id` = „{ár skrár}:{málsnr.}“ |
+| `urnefnd_fjarmal` | Úrskurðarnefnd um viðskipti við fjármálafyrirtæki | ÚRFJÁR. | 1 | none (M/F nafnlaus) | 1.039 | 2001–2026 | Mál til og með 2016 (858) frá urlausnir.is, eins og hér að ofan. Mál frá 2017: `import_nefndir.py`; skipt á „Ár ÁÁÁÁ, …daginn D. mánuður, er fundur haldinn“; málsnr. úr „Fyrir er tekið mál nr.“ (endurupptaka merkt `reopened`); summary = úrskurðarorð |
 
 ---
 
@@ -128,7 +136,8 @@ API: `https://www.stjornarradid.is/gogn/urskurdir-og-alit-/`
 
 | `short_name` | Heiti | Skammst. | tier | parse_parties | Fjöldi | Tímabil | Athugasemdir |
 |---|---|---|---|---|---|---|---|
-| `efta_domstollinn` | EFTA-dómstóllinn | EFTAd. | 1 | „X v Y“ úr API | 437 | 1994–2026 | `import_efta.py`; opið JSON-API `api.eftacourt.int/api/cases` + `/api/downloads`; öll afgreidd mál (`--iceland-only` þrengir); sameinuð mál undir einni færslu; skönnuð PDF → OCR (`eng`); íslenskur dómur ef til (45, öll ráðgefandi álit), annars enskur (`lang`); skrár sóttar af `eftacourt.int/files/…` því skírteini bakendans passar ekki við nafnið |
+| `efta_domstollinn` | EFTA-dómstóllinn | EFTAd. | 1 | „X v Y“ úr API | 460 | 1994–2026 | `import_efta.py`; opið JSON-API `api.eftacourt.int/api/cases` + `/api/downloads`; öll afgreidd mál (`--iceland-only` þrengir); sameinuð mál undir einni færslu; skönnuð PDF → OCR (`eng`); íslenskur dómur ef til (45, öll ráðgefandi álit), annars enskur (`lang`); skrár sóttar af `eftacourt.int/files/…` því skírteini bakendans passar ekki við nafnið |
+| `esb_domstollinn` | Dómstóll Evrópusambandsins | ESBd. | 1 | „X v Y“ úr texta | 20.970 | 1954–2025 | Aðeins frá urlausnir.is og aðeins handvirkt: `import_urlausnir.py` + `engine/processors/cjeu.py`; C- Dómstóllinn, T- Almenni dómstóllinn, F- Starfsmannadómstóllinn; allt á ensku; `external_id` = `urlausnir-{id}`, ECLI í `raw_api_data`; 4.346 mál á skránni án texta; um 1.650 aðeins birt sem reifun |
 | `mde` | Mannréttindadómstóll Evrópu | MDE | 1 | „X v. ICELAND“ | 5.631 | 1957–2026 | `import_mde.py`; HUDOC `app/query/results` (raðað á `itemid` — annars skarast síður) + `app/conversion/pdf/`; kjarni (`--scope core`): mál gegn Íslandi og hinum Norðurlöndunum, importance 1–2, yfirdeild og öll mál með íslenskum texta; hin ~57.000 ekki sótt (ákvörðun 22.12.2026); 47 heilar íslenskar þýðingar sem texti, annars enska; íslenskar samantektir í `summary` (841; flestar með fyrirvara Mannréttindastofnunar HÍ um birtingu eingöngu í HUDOC, sóttar til innri nota); mál sem HUDOC á aðeins á frönsku: 116 með samantekt eingöngu, 139 sleppt; skönnuð PDF → OCR (`eng`); © ECHR-CEDH í `raw_api_data.copyright` og aftast í texta; `foreign_case_numbers=True` (kærunúmer) |
 
 ## 8. Lögfræðiritgerðir
@@ -158,6 +167,7 @@ Gögn: engin vefheimild — PDF sett í `{DATA_DIR}/dropfolder/` og flutt inn me
 | short_name | Heiti | Skst. | Tier | Aðilar | Skjöl | Tímabil | Athugasemdir |
 |---|---|---|---|---|---|---|---|
 | `logfraedibaekur` | Lögfræðibækur | Bók. | 1 | none | 241 | 1987–2024 | external_id = ISBN og PDF geymt undir því; case_number = titill; skannaðar bækur fara í OCR (Docling) |
+| `eldri_logfraedirit` | Eldri lögfræðirit | Eldri rit. | 1 | none | 194 | 1846–1951 | Skönnuð rit úr `Lausnir_Data/Urlausnir/Eldri Lögfræðirit/` (**aðeins lesin**): `read_eldri_rit.py` (Tesseract, tungumál valið á hvert rit) → `import_eldri_rit.py`; betri lesturinn valinn á hverri síðu; blaðsíðutöl prentuðu útgáfunnar; 168 á íslensku, 16 á þýsku, 8 á dönsku, auk frönsku og ensku/latínu; case_number = titill, plaintiffs = höfundur |
 
 ---
 
@@ -179,6 +189,16 @@ Gögn: engin vefheimild — PDF í skjalasafni notanda (`Lausnir_Data/dropfolder
 | `fraedigreinar_ymsar` | Ýmsar fræðigreinar | — | 1 | none | 2 | 2019 | 1 / 0 | skýrsla starfshóps og grein; `urlausn` án tímaritsheitis |
 
 Aðrir hlutar skjalasafnsins eru **ekki** komnir inn: MDE Dómareifanir (63 skrár, frestað — `mde_is`/`mde`). Greinar eru ekki enn í `citations` (vitna ekki í dóma).
+
+---
+
+## 12. Lögskýringargögn Alþingis
+
+PDF frá `www.althingi.is` (5 sek. milli beiðna) og XML-þjónusta fyrir lýsigögn. Sjá `docs/wiki/03-heimildir.md`.
+
+| short_name | Heiti | Skst. | Tier | Aðilar | Skjöl | Tímabil | Athugasemdir |
+|---|---|---|---|---|---|---|---|
+| `logskyringargogn` | Lögskýringargögn Alþingis | Þskj. | 0 | none | 11.587 | 1999–2026 | 6.194 frumvörp með greinargerð, 5.393 nefndarálit; 123.–158. þing, göt á 123., 125. og 126. þingi |
 
 ---
 

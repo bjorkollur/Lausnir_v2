@@ -89,8 +89,9 @@ _ÚRSKURÐARORÐ_RE = re.compile(
     r'^(?!#)' + _spaced('Úrskurðarorð') + r'(\:?)(?=[;:_.\s]|$)',
     re.MULTILINE | re.IGNORECASE,
 )
+# A lower-case 'v' on its own stands between the parties of an English ruling.
 _ROMAN_H2_RE = re.compile(
-    r'^(?!#)((?=[MDCLXVI])M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3}))\.?\s*$',
+    r'^(?!#)(?-i:(?!v\.?[ \t]*$))((?=[MDCLXVI])M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3}))\.?\s*$',
     re.MULTILINE | re.IGNORECASE,
 )
 
@@ -409,20 +410,35 @@ def _with_page_markers(body: str, page_offsets) -> str:
     return "".join(out).strip()
 
 
+def _with_inline_page_marks(text: str, page_offsets, layer: str) -> str:
+    """`<!-- bls. N -->` where each printed page begins. A page usually turns in the middle of a sentence,
+    so the mark stands inside the paragraph; before a heading it gets a line of its own."""
+    out, last = [], 0
+    for p in sorted((p for p in page_offsets or [] if p.get("layer", "body") == layer), key=lambda p: p["char"]):
+        c = min(max(int(p["char"]), 0), len(text))
+        out.append(text[last:c])
+        if p.get("printed") is not None:
+            out.append(f"<!-- bls. {p['printed']} -->" + ("\n\n" if text[c:c + 1] == "#" else ""))
+        last = c
+    return "".join(out) + text[last:]
+
+
 def _journal_markdown(doc: "Document", config: "SourceConfig") -> str:
     name = config.citation_name or config.display_name
     authors = ", ".join(p.get("name", "") for p in (doc.plaintiffs or []) if p.get("name"))
     lines = [f"# {doc.case_number or ''}"]
     if authors:
         lines.append(f"**{authors}**")
-    lines.append(f"*{journal_citation(doc, config)}*")
+    lines.append(f"*{to_urlausn(doc, config)}*")
     lines.append(f"##### {name} · {doc.verdict_type or config.verdict_type_default}")
     if doc.keywords:
         lines.append(f"### Lykilorð\n{'. '.join(doc.keywords)}")
     if doc.summary:
         lines.append(f"### Ágrip\n{doc.summary}")
     header = "\n\n".join(lines) + "\n\n"
-    return header + "## Meginmál\n\n" + _with_page_markers(doc.body_text or "", doc.page_offsets) + "\n"
+    body = _with_page_markers(doc.body_text or "", doc.page_offsets) if config.kind == "journal" else \
+        _with_inline_page_marks(doc.body_text or "", doc.page_offsets, "body").strip()   # sentences run over the page breaks
+    return header + "## Meginmál\n\n" + body + "\n"
 
 
 _MGR_LABEL_RE = re.compile(r"^(?P<art>.+?) \d+\. mgr\.$")
@@ -483,7 +499,7 @@ def _thingskjal_body(body: str) -> str:
 
 def to_markdown(doc: "Document", config: "SourceConfig") -> str:
     """Build the full .md string from DB columns."""
-    if config.kind == "journal":
+    if config.kind == "journal" or config.cite_by_author:
         return _journal_markdown(doc, config)
     court_egnf = _court_eignarfall(doc.court or config.abbreviation)
     vt = doc.verdict_type or config.verdict_type_default
@@ -551,7 +567,7 @@ def to_markdown(doc: "Document", config: "SourceConfig") -> str:
         header = f"{url_line}{title_line}{date_line}\n\n{keywords_block}\n{reifun_block}\n"
         return header + _thingskjal_body((doc.body_text or "").strip()) + "\n"
     if doc.body_text and doc.body_text.strip():
-        body_text = doc.body_text.strip()
+        body_text = _with_inline_page_marks(doc.body_text, getattr(doc, "page_offsets", None), "body").strip()
         if config.h1_use_display_name:
             body_text = _promote_bold_roman_headings(body_text)
         marked_body = inject_verdict_marker(_ensure_h2_headings(body_text), pattern=_verdict_pat)
@@ -563,7 +579,7 @@ def to_markdown(doc: "Document", config: "SourceConfig") -> str:
     if doc.lower_body_text and doc.lower_body_text.strip():
         lower = _ensure_lower_court_h1(
             _ensure_lower_subheadings(
-                _ensure_h2_headings(doc.lower_body_text.strip())
+                _ensure_h2_headings(_with_inline_page_marks(doc.lower_body_text, getattr(doc, "page_offsets", None), "lower_body").strip())
             )
         )
         lower = _promote_late_urskurdur(lower)
@@ -580,6 +596,15 @@ def to_urlausn(doc: "Document", config: "SourceConfig") -> str:
     if config.kind == "journal":
         return journal_citation(doc, config)
     abbr = doc.court or config.abbreviation
+    if config.cite_by_author:
+        author = _author_part(doc.plaintiffs)
+        year = f" ({doc.document_date.year})" if doc.document_date else ""
+        return f"{abbr} {f'{author}: ' if author else ''}{(doc.case_number or '').strip()}{year}"
+    volume, page = getattr(doc, "volume", None), getattr(doc, "page_start", None)
+    if config.kind == "ruling" and volume is not None and page is not None:
+        # From a printed volume: "Hrd. 1964, bls. 10 (nr. 176/1962)".
+        number = f" (nr. {doc.case_number})" if doc.case_number else ""
+        return f"{abbr} {volume}, bls. {page}{number}"
     parts = [abbr]
     if doc.case_number:
         parts.append(doc.case_number)

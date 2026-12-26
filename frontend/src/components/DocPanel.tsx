@@ -18,6 +18,7 @@ import { DocOutline, DocOutlineCompact, type OutlineEntry } from "./DocOutline";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { useScrollMemory } from "../lib/useScrollMemory";
 import { formatIcelandicDate } from "../lib/formatDate";
+import { showPageMarks } from "../lib/comments";
 import { stripDocumentPreamble } from "../lib/stripPreamble";
 import { extractFootnotes } from "../lib/footnotes";
 
@@ -87,7 +88,7 @@ export function DocPanel({ doc }: { doc: DocumentDetail }) {
   // The generated markdown repeats the court, date, parties, keywords and
   // reifun that the header above already shows, with the source URL as its
   // first line. Those come off before anything is rendered.
-  const raw = doc.markdown ? stripDocumentPreamble(doc.markdown) : (doc.body_text ?? "");
+  const raw = doc.markdown ? showPageMarks(stripDocumentPreamble(doc.markdown)) : (doc.body_text ?? "");
   // Footnotes are lifted out before splitting so they can be gathered in one
   // list at the end of the document instead of trailing each lazy section.
   const { body: content, notes } = useMemo(() => extractFootnotes(raw), [raw]);

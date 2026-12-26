@@ -40,13 +40,14 @@ from engine.database.models import Source
 # ── Category → source membership (the partition of all sources) ────────────────
 _DOMSTOLAR_SOURCES = [
     "haestirettur", "malskotsbeidnir", "landsrettur", "heradsdomstolar",
-    "landsdomar", "felagsdomur", "endurupptokudomur", "efta_domstollinn", "mde",
+    "landsdomar", "felagsdomur", "endurupptokudomur", "efta_domstollinn", "esb_domstollinn", "mde",
 ]
 _STJORNSYSLA_SOURCES = [
     "fjarskiptastofa", "fjolmidlanefnd", "personuvernd", "samgongustofa",
     "samkeppni", "umbodsmadur", "hugverkastofa", "neytendastofa",
+    "tollstjori",
 ]
-_BAEKUR_SOURCES = ["logfraediritgerdir", "logfraedibaekur"]
+_BAEKUR_SOURCES = ["logfraediritgerdir", "logfraedibaekur", "eldri_logfraedirit"]
 _TIMARIT_SOURCES = list(JOURNAL_SOURCES)
 # Unchaptered new laws (lagasafn_00) list after the 48 chapters.
 _LAGASAFN_KAFLAR = [*LAGASAFN_KAFLAR, LAGASAFN_UTAN_KAFLA]
@@ -109,6 +110,8 @@ SCOPE_TREE: list[dict] = [
              "sources": ["endurupptokudomur"]},
             {"key": "efta_domstollinn", "label": "EFTA-dómstóllinn",
              "sources": ["efta_domstollinn"]},
+            {"key": "esb_domstollinn", "label": "Dómstóll Evrópusambandsins",
+             "sources": ["esb_domstollinn"]},
             {"key": "mde", "label": "Mannréttindadómstóll Evrópu", "sources": ["mde"]},
         ],
     },

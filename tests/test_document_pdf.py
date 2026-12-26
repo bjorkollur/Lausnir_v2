@@ -75,6 +75,30 @@ def test_pdf_endpoint_serves_a_court_pdf_stored_under_verdict_filename():
     assert r.content == b"%PDF-1.5 test"
 
 
+def _scanned_row(tmp_path):
+    import fitz
+    p = tmp_path / "Urlausnir" / "Domstolar" / "V" / "1964.pdf"
+    p.parent.mkdir(parents=True)
+    d = fitz.open()
+    for i in range(4):
+        d.new_page().insert_text((72, 72), f"page {i}")
+    d.save(p)
+    return {**COURT_ROW, "source": "haestirettur", "raw_api_data": {"scan": [{"file": "Domstolar/V/1964.pdf", "first": 1, "last": 2}]}}
+
+
+async def test_a_ruling_from_a_printed_volume_has_a_pdf(tmp_path):
+    row = _scanned_row(tmp_path)
+    assert (await get_document(_doc_session(row), row["id"]))["has_pdf"] is True
+
+
+def test_pdf_endpoint_serves_the_rulings_pages_out_of_the_volume(tmp_path):
+    import fitz
+    row = _scanned_row(tmp_path)
+    r = _client(row).get(f"/api/document/{row['id']}/pdf")
+    assert (r.status_code, r.headers["content-type"]) == (200, "application/pdf")
+    assert [p.get_text().strip() for p in fitz.open("pdf", r.content)] == ["page 1", "page 2"]
+
+
 def test_pdf_endpoint_404s_when_nothing_is_stored():
     r = _client(COURT_ROW).get(f"/api/document/{COURT_ROW['id']}/pdf")
     assert r.status_code == 404

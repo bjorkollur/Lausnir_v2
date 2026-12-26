@@ -22,6 +22,7 @@ import asyncio
 import logging
 import sys
 import uuid
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -35,6 +36,12 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger(__name__)
 
 
+def could_be_appealed(*, lower: date | None, higher: date | None) -> bool:
+    """False for a ruling given after the Supreme Court's judgment: the case was sent back, and the court's own link
+    has since been moved to the new ruling."""
+    return lower is None or higher is None or lower <= higher
+
+
 async def backfill(dry_run: bool = False) -> None:
     await init_db()
 
@@ -45,6 +52,7 @@ async def backfill(dry_run: bool = False) -> None:
                 SELECT
                     d.id      AS hrd_id,
                     d.case_number AS hrd_case,
+                    d.document_date AS hrd_date,
                     CASE
                         WHEN raw_api_data->>'resolutionLink' LIKE '%?id=%'
                             THEN split_part(split_part(raw_api_data->>'resolutionLink', '?id=', -1), '&', 1)
@@ -57,18 +65,20 @@ async def backfill(dry_run: bool = False) -> None:
                 AND raw_api_data->>'resolutionLink' != ''
             ),
             lower_docs AS (
-                SELECT d.id AS lower_id, d.external_id, d.case_number AS lower_case,
+                SELECT d.id AS lower_id, d.external_id, d.case_number AS lower_case, d.document_date AS lower_date,
                        s.short_name AS lower_source
                 FROM documents d
                 JOIN sources s ON d.source_id = s.id
                 WHERE s.short_name IN ('landsrettur', 'heradsdomstolar', 'felagsdomur')
             )
-            SELECT h.hrd_id, h.hrd_case, l.lower_id, l.lower_case, l.lower_source
+            SELECT h.hrd_id, h.hrd_case, l.lower_id, l.lower_case, l.lower_source, l.lower_date, h.hrd_date
             FROM hrd_links h
             JOIN lower_docs l ON h.lower_ext_id = l.external_id
         """))).fetchall()
 
-    log.info("Found %d Hrd↔lægra dómstig pairs via resolutionLink", len(pairs))
+    found = len(pairs)
+    pairs = [p[:5] for p in pairs if could_be_appealed(lower=p[5], higher=p[6])]
+    log.info("Found %d Hrd↔lægra dómstig pairs via resolutionLink; %d point at a later ruling and are left out", found, found - len(pairs))
 
     if dry_run:
         for row in pairs[:10]:

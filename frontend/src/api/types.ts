@@ -20,6 +20,8 @@ export interface SearchResult {
   layer: "summary" | "body" | "lower_body" | null; match_count: number | null;
   /** Relaxed keyword search tier: 0 = all keywords, 1 = most, 2 = some. */
   match_tier: number;
+  /** True when the search named this case by its number, rather than words in it. */
+  case_match?: boolean;
   /** True for theses/books: case_number holds the title, parties hold authors. */
   case_number_is_title?: boolean;
   /** Statutes and regulations only: false once repealed; null for everything else. */

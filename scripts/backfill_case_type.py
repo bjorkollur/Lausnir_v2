@@ -52,12 +52,14 @@ from engine.processors.extractor import (
     _heradsdomur_case_type,
     _infer_hrd_lrd_case_type,
 )
+from engine.processors.http_utils import USER_AGENT
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger(__name__)
 
 _GQL_ENDPOINT = "https://island.is/api/graphql"
 _PAGE_SIZE = 10   # island.is returns 10 per page
+_DELAY = 2.0      # seconds before each page
 
 # Landsréttur API returns "Einkamál áfrýjað" etc. — normalise to Hæstiréttur word order
 _LRD_NORMALISE: dict[str, str] = {
@@ -114,6 +116,7 @@ async def _fetch_page(
             }
         },
     }
+    await asyncio.sleep(_DELAY)
     r = await client.post(_GQL_ENDPOINT, json=payload, timeout=30)
     r.raise_for_status()
     data = r.json()
@@ -152,7 +155,7 @@ async def backfill(
     if sources is None:
         sources = list(_SOURCE_CASE_TYPES.keys())
 
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}) as client:
         for short_name in sources:
             if short_name not in _SOURCE_CASE_TYPES:
                 log.error("Unknown source: %s", short_name)
@@ -390,7 +393,7 @@ async def backfill_missing(
     if sources is None:
         sources = list(_SOURCE_CASE_TYPES) + list(_LOCAL_PREFIX_SOURCES)
 
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}) as client:
         for short_name in sources:
             if short_name in _LOCAL_PREFIX_SOURCES:
                 log.info("=== %s (málsnúmer, engin netköll) ===", short_name)

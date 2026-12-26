@@ -2,9 +2,11 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 
-from import_nefndir import split_fjarmal, split_vatrygg, vat_keywords
+from import_nefndir import split_fjarmal, split_vatrygg, vat_conclusion, vat_keywords
 
 _FILLER = "Málsatvik. " + "M varð fyrir tjóni og krefst bóta. " * 20
 
@@ -117,3 +119,64 @@ def test_gogn_on_the_keyword_line():
             + "\nNiðurstaða.\nM á ekki rétt.\nReykjavík, 26. maí 2026.\n")
     (r,) = split_vatrygg(text, 2026)
     assert r.keywords == ["Ábyrgðartrygging atvinnureksturs", "Skaðabótaábyrgð", "Sönnun"]
+
+
+# ── Headings the committees wrote differently (16 rulings were swallowed by the one before, found 25.12.2026) ──
+
+def _vat(heading: str) -> str:
+    return f"{heading}\nM og\nV v/ ökutækjatryggingar.\nGögn.\n{_FILLER}\nNiðurstaða.\nM á rétt á bótum.\nReykjavík 8. september 2020.\n"
+
+
+@pytest.mark.parametrize("heading, number, note", [
+    ("Mál nr. 200//2020", "200/2020", None),
+    ("Mál nr. 200/2020 - ENDANLEGUR ÚRSKURÐUR", "200/2020", "ENDANLEGUR ÚRSKURÐUR"),
+    ("Mál nr. 200/2020 – leiðrétt orðalag í niðurstöðu", "200/2020", "leiðrétt orðalag í niðurstöðu"),
+])
+def test_vatrygg_heading_variants_start_a_ruling(heading, number, note):
+    rulings = split_vatrygg(_vat("Mál nr. 199/2020") + _vat(heading) + _vat("Mál nr. 201/2020"), 2020)
+    assert [r.case_number for r in rulings] == ["199/2020", number, "201/2020"]
+    assert rulings[1].external_id == f"2020:{number}"
+    assert rulings[1].raw.get("heading_note") == note
+
+
+def test_vatrygg_missing_number_is_read_from_its_place_in_the_row():
+    rulings = split_vatrygg(_vat("Mál nr. 269/2018") + _vat("Mál nr. /2018") + _vat("Mál nr. 271/2018"), 2018)
+    assert [r.case_number for r in rulings] == ["269/2018", "270/2018", "271/2018"]
+    assert rulings[1].raw["number_inferred"] is True and "number_inferred" not in rulings[0].raw
+
+
+def test_vatrygg_missing_number_is_not_guessed_when_the_next_one_is_taken():
+    rulings = split_vatrygg(_vat("Mál nr. 269/2018") + _vat("Mál nr. /2018") + _vat("Mál nr. 270/2018"), 2018)
+    assert [r.case_number for r in rulings] == ["269/2018", "270/2018"]
+
+
+def test_vatrygg_a_case_mentioned_in_the_text_is_not_a_heading():
+    text = _vat("Mál nr. 193/2012").replace("Niðurstaða.", "Mál nr. 193 og 194/2012 eru vegna sama tjónsatviks.\nNiðurstaða.")
+    assert len(split_vatrygg(text, 2012)) == 1
+
+
+@pytest.mark.parametrize("opening, day", [
+    ("Ár 2024, þriðjudaginn 16. júlí 2024, er fundur haldinn í", date(2024, 7, 16)),
+    ("Ár 2020, föstudaginn, 22. maí, er rafrænn fundur haldinn í", date(2020, 5, 22)),
+    ("Ár 2026, fimmtudaginn 4. júní. 2026, er fundur haldinn í", date(2026, 6, 4)),
+    ("Ár 2018, dags. 14. desember 2018, er fundur haldinn í", date(2018, 12, 14)),
+    ("Árið 2026, fimmtudaginn daginn 29. janúar 2026 er fundur haldinn í", date(2026, 1, 29)),
+    ("Ár 2018, 11. janúar 2019, er fundur haldinn í", date(2019, 1, 11)),
+    ("Ár 2020, 22, maí, er fundur haldinn rafrænt í", date(2020, 5, 22)),
+    ("Ár 2011, föstudaginn 25. maí , er fundur haldinn í", date(2011, 5, 25)),
+])
+def test_fjarmal_opening_variants_start_a_ruling(opening, day):
+    year = day.year - 1
+    one = _FJA[:_FJA.index("Ár 2021, 28. október")]
+    first = one.replace("nr. 1/2025", f"nr. 1/{year}").replace("Ár 2026", f"Ár {year}")
+    second = one.replace("nr. 1/2025", f"nr. 2/{year}").replace("Ár 2026, fimmtudaginn 5. mars, er fundur haldinn í", opening)
+    assert opening in second
+    rulings = split_fjarmal(first + second, year)
+    assert [r.case_number for r in rulings] == [f"1/{year}", f"2/{year}"]
+    assert rulings[1].document_date == day
+
+
+def test_a_full_stop_after_reykjavik_still_ends_the_ruling():
+    (r,) = split_vatrygg(_VAT_2017.replace("Reykjavík 21.2 2017.", "Reykjavík. 21.2.2017.\nJóna Jónsdóttir hdl."), 2017)
+    assert r.document_date == date(2017, 2, 21)
+    assert vat_conclusion(r.text) == "M á ekki rétt á bótum."

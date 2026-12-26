@@ -57,12 +57,6 @@ _BASE = "https://xn--landsdmur-b7a.is"
 _LISTING_URL = f"{_BASE}/domar-og-urskurdir/"
 _CHECKPOINT_DIR = Path("checkpoints")
 _CHECKPOINT_FILE = _CHECKPOINT_DIR / "landsdomar.json"
-_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-}
-# Note: make_client() already injects browser User-Agent; _HEADERS used only for direct httpx calls
 
 _IS_MONTHS = {
     "jan": 1, "feb": 2, "mar": 3, "apr": 4, "maí": 5, "jún": 6,

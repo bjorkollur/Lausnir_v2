@@ -35,6 +35,16 @@ asyncpg keyrir allt um prepared statements, svo PostgreSQL skiptir hverri setnin
 
 Vörnin er `plan_cache_mode = force_custom_plan`, sett í `connect_args` í `engine/database/connection.py`. Endurplönun kostar ~0,5–7 ms á setningu, hverfandi í samanburði. Ef sú stilling er fjarlægð (eða ný `create_async_engine`-kallstöð bætist við án hennar) kemur regressjónin aftur og lítur út eins og I/O-vandamál þótt hún sé 100% CPU (`pg_stat_activity.wait_event` er NULL í öllum sýnum).
 
+**Raðlestur er bannaður í orðaleit** (`_use_the_index()` í `engine/search/queries.py`, frá 25.12.2026). Áætlunargerð Postgres veit ekki að orðalisti skjals (`fts_is`) er geymdur sér. Fyrir algengt orð valdi hún því að lesa orðalista allra skjala: 8,3 GB, en 0,2–0,3 GB gegnum GIN-vísinn fyrir sömu raðir (0,9–7,5 sek. á móti 19–35 ms þegar gögnin eru í minni). Ein leit tók 18,6 sek. af diski. `SET LOCAL enable_seqscan = off` gildir aðeins út færsluna. Reglulegar segðir og flettingar án leitarorða eru undanskildar. Leit að orðum sem hafa ekki verið lesin nýlega getur enn tekið 4–7 sek., því efnisgreinarnar koma þá af ytri diskinum. Meira vinnsluminni (`shared_buffers`, nú 4 GB) lagaði þetta **ekki**; það var fyrsta tilgátan og hún reyndist röng þegar mælt var.
+
+### `OFFSET 0` í efnisgreinaleitinni má ekki hverfa
+`_lateral_hits_sql` flettir upp efnisgreinum hvers frambjóðendaskjals með `ix_passage_doc` og ber orðin saman á eftir. Undirfyrirspurnin endar á `OFFSET 0` svo áætlarinn geti ekki sett orðaskilyrðið inn í vísaskönnunina. Án þess valdi hann `BitmapAnd` með `ix_passage_fts_is` og skannaði allan orðavísinn **einu sinni fyrir hvert skjal**, af því að hann áætlaði 20 efnisgreinar þar sem þær voru 2.897. Það gerðist 25.12.2026 þegar Evrópudómarnir (598 þús. efnisgreinar) komu inn: „skaðabætur galli fasteign“ fór úr 0,5 sek. í 4,5 sek. (1.936 skannanir × 2,2 ms). Eftir lagfæringuna eru niðurstöður þær sömu og hraðinn eins og áður. Hvorki `VACUUM ANALYZE`, `REINDEX` né hærra `SET STATISTICS` á `fts_is` leysti þetta.
+
+Mældu leitarhraðann eftir hvern stóran innflutning; áætlun sem var góð getur snúist við án þess að kóðinn breytist.
+
+### Orðrétt leit án afmörkunar er á mörkum tímamarka
+`mode=exact` á málsnúmeri án `scope` („L-7/2011“) les um 32.000 skjöl (öll sem hafa orðin „L“, „7“ og „2011“), þar af 6.500 Evrópudóma, og tekur um 10 sek. á setningu þegar vélin er upptekin; mörkin eru `REGEX_TIMEOUT_MS` = 10 sek. Með `scope` tekur sama leit innan við 0,1 sek. Venjuleg leit (`mode=keyword`) flettir málsnúmerum upp beint á innan við 0,5 sek. í nær öllum tilvikum; notaðu hana.
+
 ### `validation_errors` geymir tvenns konar „ekkert"
 19.554 raðir hafa JSON-gildið `null` (skalar) og 25.546 hafa raunverulegan fylkjalista. SQL sem gerir ráð fyrir fylki springur:
 
@@ -183,7 +193,7 @@ Staðfest 28.07.2026 með `--listFiles`: `--noEmit` snerti enga skrá úr `src/`
 ### JSX strengir vinna ekki `\n`
 `text="## Titill\n\nMál"` í JSX gefur bókstaflegt bakstrik-n (char 92,110), ekki línuskil (char 10). Verður að vera `text={"## Titill\n\nMál"}`. Þetta olli röngum prófum sem voru „lagfærð" með því að slaka á fullyrðingum áður en rót fannst.
 
-## Tilvitnanir milli dóma — sjö gildrur
+## Tilvitnanir milli dóma — átta gildrur
 
 Kóðinn er í `engine/processors/citations.py` (útdráttur) og `citation_resolver.py` (leysing); hönnunin er skjölluð í `docs/superpowers/specs/2026-09-29-citations-design.md`.
 
@@ -199,6 +209,9 @@ Kóðinn er í `engine/processors/citations.py` (útdráttur) og `citation_resol
 ### Hæstaréttarnúmer með forskeyttum núllum (`055/2001`) verða að staðlast fyrir samanburð
 Gagnagrunnurinn geymir sum Hæstaréttarmálsnúmer með forskeyttum núllum (`055/2001`) og fjögur með stöku bili (`243 /2002`), en texti dóma vitnar alltaf í þau án núllanna (`55/2001`). `norm_case_number()` í `citation_resolver.py` fjarlægir bil, hástafar bókstafi og fellir forskeytt núll úr tölulega hlutanum á undan `/` — beitt á **báðar** hliðar (bæði þegar vísirinn er byggður úr `documents.case_number` og þegar númer eru lesin úr texta), svo þau bera alltaf saman rétt.
 
+### `court_window`-tengingar Landsréttar við héraðsdóm eru ágiskanir
+Þegar hvorki málsnúmer né dagsetning héraðsdómsins finnst í texta Landsréttar velur `link_appeals.py --mode lrd_herd` þann dóm sama héraðsdómstóls innan 14 daga sem líkist mest. Mælt 25.12.2026 (`appealed_from`): 2.915 af 5.447 tengingum eru svona. Aðeins ein nefnir málsnúmer héraðsdómsins, 683 benda á héraðsdóm sem er **yngri** en úrlausn Landsréttar og langir dómar safna að sér óskyldum málum (S-1075/2023 er tengdur 31 máli). Öryggistalan greinir ekki rangt frá réttu, því tímavillurnar dreifast á öll bil. Það gerir textinn: hve mikill hluti af fimm orða runum héraðsdómsins sem er prentaður í úrlausninni finnst í dómnum sem tengt er á. Af ágiskununum eiga 2.841 undir 10% sameiginlegt og 21 yfir 80%. Með `casenum` eiga 1.359 af 1.608 yfir 80% en 153 undir 10%, og með `court_date` 169 af 924 undir 10%; þær eru óskoðaðar. Notandinn ákvað 25.12.2026 að geyma þetta og sannreyna ágiskanirnar síðar; engu hefur verið eytt. Ekki byggja á `court_window` í úrvinnslu.
+
 ### Landsréttarnúmer eru endurnýtt milli úrskurðar og dóms — leyst með dagsetningu/dómsorði, aldrei giskað
 Sama málsnúmer getur átt bæði úrskurð og síðar dóm í Landsrétti (og víðar). Sé fleiri en einn frambjóðandi eftir stöðlun númers, þrengir leysarinn með dagsetningu í setningunni (`target_date`, ef til) og annars með orðinu á undan dómstólsorðinu (`Dómur`/`Úrskurður`/`Ákvörðun` → `target_verdict`). Standi fleiri en einn frambjóðandi eftir **allar** þrengingar → `status='ambiguous'`, aldrei valið af handahófi. Tæmi dagsetningarþrengingin frambjóðendahópinn alveg → `status='unresolved'` — leysarinn fellur **aldrei** aftur á ódagsetta frambjóðendur eftir að hafa reynt dagsetningu.
 
@@ -207,6 +220,9 @@ Sama málsnúmersform (`E-1234/2020`) getur átt sitt skjal í hverju héraði. 
 
 ### `F-` er Félagsdómur, og bara-tölu-form Félagsdómsnúmera þurfa sérstaka fallleið
 Félagsdómur skipti um málsnúmeraform 2010: `13/2001` fyrir þann tíma, `F-9/2019` eftir — en dómstexti vitnar áfram í bara-tölu-formið óháð ártali (`„í máli nr. 5/2012"`). Forskeytið `F-` **ræður alltaf** Félagsdómi, sama hvaða dómstólsorð stendur við hliðina (§5.3: forskeyti vinnur gegn orði). Vísirinn (`CitationIndex.candidates()`) reynir því, fyrir `target_court == 'Féld.'` með bara-tölu-formi, **báða** lyklana — bara-töluna og `F-`-forskeytta útgáfuna — og sameinar niðurstöðurnar; annars myndi bara-lykillinn missa af öllum Félagsdómsmálum eftir 2010. Mæling: þessi fallleið ein og sér bætti þekju um **+0,87 hlutfallsstig** í deterministic A/B-mælingu.
+
+### Blaðsíðutilvitnanir: bindið ræður, ekki málsnúmerið (24.12.2026)
+„Hrd. 1972:920“, „dómasafni réttarins 1996 á bls. 786“, „Hæstaréttar 10. apríl 1997, bls. 1162“ og „Fd. X:282“ finnast í `_reporter_citations()` og leysast á (dómstóll, ártal bindis, blaðsíða). Hefjist nákvæmlega ein úrlausn á síðunni er það hún (1,0); annars sú eina sem nær yfir síðuna (0,7); tvær sem hefjast á sömu síðu → `ambiguous`. Bindi Félagsdóms eru númeruð með rómverskum tölum (`FELD_VOLUMES`). Síður í Hæstaréttardómum frá 1999 leysast ekki: þær úrlausnir komu af vef réttarins án blaðsíðutals (um 490 tilvitnanir, `pre_coverage`).
 
 ## Áfrýjunarbrúnir: þriðji ritarinn með ranga stefnu (lagað 01.10.2026)
 Reglan er sú sama og í `DocumentLink`: lægra dómstig → hærra ber `appealed_to`, hærra → lægra ber `appealed_from`. `check_link_orientation.py` staðfestir hana yfir alla töfluna. Lagfæringin 26.09.2026 (751a5d1) lagaði `link_appeals.py` og `backfill_hrd_lrd_links.py` en missti af þriðja ritaranum, `_link_via_resolution_link` í `scripts/import_haestirettur.py`, sem skrifaði Hrd → neðra dómstig sem `appealed_to`. Fjögur tilvik sem skriptan fann 29.09. og voru skráð hér sem „eldri, óskyld" voru því ekki leifar heldur **tvö pör úr Hæstaréttarinnflutningi 23.09.** (Hrd. 26/2026 ↔ Lrd. 388/2026 og Hrd. 50/2025 ↔ Hérd. Rvk. E-6483/2024), og hver nýr innflutningur hefði bætt við fleirum.
@@ -224,6 +240,47 @@ Yfirfarið 01.10.2026. Atriðin sem töflan taldi áður upp um CLAUDE.md (`scri
 ## PDF-skrár bera ekki sama nafn hjá öllum heimildum (lagað 01.10.2026)
 
 Dómstólar (héraðsdómstólar, Landsréttur, Endurupptökudómur) geyma PDF undir `verdict_filename`, bækur undir `external_id` (ISBN) og flestar ritgerðir undir `thesis_stem()`-nafninu frá innflutningi, sem er eldra en núverandi `verdict_filename` þeirra. `has_pdf` og `/api/document/{id}/pdf` leituðu aðeins eftir `external_id` og fundu því **enga** PDF fyrir 30.704 dómsskjöl og ~2.800 ritgerðir sem eiga skrá á diski — lesandinn bauð ekki upp á PDF-sýn fyrir þau. Allir lesendur nota nú `engine.processors.stored_pdf.find_stored_pdf()`, sem reynir nöfnin þrjú í þessari röð. Hæstiréttur á engar PDF-skrár (`raw/haestirettur/` er tóm, dómarnir koma sem HTML).
+
+Úrlausnir úr prentuðu dómasöfnunum eiga enga eigin PDF-skrá: `cut_scan()` klippir síðurnar úr bindinu (`raw_api_data.scan`) þegar beðið er um þær.
+
+## Prentuðu dómasöfnin — gildrur (24.12.2026)
+
+- **Blaðsíðutölur eru oft mislesnar** í textalagi skannanna. `number_pages()` velur númeraröð alls bindisins í einu; ein og ein tala ræður engu.
+- **Auðar síður aftast í einu bindi og ónúmeruð fyrsta síða þess næsta** keppa um sama númer. `Page.rank` ræður: síða sem ber sitt eigið númer vinnur, efnisyfirlit milli binda tapa.
+- **Númer í efnisskránni eru stundum röng og stundum prentvillur bókarinnar.** Prentið ræður þegar ártal skrárinnar er yngra en dómurinn (20/1983 → 20/1953); prentvillur bókarinnar standa (36/1929 dæmt 1925).
+- **Tvær stuttar úrlausnir geta átt sama númer og sama dag.** `dedupe_documents.py` sleppir því röðum með `volume`.
+- **HTML-athugasemdir (`<!-- bls. 11 -->`) birtast sem texti í react-markdown.** `showPageMarks()` breytir þeim í „[bls. 11]“ og fjarlægir hinar.
+
+## Smærri aðilar frá urlausnir.is — gildrur (25.12.2026)
+
+- **Tollstjóri: mánuðurinn í listanum er alltaf janúar** (227 af 227). Rétta dagsetningin stendur á síðunni sjálfri, undir titlinum.
+- **Ríkistollanefnd:** 129 af 135 úrskurðum bera hvergi dagsetningu. Reiturinn er tómur og villa skráð; málsnúmerið segir til um árið.
+- **Nefnd um eftirlit með lögreglu:** 11 ákvarðanir enda í miðjum texta í heimildinni og eru merktar.
+- **Dagsetning ráðuneytisúrskurðar getur verið birtingardagurinn** (4/2013 er skráður 3.7.2018).
+- **Þrír úrskurðir úrskurðarnefndar fjarskipta- og póstmála** (1, 3 og 7/2024) eru ljóslesnir án íslenskra stafa og voru ekki fluttir inn.
+
+## Systurmál eru ekki tvítekningar (25.12.2026)
+
+Tveir starfsmenn í mál við sama vinnuveitanda, tveir sakborningar í sama gæsluvarðhaldsmáli: textarnir geta verið 97–99% eins og kveðnir upp sama dag, en þetta eru tvær úrlausnir. Samanburður á texta einum saman sleppti 27 slíkum áður en það uppgötvaðist. Málsnúmerið þarf líka að vera það sama (`twin()` í `import_island_missing.py`). Þar sem númer vantar þarf að lesa muninn, orð fyrir orð.
+
+## Málsnúmer yfir 1000 litu út eins og ártöl (lagað 25.12.2026)
+
+`1009/2026` fékk athugasemdina „Dagsetning (2026) er 1017 árum seinna en stofnunarár (1009)“. Nú ræður sá helmingur númersins sem getur verið ártal og er nær dagsetningunni. Eldri skjöl halda röngu athugasemdinni (um 540 í níu heimildum) þar til þau eru flutt inn aftur.
+
+## `link_appeals.py --mode all` fækkar tengingum Hæstaréttar (mælt 25.12.2026)
+
+Skriftan eyðir tengingum dómstólaparsins áður en hún býr þær til aftur, líka þeim sem `backfill_hrd_lrd_links.py` gerði eftir beinum hlekk dómstólsins. Hæstiréttur → Landsréttur færi úr 368 í 84 og Hæstiréttur → héraðsdómur úr 6.611 í 6.367. Keyrið á þurru (`--dry-run`) og berið saman við fjöldann í `document_links` fyrst. Örugg röð eftir innflutning dóma: `link_appeals.py --mode lrd_herd`, síðan `backfill_hrd_lrd_links.py` (sem eyðir engu).
+
+Hafi Hæstiréttur vísað máli heim bendir hlekkur dómstólsins (`resolutionLink`) síðar á **nýja** dóm Landsréttar. Slíkum hlekkjum er sleppt (`could_be_appealed`), 18 af 291 þann 25.12.2026.
+
+## Eldri lögfræðirit — gildrur (25.12.2026)
+
+- **PyMuPDF þolir ekki þræði.** Tveir þræðir geta fengið mynd af rangri síðu án villu. `read_eldri_rit.py` notar því sjálfstæð ferli.
+- **Öryggi Tesseract segir hvort líkanið er rétt, ekki hvort orðin eru rétt.** Rétt erlent líkan bætir 3–6 stigum við, gotneskt 20–40. Blettur á síðu getur fengið yfir 90, svo tákn án bókstafa eru felld burt óháð öryggi (`_noise`).
+- **Stuttar síður segja ekkert um gæði lesturs.** Titilsíða með tíu orðum getur fallið röngum megin; `MIN_WORDS` (40) ver hana.
+- **Íslenskt gotneskt letur** (Acta yfirréttarins) skilar aðeins um helmingi orða réttum: f/s og d/ð ruglast. Leit í þeim ritum er gloppótt.
+- **Blaðsíðutal getur byrjað upp á nýtt í sama riti** (Dómasafn 1873–1874: 1874 byrjar á bls. 1), svo sama akkeri getur átt við tvær síður.
+- **Eldri stafsetning** („rjettur“, „eptir“) er óbreytt í textanum og finnst ekki með nútímarithætti. Það á líka við um eldri dóma Hæstaréttar.
 
 ## Tvíteknar renderer-skrár — eytt 01.10.2026
 
@@ -279,6 +336,12 @@ Meðvituð ákvörðun (sjá [08-þróun](08-throun.md)) — endurheimt með end
 
 ### Import-loggar
 `update_all.py` skrifar loggana í `$DATA_DIR/logs/update/{heimild}.log` (sjálfgefið `/Volumes/RuleOfLaw/Lausnir_Data/logs/update/`), ekki lengur í `/tmp/lausnir_update/` sem hreinsaðist við endurræsingu (breytt 01.10.2026). Hver keyrsla skrifar yfir log fyrri keyrslu fyrir sömu heimild.
+
+## Samantektir nefndir.is: óþekkt fyrirsögn felur úrskurð
+
+Ein PDF-skrá á ári geymir alla úrskurði nefndarinnar og `import_nefndir.py` skiptir henni á fyrirsögnum. Fyrirsögn sem er skrifuð öðruvísi („Mál nr. 200//2020“, „Mál nr. 37/2017 - ENDANLEGUR ÚRSKURÐUR“, „Ár 2018, dags. 14. desember 2018, er fundur …“) skildi úrskurðinn eftir **inni í þeim næsta á undan, án viðvörunar**: hann fannst ekki undir eigin númeri og fyrri úrskurðurinn fékk dagsetningu hans. Þannig vantaði 18 úrskurði til 25.12.2026 (5 í vátryggingamálum, 13 um fjármálafyrirtæki). Þeir fundust við að bera textann saman við urlausnir.is. Eyður í númeraröðinni sanna ekkert einar sér, því nefndin sleppir númerum afturkallaðra mála.
+
+Breytt skipting nær aðeins til skráa sem eru lesnar aftur: `--new-only` sleppir þeim sem eru í checkpoint, svo keyra þarf `import_nefndir.py` án þess.
 
 ## Tímarit — gildrur (innflutningur 2026-10-03 til 10-10)
 
