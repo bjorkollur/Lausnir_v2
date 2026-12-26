@@ -4,7 +4,9 @@ With --days (the weekly update, scripts/update_all.py --new-only) the court's ow
 days back. The importers' --new-only stops at the first page it knows, and so passes by a ruling published late under
 an older date. Without --days the list is that of urlausnir.is, raw/urlausnir/{body}/listi.json, whatever the age
 (scripts/fetch_urlausnir.py). Either way the ruling itself is fetched from island.is, with its parties, keywords and
-PDF, under the same identifier as the importers use. Rerunning fetches nothing twice.
+PDF, under the same identifier as the importers use. Rerunning fetches nothing twice. Landsréttur's later ruling in a
+case can appear under the identifier of the earlier one; with --days it is fetched and the earlier one kept as
+{id}~{its date}.
 
     uv run --env-file .env python scripts/import_island_missing.py --source landsrettur --days 366 --dry-run
     uv run --env-file .env python scripts/import_island_missing.py --source heradsdomstolar
@@ -82,20 +84,34 @@ def twin(new: tuple[str | None, str | None], here: list) -> Any | None:
     return next((d for d in here if d[0] == number and same_ruling(d[2], text)), None)
 
 
-async def listed(client: Any, fetch_page: Any, since: date, *, delay: float = DELAY) -> list[str]:
-    """The identifiers on the court's own list, newest first, back to `since`."""
-    ids: dict[str, None] = {}
+async def listed(client: Any, fetch_page: Any, since: date, *, delay: float = DELAY) -> dict[str, str]:
+    """The identifiers on the court's own list with the day it gives, newest first, back to `since`."""
+    ids: dict[str, str] = {}
     page = 1
     while True:
         data = await fetch_page(client, page)
         if page == 1 and not data["items"]:
             raise RuntimeError("the court's list came back empty")
         dates = [d[:10] for i in data["items"] if (d := i.get("verdictDate"))]
-        ids.update(dict.fromkeys(i["id"] for i in data["items"] if (i.get("verdictDate") or "9999")[:10] >= since.isoformat()))
+        for i in data["items"]:
+            if (i.get("verdictDate") or "9999")[:10] >= since.isoformat():
+                ids.setdefault(i["id"], (i.get("verdictDate") or "")[:10])
         if not data["items"] or page * 10 >= data["total"] or dates and min(dates) < since.isoformat():
-            return list(ids)
+            return ids
         page += 1
         await asyncio.sleep(delay)
+
+
+def reissued(on_list: dict[str, str], here: dict[str, tuple[date | None, str | None]]) -> list[str]:
+    """The identifiers we have whose day on the list is neither the ruling's own nor the one the list gave when we fetched it."""
+    return [i for i, day in on_list.items() if day and i in here and here[i][1] and day not in (str(here[i][0]), here[i][1][:10])]
+
+
+def set_aside(cache: Path, ident: str, day: str) -> None:
+    """Keep the stored answer of an earlier ruling under its own day, so that the one now on the list is fetched."""
+    path = cache / f"{ident}.json"
+    if path.exists() and (old := (json.loads(path.read_text(encoding="utf-8")).get("verdictDate") or "")[:10]) != day:
+        path.rename(cache / f"{ident}~{old}.json")
 
 
 async def fetch(client: Any, ids: list[str], cache: Path, *, delay: float = DELAY, pauses: tuple[float, ...] = PAUSES, listed: bool = False) -> dict[str, int]:
@@ -147,16 +163,24 @@ async def run(source: str, *, dry_run: bool, days: int | None = None) -> None:
     config, cache = get_config(source), _data_dir() / "cache" / "island"
     async with _db_conn.AsyncSessionLocal() as session:
         source_id = (await session.execute(select(Source.id).where(Source.short_name == source))).scalar_one()
-        known = dict((await session.execute(select(Document.external_id, Document.verdict_filename).where(Document.source_id == source_id))).all())
+        rows = (await session.execute(select(Document.external_id, Document.verdict_filename, Document.document_date,
+                                             Document.raw_api_data["verdictDate"].astext).where(Document.source_id == source_id))).all()
+    known, later = {r[0]: r[1] for r in rows}, []
     async with httpx.AsyncClient(headers=HEADERS, timeout=60.0) as client:
         if days:
             every = await listed(client, importer._fetch_list_page, date.today() - timedelta(days=days))
             ids = [i for i in every if i not in known]
+            if hasattr(importer, "_archive_replaced_ruling"):
+                later = reissued(every, {r[0]: (r[2], r[3]) for r in rows})
+                for ident in later:
+                    set_aside(cache, ident, every[ident])
+                log.info("%s: %d later rulings under an identifier we have", source, len(later))
         else:
             every = [r for b in BODIES[source] if (p := _data_dir() / "raw/urlausnir" / str(b) / "listi.json").exists()
                      for r in json.loads(p.read_text(encoding="utf-8"))["listi"]]
             ids = wanted(every, set(known))
         log.info("%s: %d listed, %d not here", source, len(every), len(ids))
+        ids += later
         log.info("%s", await fetch(client, ids, cache, listed=bool(days)))
     taken, count = {v for v in known.values() if v}, Counter()
     for ident in ids:
@@ -171,6 +195,13 @@ async def run(source: str, *, dry_run: bool, days: int | None = None) -> None:
                 log.info("%s %s is already here as %s", doc.case_number, ident, old.external_id)
                 count["already here"] += 1
                 continue
+            if ident in later:
+                await importer._archive_replaced_ruling(session, doc)
+                if (await session.execute(select(Document.id).where(Document.source_id == source_id, Document.external_id == ident))).first():
+                    log.warning("%s %s: not certain that this is another ruling; the one we have is left as it is", doc.case_number, ident)
+                    count["left as it is"] += 1
+                    continue
+                count["later ruling, the earlier one kept"] += 1
             count["imported"] += 1
             count["with validation errors"] += bool(doc.validation_errors)
             if doc.validation_errors:

@@ -120,7 +120,7 @@ def _pages(*pages, total=None):
 
 
 def _listed(page, since="2025-12-25"):
-    return asyncio.run(im.listed(None, page, date.fromisoformat(since), delay=0))
+    return list(asyncio.run(im.listed(None, page, date.fromisoformat(since), delay=0)))
 
 
 def test_the_list_is_read_past_pages_we_know_until_the_day_asked_for():
@@ -153,3 +153,38 @@ def test_a_listed_ruling_that_is_not_found_is_asked_for_again_next_time(tmp_path
 def test_a_listed_ruling_is_asked_for_though_it_was_once_gone(tmp_path):
     (tmp_path / "gone.txt").write_text("a\n")
     assert asyncio.run(im.fetch(_Island(), ["a"], tmp_path, delay=0, listed=True))["fetched"] == 1
+
+
+def test_the_list_gives_the_day_of_each_ruling():
+    page, _ = _pages([("a", "2026-12-20T00:00:00Z"), ("b", None)])
+    assert asyncio.run(im.listed(None, page, date(2025, 12, 25), delay=0)) == {"a": "2026-12-20", "b": ""}
+
+
+# island.is puts a later ruling of a case under the identifier of the earlier one.
+
+def test_a_known_identifier_with_a_new_day_on_the_list_is_a_later_ruling():
+    here = {"a": (date(2026, 4, 30), "2026-04-30T00:00:00.000Z"), "b": (date(2026, 4, 30), "2026-04-30T00:00:00.000Z")}
+    assert im.reissued({"a": "2026-09-09", "b": "2026-04-30", "c": "2026-09-09", "d": ""}, here) == ["a"]
+
+
+def test_a_day_we_corrected_ourselves_is_no_later_ruling():
+    # The list says 23 November as it did when we fetched it; the ruling itself says the 20th.
+    assert im.reissued({"a": "2026-11-23"}, {"a": (date(2026, 11, 20), "2026-11-23T00:00:00.000Z")}) == []
+    assert im.reissued({"a": "2026-11-20"}, {"a": (date(2026, 11, 20), "2026-11-23T00:00:00.000Z")}) == []
+
+
+def test_without_the_day_it_was_fetched_with_the_ruling_is_left_alone():
+    assert im.reissued({"a": "2026-11-23"}, {"a": (date(2026, 11, 20), None)}) == []
+
+
+def test_the_stored_answer_of_the_earlier_ruling_is_kept_and_the_new_one_fetched(tmp_path):
+    (tmp_path / "a.json").write_text('{"verdictDate": "2026-04-30T00:00:00.000Z", "caseNumber": "1/2026"}')
+    im.set_aside(tmp_path, "a", "2026-09-09")
+    assert not (tmp_path / "a.json").exists() and "1/2026" in (tmp_path / "a~2026-04-30.json").read_text()
+
+
+def test_a_stored_answer_of_the_day_on_the_list_is_used_again(tmp_path):
+    (tmp_path / "a.json").write_text('{"verdictDate": "2026-09-09T00:00:00.000Z"}')
+    im.set_aside(tmp_path, "a", "2026-09-09")
+    im.set_aside(tmp_path, "b", "2026-09-09")
+    assert (tmp_path / "a.json").exists()

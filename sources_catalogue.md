@@ -14,7 +14,7 @@ API: `https://island.is/api/graphql` + Next.js detail via `/_next/data/{build_id
 | short_name | Heiti | Skst. | Tier | Aðilar | Skjöl | Tímabil | Athugasemdir |
 |---|---|---|---|---|---|---|---|
 | `haestirettur` | Hæstiréttur | Hrd. | 3 | gegn | 26.080 | 1920–2026 | 1999–: richText + PDF fallback; 1920–1998: 13.850 úr prentuðu Hæstaréttardómum (`import_domasafn.py`) |
-| `landsrettur` | Landsréttur | Lrd. | 2 | gegn | 6.909 | 2018–2026 | PDF-only; 433 sem vikulega uppfærslan missti af komu með `import_island_missing.py` 25.12.2026; validation_errors = missing keywords (eðlilegt) |
+| `landsrettur` | Landsréttur | Lrd. | 2 | gegn | 6.914 | 2018–2026 | PDF-only; 433 sem vikulega uppfærslan missti af komu með `import_island_missing.py` 25.12.2026; validation_errors = missing keywords (eðlilegt) |
 | `heradsdomstolar` | Héraðsdómstólar | Hérd. | 1 | role_based | 25.011 | 2002–2026 | PDF-only; 325 sem vikulega uppfærslan missti af komu með `import_island_missing.py` 25.12.2026; 34 sem eru horfnir af island.is eru frá urlausnir.is (`import_withdrawn_rulings.py`); court í skammstöfun inniheldur staðsetningu, t.d. `Hérd. Rvk.` |
 | `endurupptokudomur` | Endurupptökudómur | Eud. | 3 | role_based | 103 | 2021–2026 | PDF-only (`pdfString`); lykilorð sjaldgæf |
 | `malskotsbeidnir` | Málskotsbeiðnir Hæstaréttar | Hrd. málsk. | 3 | gegn | 1.297 | 2018–2026 | verdict_type: Ákvörðun; engin reifun |
