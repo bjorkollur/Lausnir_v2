@@ -33,7 +33,11 @@ are byte-identical:
   5. Any exception for a document is logged and the run continues.
 
 raw_api_data is otherwise immutable (Layer 1 RAW); this is the one controlled,
-verified exception, applied once on 2026-09-27. See docs/wiki/09-gildrur.md.
+verified exception. The importers still store pdfString, so update_all.py runs
+this last in every update (step 7, since 2026-12-26). See docs/wiki/09-gildrur.md.
+
+Exits with status 1 when a document kept its pdfString (mismatch or error), so
+that the update reports it.
 
 The predicate `raw_api_data ? 'pdfString'` means already-migrated rows no
 longer match, so the script is resumable — re-running it after a partial run
@@ -265,7 +269,8 @@ def process_doc(short_name: str, external_id: str, verdict_filename: str | None,
 
 # ─── Driver ────────────────────────────────────────────────────────────────
 
-async def migrate(*, source: str | None, limit: int | None, dry_run: bool, workers: int) -> None:
+async def migrate(*, source: str | None, limit: int | None, dry_run: bool, workers: int) -> bool:
+    """Returns False when a document was left as it was: a mismatch, an error or a lost connection."""
     from engine.database.connection import init_db, get_engine
 
     await init_db()
@@ -287,7 +292,7 @@ async def migrate(*, source: str | None, limit: int | None, dry_run: bool, worke
     total = len(ids)
     log.info("Documents to process: %s (dry_run=%s, workers=%d)", f"{total:,}", dry_run, workers)
     if not total:
-        return
+        return True
 
     async with engine.connect() as conn:
         before_rows = (await conn.execute(text("""
@@ -407,6 +412,7 @@ async def migrate(*, source: str | None, limit: int | None, dry_run: bool, worke
                   b / 1e6, a / 1e6)
     if dry_run:
         log.info("(dry-run: 'size after' equals 'size before' — no writes were made)")
+    return not conn_dead and not any(c["mismatch"] or c["errors"] for c in stats.values())
 
 
 if __name__ == "__main__":
@@ -417,4 +423,5 @@ if __name__ == "__main__":
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1),
                      help="thread pool size for file I/O (decode/sha256 is CPU-light)")
     a = ap.parse_args()
-    asyncio.run(migrate(source=a.source, limit=a.limit, dry_run=a.dry_run, workers=a.workers))
+    complete = asyncio.run(migrate(source=a.source, limit=a.limit, dry_run=a.dry_run, workers=a.workers))
+    sys.exit(0 if complete else 1)

@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 spec = importlib.util.spec_from_file_location(
     "migrate_pdfstring_to_disk", Path("scripts/migrate_pdfstring_to_disk.py")
@@ -293,3 +294,98 @@ def test_process_doc_write_verify_failed_when_disk_read_back_is_corrupted(tmp_pa
     # The row must be left untouched -- caller only UPDATEs on non-error outcomes.
     written_path = tmp_path / "raw" / "heradsdomstolar" / "HerdRvk_E-10-2020_D_01-01-2020.pdf"
     assert written_path.read_bytes() == b"corrupted-on-disk"  # script never "fixes" it either
+
+
+# ─── migrate() tells its caller whether anything was left behind ───────────
+
+class _Result:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def scalars(self):
+        return _Result([r.id for r in self._rows])
+
+    def all(self):
+        return self._rows
+
+
+class _Database:
+    """Answers migrate()'s own queries from `docs` and applies its UPDATE to them."""
+
+    def __init__(self, docs, *, broken=False):
+        self.docs, self.broken = docs, broken
+
+    def connect(self):
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def execute(self, statement, params=None):
+        sql = str(statement)
+        if sql.startswith("UPDATE"):
+            if self.broken:
+                raise RuntimeError("connection lost")
+            doc = next(d for d in self.docs if d.id == params["id"])
+            doc.pdf_string, doc.pdf_sha256 = None, params["sha"]
+            return _Result([])
+        if "pg_column_size" in sql:
+            return _Result([])
+        return _Result([d for d in self.docs if d.pdf_string is not None])
+
+    async def commit(self):
+        pass
+
+    async def rollback(self):
+        if self.broken:
+            raise RuntimeError("connection lost")
+
+
+def _doc(name, data):
+    return SimpleNamespace(id=name, external_id=name, verdict_filename=name, short_name="landsrettur",
+                           pdf_string=base64.b64encode(data).decode(), pdf_sha256=None)
+
+
+async def _run(monkeypatch, tmp_path, docs, on_disk, **database):
+    import engine.database.connection as connection
+
+    async def no_init():
+        pass
+
+    async def get_engine():
+        return _Database(docs, **database)
+
+    monkeypatch.setattr(connection, "init_db", no_init)
+    monkeypatch.setattr(connection, "get_engine", get_engine)
+    monkeypatch.setattr(m.sources_config, "RAW_DIR", str(tmp_path / "raw"))
+    for name, data in on_disk.items():
+        path = m.get_config("landsrettur").pdf_path(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return await m.migrate(source=None, limit=None, dry_run=False, workers=1)
+
+
+async def test_migrate_is_complete_when_every_pdf_was_cleared(tmp_path, monkeypatch):
+    docs = [_doc("a", b"%PDF a"), _doc("b", b"%PDF b")]
+    assert await _run(monkeypatch, tmp_path, docs, {"a": b"%PDF a"}) is True
+    assert [d.pdf_string for d in docs] == [None, None]
+    assert docs[0].pdf_sha256 == hashlib.sha256(b"%PDF a").hexdigest()
+
+
+async def test_migrate_is_complete_when_there_was_nothing_to_clear(tmp_path, monkeypatch):
+    assert await _run(monkeypatch, tmp_path, [], {}) is True
+
+
+async def test_migrate_is_incomplete_when_the_file_on_disk_differs(tmp_path, monkeypatch):
+    docs = [_doc("a", b"%PDF a"), _doc("b", b"%PDF b")]
+    assert await _run(monkeypatch, tmp_path, docs, {"a": b"%PDF a", "b": b"%PDF another"}) is False
+    assert docs[0].pdf_string is None and docs[1].pdf_string is not None
+
+
+async def test_migrate_is_incomplete_when_the_connection_dies(tmp_path, monkeypatch):
+    docs = [_doc("a", b"%PDF a")]
+    assert await _run(monkeypatch, tmp_path, docs, {"a": b"%PDF a"}, broken=True) is False
+    assert docs[0].pdf_string is not None

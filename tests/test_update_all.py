@@ -50,7 +50,8 @@ def test_the_regular_update_never_asks_urlausnir(monkeypatch, tmp_path, options)
 def test_urlausnir_runs_when_named_and_the_search_is_refreshed_after_it(monkeypatch, tmp_path):
     ran = _sources_run(monkeypatch, tmp_path, only=["urlausnir"])
     assert ran[0] == ("urlausnir", "sync_urlausnir.py")
-    assert [n for n, _ in ran[1:]] == ["case_type_refresh", "fts_refresh", "passages_refresh", "citations_refresh", "citations_relink"]
+    assert [n for n, _ in ran[1:]] == ["case_type_refresh", "fts_refresh", "passages_refresh", "citations_refresh", "citations_relink",
+                                     "pdf_cleanup"]
 
 
 # ── The courts are read twelve months back, not to the first page we know ────
@@ -76,3 +77,17 @@ def test_the_weekly_update_reads_the_courts_twelve_months_back(monkeypatch, tmp_
 def test_the_full_update_still_imports_every_ruling_of_the_courts(monkeypatch, tmp_path):
     ran = _commands(monkeypatch, tmp_path, only=["landsrettur", "heradsdomstolar"])
     assert ran["landsrettur"] == ["import_landsrettur.py"] and ran["heradsdomstolar"] == ["import_heradsdomstolar.py"]
+
+
+# ── The PDF an importer leaves in raw_api_data goes, once the disk has it ────
+
+@pytest.mark.parametrize("options", [{}, {"new_only": True}, {"only": ["landsrettur"]}])
+def test_the_pdf_bytes_are_cleared_from_the_database_last(monkeypatch, tmp_path, options):
+    ran = _commands(monkeypatch, tmp_path, **options)
+    assert list(ran)[-1] == "pdf_cleanup"
+    assert ran["pdf_cleanup"] == ["migrate_pdfstring_to_disk.py"]
+
+
+def test_the_pdf_cleanup_can_be_skipped(monkeypatch, tmp_path):
+    ran = _commands(monkeypatch, tmp_path, only=["landsrettur"], skip=["pdf"])
+    assert "pdf_cleanup" not in ran and "citations_relink" in ran

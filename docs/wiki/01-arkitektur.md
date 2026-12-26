@@ -15,7 +15,7 @@ LAG 3: RENDER  — afleitt (má alltaf endurgera úr NORM)
 **Gullna reglan:** RENDER er aldrei sannleikurinn. Ef `raw_api_data` og DB-dálkur stangast á, gildir `raw_api_data`.
 
 ### Lag 1 — RAW
-- `documents.raw_api_data JSONB` — allt API-svarið, aldrei breytt eftir fyrstu skrift
+- `documents.raw_api_data JSONB` — allt API-svarið, aldrei breytt eftir fyrstu skrift (eina undantekningin: PDF-bæti dómstólanna víkja fyrir `pdf_sha256` þegar skráin á diski er sannreynd, sjá [09-gildrur](09-gildrur.md))
 - PDF-bæti á diski: `Lausnir_Data/raw/{short_name}/{external_id}.pdf`
 
 ### Lag 2 — NORM
