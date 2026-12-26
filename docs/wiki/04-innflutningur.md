@@ -48,6 +48,7 @@ write_markdown(doc, config, vf=verdict_filename)
 | `backfill_book_metadata.py` | Sækir ISBN/útgefanda/höfunda aftur | Eftir 2026-07-27 skemabreytinguna |
 | `link_appeals.py` | Byggir `document_links` áfrýjunarkeðjuna | Eftir innflutning á dómstólum |
 | `build_citations.py --all` | Dregur út og leysir tilvitnanir milli dóma (`citations` + afleiddar `cites`-brýr) fyrir öll úrelt skjöl (`citation_hash` vantar/stemmir ekki) | **Eftir hvern innflutning á dómstólaheimildunum sjö** — keyrt sjálfkrafa af `update_all.py` sem skref 6 (`citations_refresh`), sjá „Keyrsluröð" hér að neðan |
+| `migrate_pdfstring_to_disk.py` | Tekur `pdfString` úr `raw_api_data` þegar PDF á diski er sannreynt byte-eins og skráir `pdf_sha256` og `pdf_path` í staðinn | **Eftir hvern innflutning á dómstólum** — keyrt sjálfkrafa af `update_all.py` sem skref 7 (`pdf_cleanup`) |
 | `build_citations.py --relink-unresolved` | Endurleysir `unresolved`/`ambiguous` raðir gegn uppfærðum vísi, **án** endurdráttar | Eftir að nýtt markskjal (sem eldri tilvitnun vísaði ranglega óleyst á) bætist í safnið — keyrt sjálfkrafa af `update_all.py` strax á eftir `--all` (`citations_relink`) |
 
 ## `update_all.py` — heildarkeyrsla
@@ -60,7 +61,9 @@ uv run python scripts/update_all.py --skip logfraediritgerdir
 uv run --env-file .env python scripts/update_all.py --only urlausnir   # aðeins handvirkt, sjá neðar
 ```
 
-Keyrir hverja heimild í röð, loggar í `$DATA_DIR/logs/update/{heimild}.log` (var `/tmp/lausnir_update/` til 01.10.2026, sem hreinsaðist við endurræsingu). Á eftir heimildunum koma fjögur eftirvinnsluskref: `case_type_refresh` (3), `fts_refresh` (4), `passages_refresh` (5) og tilvitnanir (6 — `citations_refresh` + `citations_relink`). `--skip` tekur líka við `case_type`, `fts`, `passages` og `citations` til að sleppa þeim.
+Keyrir hverja heimild í röð, loggar í `$DATA_DIR/logs/update/{heimild}.log` (var `/tmp/lausnir_update/` til 01.10.2026, sem hreinsaðist við endurræsingu). Á eftir heimildunum koma fimm eftirvinnsluskref: `case_type_refresh` (3), `fts_refresh` (4), `passages_refresh` (5), tilvitnanir (6 — `citations_refresh` + `citations_relink`) og `pdf_cleanup` (7). `--skip` tekur líka við `case_type`, `fts`, `passages`, `citations` og `pdf` til að sleppa þeim.
+
+**`pdf_cleanup`** (frá 26.12.2026) keyrir `migrate_pdfstring_to_disk.py`: tekur PDF-bætin sem innflutningur dómstólanna skilur eftir í `raw_api_data`, þegar skráin á diski er sannreynd byte-eins, og skráir `pdf_sha256` í staðinn. Skrefið telst misheppnað og birtist í lokasamantektinni ef eitthvert skjal hélt sínu, t.d. af því að skráin á diski er önnur; þá deila líklega tveir dómar skráarheiti. Sjá [09-gildrur](09-gildrur.md).
 
 **`--new-only`** virkar aðeins fyrir heimildir í `_NEW_ONLY_CAPABLE` (19 heimildir). Þær styðja allar að hætta um leið og þekkt skjal finnst — t.d. `umbodsmadur` byrjar á `max(id)+1` og hættir eftir 50 samfelld 404, `fjolmidlanefnd` les WP REST í dagsetningarröð og hættir við fyrsta þekkta færslu. Stjornarradid-heimildir sleppa þekktum skjölum sjálfgefið.
 
@@ -238,7 +241,7 @@ Sjö aðilar sem við eigum enga aðra heimild um (Tollstjóri, Ríkistollanefnd
 
 Vikulega uppfærslan las áður nýjustu síður island.is og hætti við fyrstu síðu sem hún þekkti. Úrskurður sem birtist seint með eldri dagsetningu varð því eftir: 442 frá Landsrétti og 337 frá héraðsdómstólunum. Listi urlausnir.is segir hverja vantar, en úrlausnin sjálf er sótt á island.is með sama auðkenni og vikulega uppfærslan notar, ein á tveggja sekúndna fresti og undir okkar eigin `User-Agent`. Auðkenni úrlausna sem dómstóllinn hefur tekið af vefnum (72 þann 25.12.2026) eru í `cache/island/gone.txt` og ekki er spurt um þær aftur nema skránni sé eytt. Með `--days` er listi dómstólsins sjálfs lesinn; úrlausn sem er á honum en svarar 404 fer **ekki** í þá skrá, því island.is svarar öllu með 404 á meðan ný útgáfa vefsins fer upp. Inn fóru 433 frá Landsrétti og 325 frá héraðsdómstólunum. Auðkennið í gömlu slóðunum á heradsdomstolar.is og landsrettur.is er það sama og á island.is, án `g-`.
 
-**Ný úrlausn undir gömlu auðkenni:** island.is setur stundum nýja úrlausn Landsréttar undir auðkenni eldri úrlausnar í sama máli. Með `--days` er dagsetningin á listanum því borin saman við þá sem við höfum (`reissued`); sé hún önnur er úrlausnin sótt og sú eldri geymd sem `{auðkenni}~{dagsetning}` með tengingum sínum (`_archive_replaced_ruling`, PR #4). Dagsetning sem við höfum sjálf leiðrétt telst ekki breyting. Þegar ekki er víst að um aðra úrlausn sé að ræða (engin `pdf_sha256`, á við um 611 eldri skjöl, eða sama PDF) er engu breytt og viðvörun skráð. Fimm af 860 úrlausnum síðustu 12 mánaða vantaði af þessum sökum 25.12.2026.
+**Ný úrlausn undir gömlu auðkenni:** island.is setur stundum nýja úrlausn Landsréttar undir auðkenni eldri úrlausnar í sama máli. Með `--days` er dagsetningin á listanum því borin saman við þá sem við höfum (`reissued`); sé hún önnur er úrlausnin sótt og sú eldri geymd sem `{auðkenni}~{dagsetning}` með tengingum sínum (`_archive_replaced_ruling`, PR #4). Dagsetning sem við höfum sjálf leiðrétt telst ekki breyting. Þegar ekki er víst að um aðra úrlausn sé að ræða (engin `pdf_sha256` eða sama PDF; öll 6.914 skjölin höfðu hana 26.12.2026 og `pdf_cleanup` í `update_all.py` skráir hana fyrir nýja dóma) er engu breytt og viðvörun skráð. Fimm af 860 úrlausnum síðustu 12 mánaða vantaði af þessum sökum 25.12.2026.
 
 ### Dómar sem eru horfnir af island.is — `import_withdrawn_rulings.py` (25.12.2026)
 

@@ -239,6 +239,18 @@ def run_all(
                 ok, elapsed = _run_script(name, cmd, log_path)
                 results.append((name, ok, elapsed))
 
+    # 7. Clear the PDF bytes the court importers store in raw_api_data, once the
+    # file on disk is proven identical, and record its sha256 in their place.
+    # is_new_ruling() needs that hash to see that island.is has put another
+    # ruling under an id we already have. About a second when nothing is new.
+    if not (skip and "pdf" in skip):
+        pdf_script = _SCRIPTS_DIR / "migrate_pdfstring_to_disk.py"
+        if pdf_script.exists():
+            cmd = ["uv", "run", "python", str(pdf_script)]
+            log_path = _LOG_DIR / "pdf_cleanup.log"
+            ok, elapsed = _run_script("pdf_cleanup", cmd, log_path)
+            results.append(("pdf_cleanup", ok, elapsed))
+
     # Summary
     total = len(results)
     failed = [(n, e) for n, ok, e in results if not ok]
@@ -264,8 +276,8 @@ if __name__ == "__main__":
     parser.add_argument("--only", nargs="+", metavar="SOURCE",
                         help="Run only these sources")
     parser.add_argument("--skip", nargs="+", metavar="SOURCE",
-                        help="Skip these sources (also accepts 'fts', 'passages' and "
-                             "'citations' to skip the respective post-import refresh steps)")
+                        help="Skip these sources (also accepts 'case_type', 'fts', 'passages', "
+                             "'citations' and 'pdf' to skip the respective post-import steps)")
     parser.add_argument("--new-only", action="store_true",
                         help="Only fetch documents not yet in DB (fast incremental update)")
     args = parser.parse_args()
