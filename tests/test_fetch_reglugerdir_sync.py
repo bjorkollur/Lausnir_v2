@@ -71,3 +71,34 @@ def test_sync_runs_fetch_import_link_and_provisions_in_order():
 def test_update_all_runs_the_regulation_sync():
     from scripts.update_all import _DEDICATED_SCRIPTS
     assert _DEDICATED_SCRIPTS["reglugerdir"] == "sync_reglugerdir.py"
+
+
+class _Gazette:
+    """api.stjornartidindi.is: the search also returns adverts that only mention the number."""
+    ADVERTS = {"634/2005": [{"id": "b", "publicationNumber": {"full": "700/2005"}, "publicationDate": "2005-08-01T00:00:00.000Z", "title": "AUGLÝSING"},
+                            {"id": "a", "publicationNumber": {"full": "634/2005"}, "publicationDate": "2005-07-11T00:00:00.000Z", "title": "HAFNARREGLUGERÐ", "type": {"title": "HAFNARREGLUGERÐ"}, "involvedParty": {}}]}
+
+    def __init__(self):
+        self.asked = []
+
+    def get(self, url):
+        import httpx
+        name = url.split("search=")[1].split("&")[0]
+        self.asked.append(name)
+        return httpx.Response(200, json={"adverts": self.ADVERTS.get(name, []), "paging": {}})
+
+
+def test_the_day_of_publication_is_looked_up_for_what_the_listing_lacks(tmp_path, monkeypatch):
+    monkeypatch.setattr(f, "ROOT", tmp_path)
+    monkeypatch.setattr(f, "CATALOG", tmp_path / "catalog")
+    (tmp_path / "catalog").mkdir()
+    (tmp_path / "stjt").mkdir()
+    (tmp_path / "stjt" / "0868-2005.json").write_text("{}")
+    host = _Gazette()
+    names = ["634/2005", "868/2005", "5/1999", "9/2006"]            # fetched already; before the gazette went online; unknown to it
+    f.fetch_stjt_days(host, names)
+    assert host.asked == ["634/2005", "9/2006"]
+    days = json.loads((tmp_path / "catalog" / "stjt_days.json").read_text())
+    assert days == {"634/2005": {"id": "a", "title": "HAFNARREGLUGERÐ", "publicationDate": "2005-07-11T00:00:00.000Z"}, "9/2006": None}
+    f.fetch_stjt_days(host, names)
+    assert host.asked == ["634/2005", "9/2006"]                     # asked once
