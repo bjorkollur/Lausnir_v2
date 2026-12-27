@@ -1,5 +1,6 @@
 """Tests for the regulation parser (api.reglugerd.is, Stjórnartíðindi, old reglugerd.is)."""
 import json
+from datetime import date
 
 import pytest
 
@@ -420,3 +421,78 @@ def test_regulation_markdown_reads_as_chapters_articles_and_paragraphs():
         "## I. KAFLI Almennt.\n\n### 1. gr. Gildissvið.\n\nFyrsta mgr.\n\nÖnnur mgr.\n\n"
         "### 2. gr.\n\nEftirtaldar gerðir:\n\n1\\. Gerð.\n")
     assert "mgr.\n" not in md.split("### Reifun")[1].replace("Fyrsta mgr.", "").replace("Önnur mgr.", "")
+
+
+@pytest.mark.parametrize("recorded, published, text, stands", [
+    ("2005-09-28", "2005-09-28", "öðlast þegar gildi", True),                       # the day of publication
+    ("2005-09-29", "2005-09-28", "öðlast þegar gildi", True),                       # and the day after
+    ("2008-11-20", "2005-09-28", "öðlast þegar gildi", False),                      # 868/2005: the day somebody changed the record
+    ("2009-02-19", "2009-01-30", "öðlast þegar gildi", False),                      # 96/2009: the same, soon after publication
+    ("2005-02-02", "2005-08-19", "öðlast gildi 1. september 2005", False),          # 778/2005: before it was signed
+    ("2025-09-01", "2024-03-26", "öðlast gildi 1. september 2025", True),           # 383/2024: the regulation says so
+    ("2020-01-01", "2020-01-30", "skal gilda frá og með 1. janúar 2020 um", True),  # 63/2020: reaches back
+    ("2024-08-01", "2024-07-24", "tekur gildi 1. ágúst nk. Jafnframt", True),       # 895/2024
+    ("2024-08-01", "2024-07-24", "tekur gildi 1. ágúst næstkomandi.", True),
+    ("2021-05-10", "2021-05-07", "tekur gildi frá og með 10. maí og gildir til", True),  # 511/2021
+    ("2021-05-10", "2021-05-07", "Fyrir tímabilið 10. maí 2019 til", False),
+    ("2008-08-01", "2005-07-12", "tekur gildi 1. ágúst nk.", False),                # that was August 2005
+    ("2009-01-11", "2009-02-20", "öðlaðist gildi 11. janúar 2008", False),          # another year
+    ("2009-01-01", "2009-02-20", "öðlaðist gildi 11. janúar 2009", False),          # another day
+    (None, "2009-02-20", "öðlast þegar gildi", False),
+])
+def test_a_date_stands_when_it_is_the_day_of_publication_or_the_regulation_names_it(recorded, published, text, stands):
+    from engine.processors.reglugerd_parser import date_stands
+    assert date_stands(recorded and date.fromisoformat(recorded), date.fromisoformat(published), text) is stands
+
+
+@pytest.fixture
+def regulation(tmp_path, monkeypatch):
+    """A regulation of 2005 as the import finds it: the record of reglugerd.is, and what Stjórnartíðindi published."""
+    import scripts.import_reglugerdir as imp
+    monkeypatch.setattr(imp, "ROOT", tmp_path)
+
+    def build(recorded, published, *, name="868/2005", takes_effect="öðlast þegar gildi", printed_so=None, in_catalog=None):
+        for folder in ("api", "stjt"):
+            (tmp_path / folder).mkdir(exist_ok=True)
+        e = external_id(name)
+        text = "<p>1. gr.</p><p>Greiðslumark mjólkur skiptist eftir lögbýlum. Reglugerð þessi %s.</p>"
+        (tmp_path / "api" / f"{e}.json").write_text(json.dumps(
+            {"name": name, "title": "Reglugerð um greiðslumark", "text": text % takes_effect,
+             "effectiveDate": recorded, "publishedDate": recorded, "signatureDate": "2005-09-26"}), encoding="utf-8")
+        if published:
+            (tmp_path / "stjt" / f"{e}.json").write_text(json.dumps({"advert": {
+                "title": "REGLUGERÐ um greiðslumark", "publicationDate": f"{published}T00:00:00.000Z", "signatureDate": "2005-09-26T00:00:00.000Z",
+                "document": {"html": text % printed_so if printed_so else "<p>B deild - Útgáfud.: 28. september 2005</p>"}}}), encoding="utf-8")
+        row = {"name": name, "effectiveDate": recorded, "publishedDate": recorded} | ({"_stjt_published": in_catalog} if in_catalog else {})
+        return str(imp.assemble(name, row, False, set())["document_date"])
+    return build
+
+
+def test_a_wrong_date_gives_way_to_the_day_of_publication(regulation):
+    assert regulation("2008-11-20", "2005-09-28") == "2005-09-28"          # the gazette holds the text as a PDF only
+    assert regulation("2005-09-29", "2005-09-28") == "2005-09-29"
+    assert regulation("2006-01-01", "2005-09-28", takes_effect="öðlast gildi 1. janúar 2006") == "2006-01-01"
+
+
+def test_the_date_first_published_counts_when_the_text_was_changed_since(regulation):
+    """480/2025 was to take effect on 1 May 2026; an amendment moved that to 1 November."""
+    assert regulation("2006-05-01", "2005-09-28", takes_effect="öðlast gildi 1. nóvember 2006", printed_so="öðlast gildi 1.&nbsp;maí 2006") == "2006-05-01"
+
+
+def test_the_day_of_publication_can_come_from_the_catalogue(regulation):
+    """Harbour regulations are a type of their own in Stjórnartíðindi, so their adverts were never fetched."""
+    assert regulation("2008-10-29", None, name="634/2005", in_catalog="2005-07-11") == "2005-07-11"
+    assert regulation("2008-10-29", None, name="634/2005") == "2008-10-29"          # nothing to go by
+
+
+def test_dates_read_by_hand_stand(regulation):
+    assert regulation("2008-05-30", "2007-11-29", name="1127/2007", takes_effect="öðlast gildi þegar 6 mánuðir eru liðnir frá birtingu hennar") == "2008-05-30"
+
+
+def test_load_catalog_adds_the_days_of_publication(tmp_path, monkeypatch):
+    import scripts.import_reglugerdir as imp
+    monkeypatch.setattr(imp, "CATALOG", tmp_path)
+    (tmp_path / "newest.jsonl").write_text('{"name": "0634/2005"}\n{"name": "0868/2005"}\n', encoding="utf-8")
+    (tmp_path / "stjt_days.json").write_text(json.dumps({"634/2005": {"publicationDate": "2005-07-11T00:00:00.000Z"}, "1/2004": {"publicationDate": "2004-01-05T00:00:00.000Z"}, "868/2005": None}), encoding="utf-8")
+    rows, _ = imp.load_catalog()
+    assert rows["634/2005"]["_stjt_published"] == "2005-07-11" and "_stjt_published" not in rows["868/2005"] and "1/2004" not in rows

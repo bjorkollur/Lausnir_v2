@@ -14,7 +14,8 @@ Text, best first:
                         (text_status 'original'; in_force NULL when reglugerd.is does
                         not know the regulation at all)
 The volumes also give the printed pages of the others, and the day they were signed
-where reglugerd.is has a made-up date.
+where reglugerd.is has a made-up date. From 2001 a wrong date gives way to the day of
+publication in Stjórnartíðindi.
 A regulation none of them has text for yet is skipped and counted.
 
 Usage:
@@ -44,7 +45,9 @@ from engine.database.connection import init_db
 from engine.database.models import Document, Source
 from engine.processors.reglugerd_parser import (
     case_number,
+    date_stands,
     external_id,
+    gazette_text,
     made_up_date,
     parse_api,
     parse_eplica,
@@ -60,6 +63,12 @@ from engine.processors.stjornartidindi_b import RULES, amends_this
 SHORT_NAME = "reglugerdir"
 ROOT = Path(RAW_DIR) / "reglugerdir"
 CATALOG = ROOT / "catalog"
+
+# Dates of reglugerd.is that are right although the text does not give them in so many words.
+READ_BY_HAND = {
+    "1127/2007",     # takes effect "þegar 6 mánuðir eru liðnir frá birtingu"
+    "998/2006",      # signed in November 2006 "to take effect on 1 January 2006": a slip for 2007
+}
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("import_reglugerdir")
@@ -92,6 +101,9 @@ def load_catalog() -> tuple[dict[str, dict], set[str]]:
     current = {case_number(r["name"]) for r in (_read_json(CATALOG / "current.json") or [])}
     for name in current - rows.keys():
         rows[name] = {"name": name}
+    for name, advert in (_read_json(CATALOG / "stjt_days.json") or {}).items():
+        if advert and name in rows:
+            rows[name]["_stjt_published"] = advert["publicationDate"][:10]
     lag = stjt_lag_rows(rows, _read_jsonl(CATALOG / "stjt.jsonl"))
     rows.update(lag)
     current |= lag.keys()
@@ -217,6 +229,9 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
         signed = when if signed is None or made_up_date(signed, when, parsed["body_text"]) else signed
         if made_up_date(doc_date, signed, parsed["body_text"]):
             doc_date = signed
+    published = _date(((stjt_body or {}).get("advert") or {}).get("publicationDate") or row.get("_stjt_published"))
+    if published and name not in READ_BY_HAND and not date_stands(doc_date, published, parsed["body_text"], gazette_text(stjt_body)):
+        doc_date = published
     pdf_url = parsed["pdf_url"] or (stjt_meta or {}).get("pdf_url") or api_body.get("originalDoc")
     if parsed["origin"] == "eplica":
         url = f"https://www.reglugerd.is/reglugerdir/allar/nr/{e}"

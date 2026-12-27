@@ -292,6 +292,7 @@ Söfnun og innflutningur eru aðskilin. `fetch_reglugerdir.py` skrifar aðeins �
    - API-ið spurt um: nýjar reglugerðir; þær sem nýju reglugerðirnar breyta eða fella brott (`effects`); gildandi reglugerðir með ófærðar breytingar (`pending`); nýlegar (90 dagar) sem API-ið hefur ekki enn texta fyrir; og fjórðung hinna gildandi án API-texta (dreift eftir númeri, svo hver kemur aftur á fjögurra vikna fresti). Samtals ~550 beiðnir, ~50 mín.
    - Svar sem hefur breyst kemur í stað þess eldra, sem er geymt í `api/history/{id}.{dags}.json`.
    - Auglýsingar ársins í Stjórnartíðindum (í janúar líka fyrra árs) og PDF nýrra reglugerða.
+   - Birtingardagur reglugerða sem upptalningin nær ekki til, í `catalog/stjt_days.json`. Hún tekur aðeins tegundina REGLUGERÐ, en hafnarreglugerðir eru sértegund og nokkrar voru birtar sem AUGLÝSING. Spurt er einu sinni um hvert númer.
 2. `import_reglugerdir.py`: allar reglugerðir. Þær sem detta af gildandi listanum fá `in_force = false`.
    - **API-ið er á eftir Stjórnartíðindum.** Það hefur engu bætt við síðan 20.10.2026. Reglugerð sem Stjórnartíðindi birtu eftir nýjustu reglugerðina á skrá API-sins kemur inn með birtum texta og telst gildandi (`stjt_lag_rows`). Þegar API-ið nær henni tekur texti þess við. Tengsl slíkra reglugerða við aðrar reglugerðir (`amends`) koma ekki fyrr en þá, því þau eru lesin úr API-inu.
 3. `link_reglugerdir.py`: tengslin (`amends`, `repeals`, `authorized_by`) byggð upp aftur.

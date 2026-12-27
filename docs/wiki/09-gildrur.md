@@ -267,7 +267,8 @@ Dómstólar (héraðsdómstólar, Landsréttur, Endurupptökudómur) geyma PDF u
 ## Stjórnartíðindi, B-deild — gildrur (26.12.2026)
 
 - **Reikningar og verðlagsskrár standa ekki í yfirlitinu** og lentu í texta reglugerðarinnar á undan (nr. 124/1935 náði yfir 137 síður). `stjornartidindi_b.tidy` sker við undirskriftina.
-- **30. júní er ekki dagsetning.** reglugerd.is setur 30. júní eða fyrstu daga júlí þar sem dagsetning er óþekkt (um 1.350 reglugerðir til 2000), og sums staðar daginn sem færslunni var breytt (2010, 2012) eða árið 0008. Leiðrétt aðeins þar sem bindið hefur verið lesið (`made_up_date`). Sams konar dagar eru á árunum 2000–2009; þau eru ólagfærð.
+- **30. júní er ekki dagsetning.** reglugerd.is setur 30. júní eða fyrstu daga júlí þar sem dagsetning er óþekkt (um 1.350 reglugerðir til 2000), og sums staðar daginn sem færslunni var breytt (2010, 2012) eða árið 0008. Leiðrétt aðeins þar sem bindið hefur verið lesið (`made_up_date`).
+- **Dagsetning reglugerd.is er oft dagurinn sem færslunni var breytt.** 2.349 reglugerðir frá 2001 og síðar báru slíkan dag, t.d. 279 þeirra 26.2.2010 og 106 þeirra 7.4.2015. Leiðrétt 27.12.2026 (`date_stands`): dagurinn stendur ef hann er birtingardagur í Stjórnartíðindum, dagurinn eftir, eða reglugerðin nefnir hann sjálf (líka í upphaflega textanum, þótt gildistöku hafi verið breytt síðar). Annars gildir birtingardagurinn. Tvær undantekningar eru í `READ_BY_HAND` í `import_reglugerdir.py`.
 - **Númer getur lent einu of hátt** þegar númerið við fyrirsögnina les ekki og næsta síða byrjar á skjali sem vantar í yfirlitið. Lagað í `scripts/bdeild_corrections.json`; lesarinn sjálfur er óbreyttur, svo ný bindi þarf að bera við síðurnar.
 - **Reglugerð getur falist í skjalinu á undan** þegar lína hennar í yfirlitinu les ekki. Leitað var að fyrirsögnunum REGLUGERÐ og REGLUR inni í öðrum skjölum.
 - **Bindið 1982, 2. hluti, vantar** (um 100 reglugerðir, þar á meðal 486/1982 og 578/1982).

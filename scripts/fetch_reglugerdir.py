@@ -14,6 +14,7 @@ Layout under {RAW_DIR}/reglugerdir/:
   catalog/newest.jsonl         every regulation (api.reglugerd.is /regulations/newest)
   catalog/current.json         regulations in force (/regulations/all/current/minimal)
   catalog/stjt.jsonl           every B-deild REGLUGERÐ advert since 2001 (Stjórnartíðindi)
+  catalog/stjt_days.json       the day of publication of regulations that listing lacks (sync)
   api/{0540-2020}.json         /regulation/{nr}/current: consolidated text or a redirectUrl
   stjt/{0540-2020}.json        /adverts/{uuid}: the text as published
   eplica/{0540-2020}.html      old reglugerd.is page (only where neither API has text)
@@ -290,6 +291,24 @@ def fetch_stjt_adverts(host: Host, limit: int | None) -> None:
             write_atomic(path, resp.content)
         if i % 250 == 0:
             log.info(f"stjt: {i}/{len(todo)}")
+
+
+def fetch_stjt_days(host: Host, names: list[str]) -> None:
+    """The day of publication of what the listing lacks: it covers the type REGLUGERÐ only, while harbour regulations
+    are a type of their own and a few others were published as AUGLÝSING. Asked once for each number, which no two
+    adverts of section B share; null where Stjórnartíðindi do not know it."""
+    out = CATALOG / "stjt_days.json"
+    days = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+    todo = [n for n in names if n not in days and int(n.split("/")[1]) >= 2001 and not (ROOT / "stjt" / f"{ext_id(n)}.json").exists()]
+    log.info(f"stjt: {len(todo)} days of publication to look up")
+    for name in todo:
+        resp = host.get(f"{STJT_API}/adverts-lean?department=b-deild&year={name.split('/')[1]}&search={name}&pageSize=50&page=1")
+        if resp is None or resp.status_code != 200:
+            log_error("stjt", name, str(resp and resp.status_code))
+            continue
+        found = [a for a in resp.json()["adverts"] if (a.get("publicationNumber") or {}).get("full") == name]
+        days[name] = {k: found[0].get(k) for k in ("id", "title", "publicationDate")} if found else None
+    write_atomic(out, json.dumps(days, ensure_ascii=False, indent=1).encode())
 
 
 # ── www.reglugerd.is (old Eplica site) ─────────────────────────────────────────
@@ -601,6 +620,7 @@ def step_sync(limit: int | None) -> None:
                 f.write(json.dumps({**item, "_year": year}, ensure_ascii=False) + "\n")
             log.info(f"sync: stjt {year}: {len(items)} new adverts")
     fetch_stjt_adverts(stjt, None)
+    fetch_stjt_days(stjt, sorted(_catalog_rows()[0], key=sort_key))
 
     # 5. Official PDFs of anything new.
     step_pdf(None)

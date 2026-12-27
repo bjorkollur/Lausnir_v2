@@ -98,6 +98,25 @@ def made_up_date(recorded: date | None, signed: date | None, body_text: str) -> 
     return days > 366 or (recorded.month, recorded.day) == (6, 30) or not 0 <= days <= 31
 
 
+def date_stands(recorded: date | None, published: date, *texts: str) -> bool:
+    """From 2001 Stjórnartíðindi say what day a regulation was published. reglugerd.is dates most of them that day or
+    the day after, but gives thousands the day somebody changed the record (26 February 2010, on 259 of them). Its date
+    stands when it is one of those two, or when the regulation itself names it."""
+    if recorded is None:
+        return False
+    if (recorded - published).days in (0, 1):
+        return True
+    no_year = r"|(?!\s*\d{4})" if 0 < (recorded - published).days < 366 else ""       # "1. ágúst nk."
+    named = re.compile(rf"(?<!\d){recorded.day}\.\s*{_MONTHS[recorded.month - 1]}\b(?:\s+{recorded.year}\b{no_year})", re.IGNORECASE)
+    return any(named.search(text) for text in texts)
+
+
+def gazette_text(body: dict | None) -> str:
+    """The words of an advert from api.stjornartidindi.is, without the markup."""
+    html = (((body or {}).get("advert") or {}).get("document") or {}).get("html") or ""
+    return _WS.sub(" ", html_lib.unescape(re.sub(r"<[^>]+>", " ", html)).replace("\xad", ""))
+
+
 def clean_title(title: str) -> str:
     """'REGLUGERÐ um úðabrúsa.' → 'Reglugerð um úðabrúsa.' (Stjórnartíðindi set the
     type word in capitals)."""
