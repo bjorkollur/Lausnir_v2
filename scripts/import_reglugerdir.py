@@ -10,6 +10,11 @@ Text, best first:
   2. Stjórnartíðindi    as published (text_status 'original' if amendments are known)
   3. www.reglugerd.is   as published, the old site (same rule)
   4. the official PDF   as published, for what none of the sites has text for
+  5. the scanned volumes of Stjórnartíðindi to 2000, read by scripts/read_bdeild.py
+                        (text_status 'original'; in_force NULL when reglugerd.is does
+                        not know the regulation at all)
+The volumes also give the printed pages of the others, and the day they were signed
+where reglugerd.is has a made-up date.
 A regulation none of them has text for yet is skipped and counted.
 
 Usage:
@@ -31,7 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from sqlalchemy import select
+from sqlalchemy import null as sa_null, select
 
 import engine.database.connection as _db
 from engine.config.sources import RAW_DIR, SOURCE_REGISTRY
@@ -40,14 +45,17 @@ from engine.database.models import Document, Source
 from engine.processors.reglugerd_parser import (
     case_number,
     external_id,
+    made_up_date,
     parse_api,
     parse_eplica,
     parse_pdf,
+    parse_printed,
     parse_stjt,
     sort_key,
     verdict_type,
     _date,
 )
+from engine.processors.stjornartidindi_b import RULES, amends_this
 
 SHORT_NAME = "reglugerdir"
 ROOT = Path(RAW_DIR) / "reglugerdir"
@@ -115,9 +123,22 @@ def stjt_lag_rows(rows: dict[str, dict], adverts: list[dict]) -> dict[str, dict]
     return out
 
 
-def amendment_index() -> dict[str, set[str]]:
+def printed_records() -> list[dict]:
+    """What scripts/read_bdeild.py read out of the scanned volumes."""
+    return [r for path in sorted((ROOT / "bdeild").glob("*.json")) if (r := _read_json(path))]
+
+
+def printed_rows(rows: dict[str, dict]) -> dict[str, dict]:
+    """The regulations only the scanned volumes have: reglugerd.is does not name them."""
+    return {r["number"]: {"name": r["number"], "title": r["title"], "_print_only": True} for r in printed_records() if r["number"] not in rows}
+
+
+def amendment_index(titles: dict[str, str | None] | None = None) -> dict[str, set[str]]:
     """{'260/2012': {'307/2016', '383/2018'}}: who amends whom, from every API body's
-    `history` and `effects` and the old site's 'Breytingareglugerðir' box."""
+    `history` and `effects`, the old site's 'Breytingareglugerðir' box, and the names of
+    amending regulations in the scanned volumes. A number there can be misread, so it counts
+    only when the regulation with that number is about the same thing; `titles` are the
+    names reglugerd.is has."""
     index: dict[str, set[str]] = collections.defaultdict(set)
     for path in (ROOT / "api").glob("*.json") if (ROOT / "api").exists() else []:
         body = _read_json(path) or {}
@@ -142,6 +163,11 @@ def amendment_index() -> dict[str, set[str]]:
             index[name].add(a)
         for base in parsed["eplica_meta"].get("base", []):
             index[base].add(name)
+    printed = printed_records()
+    names = {r["number"]: r["title"] for r in printed} | {n: t for n, t in (titles or {}).items() if t}
+    for r in printed:
+        if r["amends"] and r["amends"] != r["number"] and amends_this(r["title"], names.get(r["amends"])):
+            index[r["amends"]].add(r["number"])
     return index
 
 
@@ -153,9 +179,10 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
     eplica_meta = _read_json(ROOT / "eplica" / f"{e}.meta.json")
     eplica_html = ROOT / "eplica" / f"{e}.html"
     pdf_path = ROOT / f"{e}.pdf"
+    printed = _read_json(ROOT / "bdeild" / f"{e}.json")
 
     if not isinstance(api_body, dict):
-        if not row.get("_stjt_only"):
+        if not (row.get("_stjt_only") or row.get("_print_only")):
             # Not fetched from api.reglugerd.is yet: it may hold consolidated text, and
             # only it says whether the published text is current, so wait for it.
             return None
@@ -167,12 +194,15 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
         parsed = parse_eplica(eplica_html.read_text(encoding="utf-8", errors="replace"))
     if parsed is None and pdf_path.exists():
         parsed = parse_pdf(pdf_path, name.split("/")[0])
+    if parsed is None and isinstance(printed, dict):
+        parsed = parse_printed(printed)
     if parsed is None or not parsed["body_text"].strip():
         return None
 
     stjt_meta = parse_stjt(stjt_body) if isinstance(stjt_body, dict) else None
     reg_type = parsed["reg_type"] or row.get("type")
-    title = parsed["title"] or row.get("title") or ""
+    from_print = parsed["origin"] == "bdeild"
+    title = (row.get("title") if from_print else None) or parsed["title"] or row.get("title") or ""      # reglugerd.is has no misread letters
     text_status, pending = parsed["text_status"], parsed["pending_amendments"]
     if text_status is None:   # published text, not consolidated
         text_status = "original" if amended_by else "unamended"
@@ -181,11 +211,19 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
         or parsed["published_date"] or _date(row.get("publishedDate"))
         or (stjt_meta or {}).get("published_date") or parsed["signature_date"]
     )
+    signed = parsed["signature_date"]
+    if printed:
+        when = _date(printed["date"])
+        signed = when if signed is None or made_up_date(signed, when, parsed["body_text"]) else signed
+        if made_up_date(doc_date, signed, parsed["body_text"]):
+            doc_date = signed
     pdf_url = parsed["pdf_url"] or (stjt_meta or {}).get("pdf_url") or api_body.get("originalDoc")
     if parsed["origin"] == "eplica":
         url = f"https://www.reglugerd.is/reglugerdir/allar/nr/{e}"
     elif parsed["origin"] == "pdf" and pdf_url:
         url = pdf_url     # island.is only redirects to an old-site page with no text
+    elif from_print:
+        url = None        # no page anywhere holds the text
     else:
         url = f"https://island.is/reglugerdir/nr/{e}"
     ministry = parsed["ministry"] or (row.get("ministry") or {}).get("name") or (stjt_meta or {}).get("ministry")
@@ -199,26 +237,33 @@ def assemble(name: str, row: dict, in_force: bool, amended_by: set[str]) -> dict
         "law_chapters": parsed["law_chapters"],
         "effective_date": str(parsed["effective_date"] or row.get("effectiveDate") or "") or None,
         "published_date": str(parsed["published_date"] or row.get("publishedDate") or "") or None,
-        "signature_date": str(parsed["signature_date"] or "") or None,
+        "signature_date": str(signed or "") or None,
         "pdf_url": pdf_url,
         "amended_by": sorted(amended_by, key=sort_key),
     }
+    if printed:
+        raw["scan"] = printed["scan"]             # the printed pages, for the reader (engine/processors/stored_pdf.py)
+        raw["printed"] = {k: printed.get(k) for k in ("title", "date", "index", "preamble", "problems", "as_read") if printed.get(k)}
     return {
         "external_id": e,
         "case_number": name,
         "url": url,
         "raw_api_data": raw,
         "court": "Rg.",
-        "verdict_type": verdict_type(reg_type, title),
+        "verdict_type": RULES if from_print and printed["kind"] == RULES else verdict_type(reg_type, title),
         "document_date": doc_date,
         "summary": title,
         "keywords": parsed["law_chapters"] or None,
         "body_text": parsed["body_text"],
         "provisions": parsed["provisions"],
-        "in_force": in_force if parsed["repealed"] is not True else False,
+        "in_force": None if row.get("_print_only") else in_force if parsed["repealed"] is not True else False,
         "text_status": text_status,
         "pending_amendments": pending or None,
         "instance_tier": 0,
+        "page_start": printed["page_start"] if from_print else None,
+        "page_end": printed["page_end"] if from_print else None,
+        "page_offsets": (printed["page_offsets"] or None) if from_print else None,
+        "validation_errors": [{"field": "text", "message": p} for p in printed["problems"]] or None if from_print else None,
     }
 
 
@@ -236,7 +281,7 @@ async def ensure_source(session) -> str:
 
 _FIELDS = ("url", "raw_api_data", "case_number", "court", "verdict_type", "document_date", "summary",
            "keywords", "body_text", "provisions", "in_force", "text_status", "pending_amendments",
-           "instance_tier")
+           "instance_tier", "page_start", "page_end", "page_offsets", "validation_errors")
 
 
 async def upsert(session, source_id: str, data: dict) -> str:
@@ -245,11 +290,14 @@ async def upsert(session, source_id: str, data: dict) -> str:
     )).scalar_one_or_none()
     if existing is None:
         session.add(Document(source_id=source_id, external_id=data["external_id"],
-                             **{k: data[k] for k in _FIELDS}))
+                             **{k: sa_null() if data[k] is None and k in ("page_offsets", "validation_errors") else data[k] for k in _FIELDS}))
         return "inserted"
     changed = any(getattr(existing, k) != data[k] for k in _FIELDS if k != "raw_api_data")
+    if existing.page_offsets != data["page_offsets"]:
+        existing.passage_hash = None      # passages carry page numbers; their staleness check only sees the text
     for k in _FIELDS:
-        setattr(existing, k, data[k])
+        if getattr(existing, k) != data[k]:
+            setattr(existing, k, sa_null() if data[k] is None and k in ("page_offsets", "validation_errors") else data[k])
     if changed:
         existing.fts_is = None   # backfill_fts_is re-indexes; passages follow passage_hash
     return "updated" if changed else "unchanged"
@@ -257,7 +305,8 @@ async def upsert(session, source_id: str, data: dict) -> str:
 
 async def main(dry_run: bool, only: list[str] | None) -> None:
     rows, current = load_catalog()
-    index = amendment_index()
+    index = amendment_index({n: r.get("title") for n, r in rows.items()})
+    rows |= printed_rows(rows)
     names = [case_number(n) for n in only] if only else sorted(rows, key=sort_key)
     log.info(f"Catalog: {len(rows)} regulations, {len(current)} in force; importing {len(names)}")
 
@@ -276,7 +325,7 @@ async def main(dry_run: bool, only: list[str] | None) -> None:
             continue
         stats[f"origin {data['raw_api_data']['origin']}"] += 1
         stats[f"status {data['text_status']}"] += 1
-        stats[f"{'in force' if data['in_force'] else 'repealed'}"] += 1
+        stats["in force" if data["in_force"] else "repealed" if data["in_force"] is False else "not known whether in force"] += 1
         assembled.append(data)
     for k, v in sorted(stats.items()):
         log.info(f"  {k:24} {v}")

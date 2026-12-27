@@ -150,6 +150,8 @@ SCOPE_TREE: list[dict] = [
              "sources": ["reglugerdir"], "verdict_types": ["Reglugerð"]},
             {"key": "reglugerdir_breyting", "label": "Breytingarreglugerðir",
              "sources": ["reglugerdir"], "verdict_types": ["Breytingarreglugerð"]},
+            {"key": "reglugerdir_reglur", "label": "Reglur",
+             "sources": ["reglugerdir"], "verdict_types": ["Reglur"]},
         ],
     },
     {

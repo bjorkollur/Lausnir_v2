@@ -1199,6 +1199,8 @@ del _kafli_num, _kafli_label, _sn
 # ── Reglugerðasafn ────────────────────────────────────────────────────────────
 # One source for every regulation, in force or repealed (documents.in_force). The text
 # is consolidated where api.reglugerd.is has it; documents.text_status says how far.
+# What no website has comes from the scanned volumes of Stjórnartíðindi, section B, 1930–2000
+# (scripts/read_bdeild.py): 'original', and in_force NULL where reglugerd.is does not know it.
 # See docs/reglugerdir-aaetlun.md.
 SOURCE_REGISTRY["reglugerdir"] = SourceConfig(
     short_name="reglugerdir",
@@ -1208,7 +1210,7 @@ SOURCE_REGISTRY["reglugerdir"] = SourceConfig(
     has_lower_court=False,
     parse_parties="none",
     verdict_type_default="Reglugerð",
-    verdict_types_allowed=["Reglugerð", "Breytingarreglugerð"],
+    verdict_types_allowed=["Reglugerð", "Breytingarreglugerð", "Reglur"],
     case_number_prefix="",
     pdf_crop=None,
 )

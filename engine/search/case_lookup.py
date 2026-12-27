@@ -51,7 +51,7 @@ _NAMES: list[tuple[str, str]] = [
     (r"umboðsma(?:ður|nn\w*)(?:\s+Alþingis)?|SUA", "UA"),
     (r"Stj(?:órnar|\.\s?)tíð(?:indi|inda|indum)?\.?\s*A(?:[- ]?deild)?", ORIGINALS),
     (r"l(?:ög|aga|ögum|ögin)", STATUTES),
-    (r"reglugerð\w*", REGULATIONS),
+    (r"reglugerð\w*|regl(?:ur|um|na)", REGULATIONS),
     *((re.escape(a[:-1]) + r"\.?", a) for a in ("PFS.", "Samkr.", "Áfr. hásk.", "Ú.Sr.")),
 ]
 

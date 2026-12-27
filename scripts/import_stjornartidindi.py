@@ -26,7 +26,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
@@ -42,7 +42,7 @@ from engine.processors import stjornartidindi as st
 from engine.processors.renderer import unique_verdict_filename, verdict_filename, write_markdown
 from engine.processors.validator import validate
 from read_domasafn import data_dir
-from read_stjornartidindi import page_words
+from read_stjornartidindi import layer_words, page_words, words_file
 
 log = logging.getLogger(__name__)
 
@@ -67,25 +67,32 @@ def years_of(said: str) -> set[int]:
     return years
 
 
-def volumes() -> dict[int, list[Path]]:
+def volumes(folder: str = FOLDER) -> dict[int, list[Path]]:
     """The scanned volumes of each year up to 2000; later years come from the gazette's own website."""
     out: dict[int, list[Path]] = {}
-    for path in sorted((data_dir() / "Urlausnir" / FOLDER).glob("*.pdf")):
+    for path in sorted((data_dir() / "Urlausnir" / folder).glob("*.pdf")):
         m = re.search(r"\b(1[89]\d\d|2000)\b", path.stem)
         if m:
             out.setdefault(int(m[1]), []).append(path)
     return out
 
 
-def without_false(entries: dict[int, st.Entry], year: int) -> dict[int, st.Entry]:
-    return {nr: e for nr, e in entries.items() if not CORRECTIONS.get(f"{nr}/{year}", {}).get("no_such_act")}
+def without_false(entries: dict[int, st.Entry], year: int, corrections: dict[str, dict] | None = None) -> dict[int, st.Entry]:
+    known = CORRECTIONS if corrections is None else corrections
+    return {nr: e for nr, e in entries.items() if not known.get(f"{nr}/{year}", {}).get("no_such_act")}
 
 
-def read_year(year: int, paths: list[Path]) -> tuple[list[tuple[st.Act, st.Reading]], dict[int, tuple[str, int]]]:
-    """Every act of a year, and for each printed page the file and the place in it."""
+def read_year(year: int, paths: list[Path], corrections: dict[str, dict] | None = None, *,
+              both_tables: bool = False, tidy: Callable[[list[st.Act], dict[int, st.Sheet]], object] | None = None) -> tuple[list[tuple[st.Act, st.Reading]], dict[int, tuple[str, int]]]:
+    """Every act of a year, and for each printed page the file and the place in it. Section B (read_bdeild.py) has
+    corrections of its own, and where Tesseract has read the volume again it takes the table of contents from both
+    readings; section A was corrected by hand against Tesseract's reading alone. `tidy` moves lines between the
+    documents before they are read."""
+    known = CORRECTIONS if corrections is None else corrections
     pages: dict[int, st.Sheet] = {}
     where: dict[int, tuple[str, int]] = {}
     entries: dict[int, st.Entry] = {}
+    tables: list[tuple[Path, list[list[tuple]], int]] = []
     for path in paths:
         words = page_words(path)
         sheets = [st.lay_out(w) for w in words]
@@ -93,11 +100,18 @@ def read_year(year: int, paths: list[Path]) -> tuple[list[tuple[st.Act, st.Readi
         for i, n in enumerate(numbers):
             if n and n not in pages:
                 pages[n], where[n] = sheets[i], (path.name, i)
-        first = next((i for i, n in enumerate(numbers) if n), 0)
-        for e in st.read_index(words[2:min(first, 60)]):
+        tables.append((path, words, min(next((i for i, n in enumerate(numbers) if n), 0), 60)))
+    top = max(pages, default=0)                 # of all the parts: the table in the first covers the others
+    for path, words, first in tables:
+        table = st.read_index(words[2:first])
+        if both_tables and words_file(path).exists():
+            table = st.agree(st.within(table, top), st.within(st.read_index(layer_words(path, range(2, first))), top))
+        for e in table:
             entries.setdefault(e.nr, e)
-    by_hand = {int(name.split("/")[0]): tuple(c["at"]) for name, c in CORRECTIONS.items() if name.endswith(f"/{year}") and "at" in c}
-    acts = st.cut(pages, sorted(without_false(entries, year).values(), key=lambda e: e.nr), fill=True, by_hand=by_hand)
+    by_hand = {int(name.split("/")[0]): tuple(c["at"]) for name, c in known.items() if name.endswith(f"/{year}") and "at" in c}
+    acts = st.cut(pages, sorted(without_false(entries, year, known).values(), key=lambda e: e.nr), fill=True, by_hand=by_hand)
+    if tidy:
+        tidy(acts, pages)
     return [(a, st.read_act(a, year)) for a in sorted(acts, key=lambda a: a.entry.nr)], where
 
 
@@ -105,7 +119,7 @@ def _read(job: tuple[int, list[Path]]) -> tuple[list, dict]:
     return read_year(*job)
 
 
-def scan_of(act: st.Act, where: dict[int, tuple[str, int]]) -> list[dict]:
+def scan_of(act: st.Act, where: dict[int, tuple[str, int]], folder: str = FOLDER) -> list[dict]:
     """The act's pages in the scanned volume, for the reader (engine/processors/stored_pdf.py)."""
     out: list[dict] = []
     for page in sorted({line.page for line in act.lines}):
@@ -113,7 +127,7 @@ def scan_of(act: st.Act, where: dict[int, tuple[str, int]]) -> list[dict]:
         if out and out[-1]["file"].endswith("/" + name) and out[-1]["last"] == i - 1:
             out[-1]["last"] = i
         else:
-            out.append({"file": f"{FOLDER}/{name}", "first": i, "last": i})
+            out.append({"file": f"{folder}/{name}", "first": i, "last": i})
     return out
 
 

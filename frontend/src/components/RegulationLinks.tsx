@@ -94,12 +94,15 @@ function LawRegulationItem({ r }: { r: LawRegulation }) {
   );
 }
 
-/** On an act's page: the regulations made under it, in force first, repealed ones
- *  folded away. */
+/** On an act's page: the regulations made under it, those in force first. Repealed ones are folded
+ *  away, and so are old ones from the printed volumes that nothing says the standing of. */
 export function LawRegulations({ regulations }: { regulations: LawRegulation[] }) {
   if (regulations.length === 0) return null;
-  const inForce = regulations.filter((r) => r.in_force !== false);
-  const repealed = regulations.filter((r) => r.in_force === false);
+  const inForce = regulations.filter((r) => r.in_force === true);
+  const folded = [
+    { label: "Brottfallnar", items: regulations.filter((r) => r.in_force === false) },
+    { label: "Óvíst hvort eru í gildi", items: regulations.filter((r) => r.in_force == null) },
+  ].filter((g) => g.items.length > 0);
   return (
     <section className="mt-10 border-t border-border pt-6">
       <h2 className="mb-3 font-serif text-body font-medium text-ink">Reglugerðir settar með stoð í lögunum</h2>
@@ -108,14 +111,14 @@ export function LawRegulations({ regulations }: { regulations: LawRegulation[] }
           {inForce.map((r) => <LawRegulationItem key={r.document_id} r={r} />)}
         </ul>
       )}
-      {repealed.length > 0 && (
-        <details className="mt-4">
-          <summary className="cursor-pointer text-meta text-ink-faint">Brottfallnar ({repealed.length})</summary>
+      {folded.map((g) => (
+        <details key={g.label} className="mt-4">
+          <summary className="cursor-pointer text-meta text-ink-faint">{g.label} ({g.items.length})</summary>
           <ul className="mt-2 space-y-1.5">
-            {repealed.map((r) => <LawRegulationItem key={r.document_id} r={r} />)}
+            {g.items.map((r) => <LawRegulationItem key={r.document_id} r={r} />)}
           </ul>
         </details>
-      )}
+      ))}
     </section>
   );
 }

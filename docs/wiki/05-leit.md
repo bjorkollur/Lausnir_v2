@@ -54,7 +54,7 @@ Lög úr A-deild Stjórnartíðinda (`stjornartidindi_a`) eru sýnd án breyting
 2. með `include_repealed=true`,
 3. þegar leitað er að númerinu: „50/1987“, „lög nr. 50/1987“, „Stjtíð. A 50/1987“.
 
-Reglugerðir með `text_status = 'original'` og `in_force = true` eru gildandi réttur og sjást áfram. Hliðarstikan telur frumtextana viljandi með, svo að notandinn sjái hvað bætist við með því að velja heimildina.
+Reglugerðir með `text_status = 'original'` og `in_force = true` eru gildandi réttur og sjást áfram. Reglugerðir úr prentuðu bindunum sem reglugerd.is þekkir ekki hafa `in_force` NULL og eru faldar eins og A-deildin, líka þegar reglugerðasafnið er valið, nema beðið sé um brottfallnar eða leitað eftir númeri. Hliðarstikan telur frumtextana viljandi með, svo að notandinn sjái hvað bætist við með því að velja heimildina.
 
 Leitin sjálf keyrir í tveimur þrepum í `passage_search.search_by_passages` — sjá „Efnisgreinaleit" hér að neðan.
 

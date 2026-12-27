@@ -84,14 +84,17 @@ async def test_a_law_in_force_comes_before_the_same_law_as_printed():
 
 
 async def test_regulations_in_force_with_their_first_text_are_still_shown():
+    """Those from the printed volumes that nothing says the standing of (in_force NULL) wait until they are asked for."""
     async def run(conn):
         found = await search_documents(conn, q="", scope=["reglugerdir"], page_size=1)
-        n = (await conn.execute(text("SELECT count(*) FROM documents d JOIN sources s ON s.id = d.source_id "
-                                     "WHERE s.short_name = 'reglugerdir' AND d.in_force IS NOT FALSE"))).scalar()
-        return found.total, n
+        everything = await search_documents(conn, q="", scope=["reglugerdir"], page_size=1, include_repealed=True)
+        n = (await conn.execute(text("SELECT count(*) FILTER (WHERE d.in_force), count(*) FILTER (WHERE d.in_force AND d.text_status = 'original'), count(*) "
+                                     "FROM documents d JOIN sources s ON s.id = d.source_id WHERE s.short_name = 'reglugerdir'"))).one()
+        return found.total, everything.total, n
 
-    shown, stored = await _with_conn(run)
-    assert shown == stored
+    shown, with_older, (in_force, first_text, stored) = await _with_conn(run)
+    assert first_text > 0
+    assert (shown, with_older) == (in_force, stored)
 
 
 async def test_the_sidebar_says_how_many_acts_choosing_the_source_would_show():

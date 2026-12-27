@@ -140,7 +140,7 @@ Fyrst eru hrágögnin sótt og vistuð á disk. Síðan er þáttað og flutt in
 
 1. **Skammstöfun:** `Rg.`
 2. **Brottfallin lög og reglugerðir eru geymd** með `in_force = false`, bæði í reglugerðasafni og lagasafni.
-3. **Önnur stjórnvaldsfyrirmæli í B-deild** (gjaldskrár, samþykktir o.fl.) eru ekki hluti af þessu að sinni. Leiðbeiningar um aðgang eru í [stjornartidindi-adgangur.md](stjornartidindi-adgangur.md).
+3. **Önnur stjórnvaldsfyrirmæli í B-deild** (gjaldskrár, samþykktir o.fl.) eru ekki hluti af þessu að sinni. Reglugerðir og reglur 1930–2000 úr prentuðu bindunum bætast við frá 26.12.2026, sjá `docs/superpowers/specs/2026-12-26-bdeild-reglugerdir-design.md`. Leiðbeiningar um aðgang eru í [stjornartidindi-adgangur.md](stjornartidindi-adgangur.md).
 4. **Leyfi:** beðið eftir svari við beiðni um aðgang að api.reglugerd.is.
 
 ## Áfangi 5: útfærsla (26.11.2026)
