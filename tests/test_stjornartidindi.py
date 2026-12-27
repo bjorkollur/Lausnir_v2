@@ -1061,6 +1061,15 @@ def test_a_sentence_that_names_the_gazette_is_text():
     assert "A-deild" in st.lay_out(body + line).lines[-1][4]
 
 
+def test_a_place_given_by_hand_is_taken_from_the_act_that_was_put_there():
+    """Nr. 360/1997 is a statement of accounts; the table of contents gave it the name, and so the place, of nr. 361."""
+    pages = {76: _sheet([(91, 230, "LÖG"), (110, 100, "um lyf."), (144, 90, ROYAL), (446, 125, "Gjört á Sorgenfríhöll, 11. júní 1938.")]),
+             77: _sheet([(84, 230, "LÖG"), (110, 100, "um raforku."), (144, 90, ROYAL), (446, 125, "Gjört á Sorgenfríhöll, 11. júní 1938.")])}
+    entries = [entry(88, "Lög um lyf", 76), entry(89, "Lög um raforku", 77)]
+    acts = {a.entry.nr: a for a in st.cut(pages, entries, by_hand={90: (77, 80)})}
+    assert acts[88].lines and acts[90].lines[0].text == "LÖG" and not acts[89].lines
+
+
 def test_an_act_the_index_has_lost_can_be_placed_by_hand():
     """50/1938 is neither in the index as read nor numbered in the margin: it was the end of 49/1938."""
     pages = {76: _sheet([(91, 230, "LÖG"), (110, 100, "um sérleyfi til vinnslu."), (144, 90, ROYAL), (446, 125, "Gjört á Sorgenfríhöll, 11. júní 1938.")]),
@@ -1152,3 +1161,63 @@ def test_a_chapter_with_two_headings():
 def test_the_head_of_a_table_is_not_the_name_of_an_article():
     r = _read("LÖG", "um próf.", "1. gr.", "Árin", "Próf skulu haldin á hverju vori.", year=1937)
     assert r.body == "1. gr. 1. mgr.\nÁrin\nPróf skulu haldin á hverju vori."
+
+
+# ── two readings of one table of contents ────────────────────────────────────
+
+def _e(nr, day, month, title, first=None, last=None):
+    return st.Entry(nr, day, month, title, first, last or first)
+
+
+def _by_number(entries):
+    return {e.nr: (e.title, e.first) for e in entries}
+
+
+def test_what_one_reading_of_the_table_lost_the_other_has():
+    a = [_e(37, 16, 4, "Reglugerð um vélgæzlupróf á íslenzkum mótorskipum", 116), _e(39, 16, 4, "Reglugerð um sölu áfengis til iðnaðar o. fl", 129)]
+    b = [_e(38, 16, 4, "Reglugerð um sölu áfe ngis til lækninga", 120), _e(39, 16, 4, "Reglugerd um sålu åfengis til idnadar o. fl", 129)]
+    assert _by_number(st.agree(a, b)) == {37: ("Reglugerð um vélgæzlupróf á íslenzkum mótorskipum", 116), 38: ("Reglugerð um sölu áfe ngis til lækninga", 120),
+                                          39: ("Reglugerð um sölu áfengis til iðnaðar o. fl", 129)}
+
+
+def test_an_act_under_two_numbers_gets_the_one_no_other_act_claims():
+    a = [_e(1, 12, 7, "Auglýsing um breyting á gjaldskrá frá 21. nóv. 1931", 210), _e(34, 11, 4, "Auglýsing um og sölu á innflutning trjáplöntum", 115),
+         _e(81, 24, 7, "Samþykkt fyrir Veiði- og fiskræktarfélagið Víðidalsá", 212)]
+    b = [_e(1, 11, 1, "Samþykkt um forkaupsrétt Siglufjarðarkaupstaðar", 2), _e(34, 10, 4, "Hafnarreglugerð fyrir Hnífsdalsverzlunarstað", 112),
+         _e(35, 11, 4, "Auglýsing um innflutning og sölu á trjáplöntum", 115), _e(81, 12, 7, "Auglýsing um breyting á gjaldskrá frá 21. nóv. 1931", 210),
+         _e(84, 24, 7, "Samþykkt fyrir Veiði- og fiskræktarfélagið Víðidalsá", 212)]
+    got = _by_number(st.agree(a, b))
+    assert {n: t.split()[0] + " " + str(p) for n, (t, p) in got.items()} == {1: "Samþykkt 2", 34: "Hafnarreglugerð 112", 35: "Auglýsing 115", 81: "Auglýsing 210", 84: "Samþykkt 212"}
+
+
+def test_the_page_that_fits_between_its_neighbours_is_taken():
+    a = [_e(3, 15, 1, "Reglugerð um kosningu af hálfu útvarpsnotenda", 12, 19), _e(5, 30, 1, "Reglugerð um framkvæmd tollgæzlu", 2226), _e(9, 22, 1, "Reglugerð um innlenda tollvörugerð", 42, 44)]
+    b = [_e(3, 15, 1, "Reglugerð um kosningu af hálfu útvarpsnotenda", 12, 19), _e(5, 30, 1, "Reglugerd um framkvæmd tollgæzlu", 22, 96), _e(9, 22, 1, "Reglugerð um innlenda tollvörugerð", 42, 44)]
+    assert _by_number(st.agree(a, b))[5] == ("Reglugerð um framkvæmd tollgæzlu", 22)
+    assert _by_number(st.agree(b, a))[5][1] == 22
+
+
+def test_a_page_only_one_reading_has_is_taken():
+    """Nr. 427/1984: one reading left the page numbers in the name. A page misread further up does not count against it."""
+    a = [_e(420, 1, 9, "Auglýsing um umferð", 1670), _e(427, 28, 12, "Reglur um orlof kennara 682—684", None), _e(432, 5, 11, "Reglugerð um skuldbreytingu", 693)]
+    b = [_e(420, 1, 9, "Auglýsing um umferð", 1670), _e(427, 28, 12, "Reglur um orlof kennara", 682), _e(432, 5, 11, "Reglugerð um skuldbreytingu", 693)]
+    assert _by_number(st.agree(a, b))[427] == _by_number(st.agree(b, a))[427] == ("Reglur um orlof kennara", 682)
+
+
+def test_two_acts_of_one_day_with_like_names_stay_two():
+    a = [_e(93, 10, 9, "Samþykkt fyrir Vatnsveitufélag Selfoss", 249), _e(94, 10, 9, "Gjaldskrá um vatnsskatt í Vatnsveitufélagi Selfoss", 254)]
+    b = [_e(93, 10, 9, "Samþykkt fyrir Vatnsveitufélag Selfoss", 249), _e(95, 10, 9, "Reglugerð fyrir vatnsveitu Ólafsfjarðarkauptúns", 255), _e(96, 10, 9, "Gjaldskrá vatnsveitu Ólafsfjarðarkauptúns", 257)]
+    assert sorted(_by_number(st.agree(a, b))) == [93, 94, 95, 96]
+
+
+def test_one_reading_alone_is_left_as_it_is():
+    a = [_e(1, 11, 1, "Reglugerð um eitt", 1), _e(2, 12, 1, "Reglugerð um tvennt", 2)]
+    assert st.agree(a, []) == a and st.agree(a, a) == a
+
+
+def test_page_numbers_the_volume_does_not_have_are_two_run_together():
+    read = [_e(7, 11, 1, "Reglugerð um gjaldeyrisverzlun", 3032), _e(121, 7, 12, "Hafnarreglugerð", 312322), _e(9, 22, 1, "Reglugerð um tollvörugerð", 4944), _e(96, 10, 9, "Gjaldskrá", 257, 9258),
+            _e(8, 15, 1, "Reglugerð um mjólk", 32, 41), _e(500, 1, 12, "Reglugerð um eitt", 1011, 1012)]
+    got = {e.nr: (e.first, e.last) for e in st.within(read, 485)}
+    assert got == {7: (30, 32), 121: (312, 322), 9: (None, None), 96: (257, 257), 8: (32, 41), 500: (10, 11)}
+    assert st.within(read[-1:], 1400) == read[-1:]

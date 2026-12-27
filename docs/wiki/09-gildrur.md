@@ -264,6 +264,15 @@ Dómstólar (héraðsdómstólar, Landsréttur, Endurupptökudómur) geyma PDF u
 - **PDF-skjöl 2001–2003 hafa sum engin bil milli orða** heldur aðeins glufu. `words_of` skilur orðin að þar sem glufan er meiri en 0,115 af leturstærð.
 - **88/1981 vantar:** hluti bls. 298 er ekki í skönnuninni.
 
+## Stjórnartíðindi, B-deild — gildrur (26.12.2026)
+
+- **Reikningar og verðlagsskrár standa ekki í yfirlitinu** og lentu í texta reglugerðarinnar á undan (nr. 124/1935 náði yfir 137 síður). `stjornartidindi_b.tidy` sker við undirskriftina.
+- **30. júní er ekki dagsetning.** reglugerd.is setur 30. júní eða fyrstu daga júlí þar sem dagsetning er óþekkt (um 1.350 reglugerðir til 2000), og sums staðar daginn sem færslunni var breytt (2010, 2012) eða árið 0008. Leiðrétt aðeins þar sem bindið hefur verið lesið (`made_up_date`). Sams konar dagar eru á árunum 2000–2009; þau eru ólagfærð.
+- **Númer getur lent einu of hátt** þegar númerið við fyrirsögnina les ekki og næsta síða byrjar á skjali sem vantar í yfirlitið. Lagað í `scripts/bdeild_corrections.json`; lesarinn sjálfur er óbreyttur, svo ný bindi þarf að bera við síðurnar.
+- **Reglugerð getur falist í skjalinu á undan** þegar lína hennar í yfirlitinu les ekki. Leitað var að fyrirsögnunum REGLUGERÐ og REGLUR inni í öðrum skjölum.
+- **Bindið 1982, 2. hluti, vantar** (um 100 reglugerðir, þar á meðal 486/1982 og 578/1982).
+- **Reglugerð um Stjórnarráð Íslands nr. 96/1969 og reglugerðir Háskólans eru í A-deild.**
+
 ## Smærri aðilar frá urlausnir.is — gildrur (25.12.2026)
 
 - **Tollstjóri: mánuðurinn í listanum er alltaf janúar** (227 af 227). Rétta dagsetningin stendur á síðunni sjálfri, undir titlinum.

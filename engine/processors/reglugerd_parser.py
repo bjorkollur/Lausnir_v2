@@ -1,6 +1,6 @@
 """Parse Icelandic regulations (reglugerðir) into structured Document data.
 
-Four sources, one output shape (see scripts/fetch_reglugerdir.py for where they live):
+Five sources, one output shape (see scripts/fetch_reglugerdir.py for where they live):
   api.reglugerd.is       consolidated text: <h2 class="chapter__title">, <h3 class="article__title">
   api.stjornartidindi.is the text as published in B-deild; newer adverts use the same
                          classes, older ones are Word HTML with one word per line
@@ -9,8 +9,10 @@ Four sources, one output shape (see scripts/fetch_reglugerdir.py for where they 
                          or <p>, lines separated by <br>
   official B-deild PDF   last resort for regulations no site has text for; the
                          layout (indent, centring) gives paragraphs and headings
+  printed volumes        to 2000, for what no website has: already read into the same
+                         shape by scripts/read_bdeild.py
 
-All four are reduced to a flat list of blocks (chapter, article, para, heading,
+The first four are reduced to a flat list of blocks (chapter, article, para, heading,
 appendix, sig), which become `provisions` in the lagasafn shape
 ({num, suffix, text, sub: [{num, text}]}, plus title/chapter/provisional) and a
 `body_text` with "N. gr. M. mgr." prefixes, so passages, the law panel and
@@ -73,6 +75,27 @@ def _text(el: Tag | NavigableString | str) -> str:
     raw = el if isinstance(el, str) else el.get_text(" ")
     raw = html_lib.unescape(raw).replace("­", "").replace("\xa0", " ")
     return re.sub(r"\s+([.,;:)])", r"\1", _WS.sub(" ", raw)).strip()
+
+
+_MONTHS = ("janúar", "febrúar", "mars", "apríl", "maí", "júní", "júlí", "ágúst", "september", "október", "nóvember", "desember")
+
+
+def made_up_date(recorded: date | None, signed: date | None, body_text: str) -> bool:
+    """reglugerd.is has 30 June, or one of the first days of July, where it does not know the date of an old regulation;
+    many are then dated before they were signed. Others carry the day the record was changed (2010, 2012) or no year at
+    all (0008). The date stands when the regulation itself names it, and in July also when it can be the day of
+    publication."""
+    if recorded is None or signed is None or recorded == signed:
+        return False
+    days = (recorded - signed).days
+    unknown = (6, 30) <= (recorded.month, recorded.day) <= (7, 11)
+    if days < -366 or (days < 0 and (recorded.month, recorded.day) == (6, 30)):
+        return True
+    if not unknown and days <= 366:
+        return False
+    if re.search(rf"\b{recorded.day}\.\s*{_MONTHS[recorded.month - 1]}\s+{recorded.year}\b", body_text):
+        return False
+    return days > 366 or (recorded.month, recorded.day) == (6, 30) or not 0 <= days <= 31
 
 
 def clean_title(title: str) -> str:
@@ -464,6 +487,28 @@ _RINFO_HEADS = {
     "breytingareglugerðir": "amended_by", "breytingareglugerð": "amended_by",
     "felld brott með": "repealed_by", "stofnreglugerð": "base", "stofnreglugerðir": "base",
 }
+
+
+def parse_printed(record: dict) -> dict[str, Any] | None:
+    """A regulation read out of the scanned volumes of Stjórnartíðindi (scripts/read_bdeild.py): as first printed."""
+    if not (record.get("body") or "").strip():
+        return None
+    return {
+        "origin": "bdeild",
+        "title": record["title"],
+        "reg_type": None,
+        "effective_date": None,
+        "published_date": None,
+        "signature_date": _date(record["date"]),
+        "repealed": None,
+        "ministry": None,
+        "law_chapters": [],
+        "provisions": record["provisions"],
+        "body_text": record["body"],
+        "text_status": "original",
+        "pending_amendments": [],
+        "pdf_url": None,
+    }
 
 
 def parse_eplica(page: str) -> dict[str, Any] | None:

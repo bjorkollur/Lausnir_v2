@@ -139,6 +139,24 @@ def test_headings_only_the_text_layer_has_are_kept_when_a_volume_is_read_again(t
     assert [w[4] for w in sorted(rd.page_words(volume)[0], key=lambda w: (w[1] > 140, w[0]))] == ["4.", "gr.", *"Lög standa hér í lestri Tesseract".split()]
 
 
+def test_only_the_pages_the_scanner_read_badly_are_taken_from_tesseract(tmp_path, monkeypatch):
+    """1984–1988: the text layer has holes on some pages and is good on the others, where Tesseract drops headings."""
+    import fitz
+    from scripts import read_stjornartidindi as rd
+
+    monkeypatch.setattr(rd, "data_dir", lambda: tmp_path)
+    good, holes, full = "REGLUGERÐ um skoðun skipa sem gildir þegar", "dgr skpa öru", "Reglugerð þessi er sett samkvæmt heimild í lögum"
+    volume = tmp_path / "Stjórnartíðindi 1984.pdf"
+    with fitz.open() as pdf:
+        for text in (good, holes):
+            pdf.new_page().insert_text((60, 160), text)
+        pdf.save(volume)
+    read = [[(60.0 + 40 * i, 150.0, 95.0 + 40 * i, 161.0, w) for i, w in enumerate(t.split())] for t in (good.partition(" ")[2], full)]
+    rd.save(volume, read)
+    rd.keep_better(volume)
+    assert [" ".join(w[4] for w in page) for page in rd.page_words(volume)] == [good, full]
+
+
 def test_a_number_the_index_made_up_can_be_struck_out(monkeypatch, tmp_path):
     """1937 ended at no. 77; the index of the volume was read "71" twice and the second became 78."""
     from engine.processors import stjornartidindi as st

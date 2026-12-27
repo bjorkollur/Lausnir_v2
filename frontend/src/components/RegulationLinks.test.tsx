@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { RegulationLinks, LawBills, LawRegulations } from "./RegulationLinks";
@@ -48,6 +48,16 @@ describe("LawRegulations", () => {
     expect(screen.getByRole("heading", { name: "Reglugerðir settar með stoð í lögunum" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Rg\. 540\/2020/ })).toHaveAttribute("href", "/domur/a");
     expect(screen.getByText("Brottfallnar (1)")).toBeInTheDocument();
+  });
+
+  it("does not pass off a regulation of unknown standing as one in force", () => {
+    renderWithProviders(<LawRegulations regulations={[
+      { document_id: "a", case_number: "540/2020", title: "Reglugerð um fiskeldi.", document_date: "2020-06-03", in_force: true },
+      { document_id: "c", case_number: "81/1962", title: "Reglugerð um aðstöðugjald", document_date: "1962-06-21", in_force: null },
+    ]} />);
+    const older = screen.getByText("Óvíst hvort eru í gildi (1)").closest("details")!;
+    expect(within(older).getByRole("link", { name: /Rg\. 81\/1962/ })).toHaveAttribute("href", "/domur/c");
+    expect(within(older).queryByRole("link", { name: /540\/2020/ })).toBeNull();
   });
 });
 

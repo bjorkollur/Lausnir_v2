@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from difflib import SequenceMatcher, get_close_matches
@@ -233,6 +234,63 @@ def _numbered(rows: list[dict]) -> list[Entry]:
     return list(out.values())
 
 
+def within(entries: list[Entry], top: int) -> list[Entry]:
+    """Page numbers above the volume's last are two numbers run together, "3032" for 30–32, or misread."""
+    out = []
+    for e in entries:
+        first, last = e.first, e.last
+        if first and first > top:
+            digits = str(first)
+            half = len(digits) // 2
+            a, b = int(digits[:half]), int(digits[half:])
+            first, last = (a, b) if len(digits) % 2 == 0 and a <= b <= top else (None, None)
+        elif last and last > top:
+            last = first
+        out.append(e._replace(first=first, last=last))
+    return out
+
+
+def agree(a: list[Entry], b: list[Entry]) -> list[Entry]:
+    """One table of contents out of two readings of it (Tesseract's and the scan's own text layer): each loses rows the
+    other has, and each puts some acts under a wrong number. An act both have under one number keeps it; otherwise it
+    gets the number no other act claims."""
+    left = list(b)
+    acts: list[tuple[Entry | None, Entry | None]] = []
+    for x in a:
+        likeness = {i: _ratio(_plain(x.title), _plain(y.title), 0.6) for i, y in enumerate(left)
+                    if x.nr == y.nr or (x.day, x.month) == (y.day, y.month) or (x.first and x.first == y.first)}
+        i = max(likeness, key=lambda i: (likeness[i], left[i].nr == x.nr), default=None)
+        found = i is not None and likeness[i] >= (0.6 if left[i].nr == x.nr else 0.75)
+        acts.append((x, left.pop(i) if found else None))
+    acts += [(None, y) for y in left]
+    out: dict[int, tuple[Entry | None, Entry | None]] = {x.nr: (x, y) for x, y in acts if x and y and x.nr == y.nr}
+    waiting = [act for act in acts if act not in out.values()]
+    while waiting:
+        free = [[n for n in dict.fromkeys(e.nr for e in act if e) if n not in out] for act in waiting]
+        claims = Counter(n for numbers in free for n in numbers)
+        i = min((i for i, numbers in enumerate(free) if numbers), default=None,
+                key=lambda i: (len(free[i]), min(claims[n] for n in free[i]), waiting[i][0] is None))
+        if i is None:
+            break               # what is left has no number of its own: a row read twice
+        out[min(free[i], key=lambda n: claims[n])] = waiting.pop(i)
+    settled = {n: x.first for n, (x, y) in out.items() if x and y and x.first and x.first == y.first}
+
+    def fits(n: int, page: int | None) -> bool:
+        before = max((p for m, p in settled.items() if m < n), default=0)
+        after = min((p for m, p in settled.items() if m > n), default=10 ** 6)
+        return page is not None and before <= page <= after
+
+    entries = []
+    for n, (x, y) in sorted(out.items()):
+        best = x or y
+        if x and y:
+            pages = x if x.first and (x.first == y.first or not y.first or fits(n, x.first) or not fits(n, y.first)) else y
+            title = min((x.title, y.title), key=lambda t: (sum(not _is_word(w) for w in re.findall(r"[^\W\d]{3,}", t)), bool(re.search(r"\d\W{1,3}\d+\W*$", t))))
+            best = x._replace(title=title, first=pages.first, last=pages.last, day=x.day or y.day, month=x.month or y.month)
+        entries.append(best._replace(nr=n))
+    return entries
+
+
 def _same_act(a: dict, b: dict) -> bool:
     if (a["day"], a["month"]) != (b["day"], b["month"]):
         return False
@@ -303,6 +361,7 @@ def _clean_title(title: str) -> str:
 _RUNNING_HEAD = re.compile(r"^\W*N[rt]\W{0,3}\s*([\dIlO|]{1,3})\b(.*)$")
 _DATED_HEAD = re.compile(r"^\W*\d{1,2}\W+[^\W\d]{3,9}\W+[12]\d{3}\b.*?\bN[rt]\W{0,3}(\w{1,3})\W*$")      # "29. apríl 1967.    Nr. 43."
 _SHEET_MARK = re.compile(r"^\W*Stj[óo]rnart[íi][ðd]indi\s+1[89]\d\d\W{1,3}[AÁ]{1,2}\W{0,3}(?:\w{1,3}\b)?\W{0,3}(?:\w{1,4}\b)?\W*$", re.I)
+_SHEET_MARK_B = re.compile(r"^\W*(?:B\s?\d{1,3}\W+)?Stj[óo]rnar\s?t[íi][ðd]\s?indi\W+(?:1[89]\d\d\W{1,3})?B\W{0,3}\w{0,4}(?:\W{0,6}\d{1,4}){0,2}\W*$", re.I)      # "STJÓRNARTÍÐINDI B 40 — 1989", at the head of a page
 _PRINTERS_MARK = re.compile(r"^\W*(?:A\W{0,2}\d{1,3}\W*|Stj[óo]rnart[íi][ðd]indi\b.{0,60}(?:[ÚU]tg[áa]fudagur|Prentsmi[ðd]j\w+|[12]\d{3}).{0,40}|(?:Reykjav[íi]k\W+)?R[íi]kisprentsmi[ðd]jan\b.*)$", re.I)
 _SPACED_MARK = re.compile(r"\W*(?:STJ[ÓO]RNART[ÍI][ÐD]INDIA\d{1,2}(?:\W{1,2}[12]\d{3})?|Gutenberg)\W*")        # without its spaces: "STJÓRNARTÍ Ð I ND I A 3 – 2001"
 _HEAD_WORDS = re.compile(r"^(?:N[rt]|S|d|A|B|\d{1,4}|STJ[ÓO]RNART[ÍI][ÐD]INDI)$")
@@ -333,7 +392,7 @@ def lay_out(words: list) -> Sheet:
             e -= 1
         notes += [r[:k], r[e:]]
         text.append(_undust(r[k:e]))
-    lines = [line for line in _columns(text, left, right) if not (_SHEET_MARK.match(line[4]) or _SPACED_MARK.fullmatch(re.sub(r"\s", "", line[4])) or (line[1] > 560 and _PRINTERS_MARK.match(line[4])))]
+    lines = [line for line in _columns(text, left, right) if not (_SHEET_MARK.match(line[4]) or _SHEET_MARK_B.match(line[4]) or _SPACED_MARK.fullmatch(re.sub(r"\s", "", line[4])) or (line[1] > 560 and _PRINTERS_MARK.match(line[4])))]
     marks = _margin_marks(_as_lines(notes)) + _head_mark([w for r in rows for w in r if w[1] < 48])
     head, out = [], []
     for line in lines:
@@ -530,6 +589,14 @@ def _find_start(sheet: Sheet, entry: Entry, taken: Iterable[int] = ()) -> tuple[
     return best
 
 
+def _is_heading_of_next(text: str) -> bool:
+    """The number and date set above the next act in the middle of a page, "144 14. mars 1989", "19. september. Nr. 155."."""
+    words = [w for w in text.split() if re.search(r"\w", w)]
+    dated, marked = any(_month(w) for w in words), any(re.fullmatch(r"\W*N[rt]\W*", w) or re.match(r"\W*Nr\W*\d", w) for w in words)
+    strange = sum(not _is_note(w) and not re.fullmatch(r"\W*[ö\d]{1,3}\W*", w) for w in words)
+    return bool(words) and ((dated and strange == 0 and len(words) > 3) or (marked and strange <= (len(words) > 4) and len(words) > 1))
+
+
 def cut(pages: dict[int, Sheet], entries: list[Entry], *, fill: bool = False, by_hand: dict[int, tuple[int, float]] | None = None) -> list[Act]:
     """Every act's lines: from its own beginning to the beginning of the next act in the volume.
 
@@ -602,8 +669,9 @@ def cut(pages: dict[int, Sheet], entries: list[Entry], *, fill: bool = False, by
             entries = [*entries, e[0]]
             starts[e[0].nr] = e[1]
             problems[e[0].nr] = []
-    for nr, (p, y) in (by_hand or {}).items():
-        starts[nr] = (p, next(i for i, line in enumerate(pages[p].lines) if line[1] >= y))
+    placed = {nr: (p, next(i for i, line in enumerate(pages[p].lines) if line[1] >= y)) for nr, (p, y) in (by_hand or {}).items()}
+    starts = {nr: at for nr, at in starts.items() if at not in placed.values()} | placed       # whatever was put there does not belong there
+    for nr, (p, _) in placed.items():
         problems[nr] = []
         if not any(e.nr == nr for e in entries):
             entries = [*entries, index.get(nr) or Entry(nr, *(_noted(nr, pages[p], starts[nr][1]) or (None, None)), "", p, None)]
@@ -624,6 +692,8 @@ def cut(pages: dict[int, Sheet], entries: list[Entry], *, fill: bool = False, by
                 act.lines += [Line(p, *x) for x in got]
                 if got:
                     act.columns[p] = (pages[p].left, pages[p].right)
+        while len(act.lines) > 2 and _is_heading_of_next(act.lines[-1].text):
+            act.lines.pop()
         reached = act.lines[-1].page if act.lines else page
         if e.first == page and e.last and not e.last - 1 <= reached <= e.last + 1:
             act.problems.append(f"nær til bls. {reached}, yfirlitið segir {e.last}")
@@ -1233,7 +1303,17 @@ def _to_blocks(lines: list[Line], columns: dict[int, tuple[float, float]]) -> tu
             last["text"] = (head + "\n" if head else "") + _join(tail, t)
         prev = line
     flush()
-    return _in_place(blocks), opens, problems
+    return _in_place(_signature_last(blocks)), opens, problems
+
+
+def _signature_last(blocks: list[dict]) -> list[dict]:
+    """A ministry's name and date in the middle of the line at the very end, with one name under it or none, is not a
+    heading, which build would drop when nothing follows it, but the signature."""
+    end = len(blocks)
+    while end and blocks[end - 1]["kind"] == "heading":
+        end -= 1
+    signed = next((i for i in range(end, len(blocks)) if _SIGNED_ON.match(blocks[i]["text"])), None)
+    return blocks if signed is None else [*blocks[:signed], *({**b, "kind": "sig"} for b in blocks[signed:])]
 
 
 def _in_place(blocks: list[dict]) -> list[dict]:

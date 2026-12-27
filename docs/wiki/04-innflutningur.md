@@ -299,6 +299,13 @@ Söfnun og innflutningur eru aðskilin. `fetch_reglugerdir.py` skrifar aðeins �
 
 Síðan sér `update_all.py` um `fts_is`, efnisgreinar og tilvitnanir eins og fyrir aðrar heimildir.
 
+**Prentuðu bindin, B-deild 1930–2000** (aðeins í höndunum): `read_bdeild.py --years 1962` les bindin og skrifar eina skrá á reglugerð í `raw/reglugerdir/bdeild/`; `import_reglugerdir.py` tekur þær með, líka í vikulegu keyrslunni. Öll árin eru inni frá 26.12.2026: 9.856 reglugerðir og reglur, þar af 7.331 sem á texta hvergi annars staðar.
+   - Bindin 1930–1944 þarf fyrst að lesa með Tesseract: `read_stjornartidindi.py --section B --years 1935`.
+   - Það sem ekki var hægt að nota er í `cache/stjornartidindi/skipped-b-*.json`. Leiðréttingar fara í `scripts/bdeild_corrections.json`; skráin fyrir A-deild gildir ekki hér.
+   - **`import_reglugerdir.py` eyðir engu.** Fái reglugerð annað númer í leiðréttingunum situr sú gamla eftir og þarf að fara í höndunum (128/1962 varð 123/1962).
+   - Eftir innflutning: `backfill_fts_is.py`, `backfill_passages.py`, `backfill_cited_provisions.py` (allar með `--source reglugerdir`) og `link_reglugerdir.py`, ein í einu.
+   - Hönnunin: `docs/superpowers/specs/2026-12-26-bdeild-reglugerdir-design.md`.
+
 ### Stjornarradid
 
 `sync_stjornarradid.py` + `import_stjornarradid.py --source X [--cid N]`. Ein sameiginleg skripta fyrir ~17 ráðuneytis-/nefndarheimildir sem allar deila sama vefkerfi. Merktar með `stjornarradid_source=True` í `SourceConfig`.
