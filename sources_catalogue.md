@@ -205,7 +205,7 @@ PDF frá `www.althingi.is` (5 sek. milli beiðna) og XML-þjónusta fyrir lýsig
 ## Lagasafn Alþingis
 
 **Uppruni:** https://www.althingi.is/lagasafn/zip/nuna/allt.zip (ZIP, ISO-8859-1)
-**Uppfærsla:** `scripts/sync_lagasafn.py` (MD5-miðað, skoðar Last-Modified haus)
+**Uppfærsla:** vikulega með `update_all.py`, sem keyrir `scripts/sync_lagasafn.py` (MD5-miðað, skoðar Last-Modified haus)
 **Skjöl:** 915 lög, eitt per HTML-skrá í ZIP
 **Greinar:** Geymdar í `provisions JSONB` dálki; `body_text` er sniðinn sem `"N. gr.\n{texti}"` per grein til grein-meðvitaðra snippets
 **Grein-leit:** `GET /api/provision?law=33/1944&gr=1`

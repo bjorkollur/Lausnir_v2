@@ -91,3 +91,14 @@ def test_the_pdf_bytes_are_cleared_from_the_database_last(monkeypatch, tmp_path,
 def test_the_pdf_cleanup_can_be_skipped(monkeypatch, tmp_path):
     ran = _commands(monkeypatch, tmp_path, only=["landsrettur"], skip=["pdf"])
     assert "pdf_cleanup" not in ran and "citations_relink" in ran
+
+
+# ── Lagasafn is part of the regular update ───────────────────────────────────
+
+@pytest.mark.parametrize("options", [{}, {"new_only": True}])
+def test_lagasafn_is_synced_before_what_links_to_its_laws(monkeypatch, tmp_path, options):
+    ran = _commands(monkeypatch, tmp_path, **options)
+    assert ran["lagasafn"] == ["sync_lagasafn.py"]
+    order = list(ran)
+    assert order.index("lagasafn") < order.index("reglugerdir") < order.index("fts_refresh")
+    assert order.index("lagasafn") < order.index("logskyringargogn")
