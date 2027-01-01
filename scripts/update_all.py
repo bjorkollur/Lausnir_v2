@@ -87,6 +87,8 @@ _DEDICATED_SCRIPTS: dict[str, str] = {
     "kaeruna_voruthjonusta":  "import_kaeruna_voruthjonusta.py",
     "urskurdarnefnd_logmanna":"import_urskurdarnefnd_logmanna.py",
     "logfraediritgerdir":     "import_logfraediritgerdir.py",
+    # One ZIP from Alþingi, seconds when it is unchanged. Before the two below, which link to its laws.
+    "lagasafn":               "sync_lagasafn.py",
     # Fetch, import and link in one; ~1 h, as api.reglugerd.is is asked once per 5 s.
     "reglugerdir":            "sync_reglugerdir.py",
     # One script for both neytendastofa.is sources, so the host never sees two

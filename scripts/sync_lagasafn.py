@@ -10,7 +10,11 @@ and is moved to its chapter source by a later sync.
 
 Laws that drop out of the number index have been repealed. They are kept, with
 documents.in_force = false (alembic 0006), because older rulings cite them; a law that
-comes back into the index gets in_force = true again.
+comes back into the index gets in_force = true again. Alþingi updates the index only with a
+new edition, a few times a year; REPEALED_AHEAD names the laws an act has repealed meanwhile.
+
+Part of update_all.py, which refreshes fts_is, passages and citations afterwards. Exits 1 if a
+law could not be read or too many laws seem repealed; the same edition is then tried again.
 
 Usage:
     uv run python scripts/sync_lagasafn.py
@@ -46,6 +50,15 @@ LAST_MODIFIED_FILE = Path("/tmp/lagasafn_last_modified.txt")
 # A truncated or broken ZIP must not mark the whole lagasafn repealed: refuse to mark
 # more than this share of the laws in force in one run (a session repeals a handful).
 REPEAL_MAX_FRACTION = 0.05
+# Laws the number index still lists although a published act has repealed them: {external_id: the act}.
+# An entry has no effect once Alþingi has dropped the law from the index, and can then be removed.
+REPEALED_AHEAD: dict[str, str] = {
+    "1999132": "112/2026",                              # vitamál
+    "2014050": "9/2026",                                # framkvæmdarvald ríkisins í héraði
+    "1992036": "85/2026", "2018030": "85/2026",         # Fiskistofa, Matvælastofnun
+    "2003003": "54/2026", "2021026": "54/2026",         # vísindarannsóknir, Tækniþróunarsjóður
+    "1998155": "121/2026",                              # Söfnunarsjóður lífeyrisréttinda
+}
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger(__name__)
@@ -64,6 +77,15 @@ async def get_stored_md5s(session) -> dict[str, tuple[str, str, str | None, bool
         for ext_id, raw, src_id, case_number, in_force, day in rows
         if raw
     }
+
+
+def in_force_changes(
+    stored: dict[str, bool | None], in_index: set[str], ahead: dict[str, str],
+) -> tuple[list[str], list[str]]:
+    """(laws to mark repealed, laws to mark back in force), from {external_id: in_force} and the number index."""
+    in_force = in_index - ahead.keys()
+    return (sorted(e for e, v in stored.items() if v is not False and e not in in_force),
+            sorted(e for e, v in stored.items() if v is False and e in in_force))
 
 
 _LAGASAFN_DOCS = """
@@ -138,6 +160,7 @@ async def sync_law(
         "zip_last_modified": zip_last_modified,
         "law_name": parsed["law_name"],
     }
+    in_force = parsed["external_id"] not in REPEALED_AHEAD
 
     if existing is None:
         # New law (added since last sync)
@@ -153,7 +176,7 @@ async def sync_law(
             body_text=parsed["body_text"],
             provisions=parsed["provisions"],
             summary=parsed["law_name"],
-            in_force=True,
+            in_force=in_force,
         )
         session.add(doc)
     else:
@@ -165,14 +188,15 @@ async def sync_law(
         existing.body_text = parsed["body_text"]
         existing.provisions = parsed["provisions"]
         existing.summary = parsed["law_name"]
-        existing.in_force = True
+        existing.in_force = in_force
         # Null out fts_is so backfill re-indexes it
         existing.fts_is = None
 
 
 async def main(
     force: bool = False, zip_file: str | None = None, dry_run: bool = False,
-) -> None:
+) -> int:
+    """Returns the exit code."""
     await init_db()
 
     # 1. Check Last-Modified header (skip if using local file)
@@ -187,7 +211,7 @@ async def main(
 
         if not force and zip_last_modified and zip_last_modified == stored_lm:
             log.info(f"ZIP unchanged (Last-Modified: {zip_last_modified}). Nothing to do.")
-            return
+            return 0
 
         log.info(f"ZIP updated: {stored_lm!r} → {zip_last_modified!r}. Downloading …")
 
@@ -223,14 +247,13 @@ async def main(
     changed: list[str] = []
     renumbered: list[tuple[str, dict]] = []
     moved: list[tuple[str, str, str]] = []   # (external_id, from source_id, to short_name)
-    reinstated: list[str] = []                # repealed laws back in the number index
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
         law_names = [n for n in zf.namelist() if n in law_map]
         for fname in law_names:
             raw_bytes = zf.read(fname)
             md5 = hashlib.md5(raw_bytes).hexdigest()
             ext_id = fname.removesuffix('.html')
-            stored_md5, stored_source_id, stored_case_number, stored_in_force, stored_date = stored.get(
+            stored_md5, stored_source_id, stored_case_number, _, stored_date = stored.get(
                 ext_id, ("", "", None, None, None))
             if md5 != stored_md5:
                 changed.append(fname)
@@ -238,8 +261,6 @@ async def main(
             target = f"lagasafn_{law_map[fname]:02d}"
             if source_name.get(stored_source_id) != target:
                 moved.append((ext_id, stored_source_id, target))
-            if stored_in_force is False:
-                reinstated.append(ext_id)
             parsed = parse_law_html(raw_bytes, fname)
             if misfiled(parsed, stored_case_number, stored_date):
                 renumbered.append((fname, parsed))
@@ -253,14 +274,15 @@ async def main(
         log.info(f"  move {ext_id}: {source_name.get(from_sid)} → {to_sn}")
 
     # Laws stored as in force but absent from the number index have been repealed.
-    in_index = {n.removesuffix('.html') for n in law_names}
     in_force_now = [e for e, v in stored.items() if v[3] is not False]
-    repealed = sorted(e for e in in_force_now if e not in in_index)
+    repealed, reinstated = in_force_changes(
+        {e: v[3] for e, v in stored.items()}, {n.removesuffix('.html') for n in law_names}, REPEALED_AHEAD)
     if repealed:
         log.info(f"{len(repealed)} laws no longer in force: {', '.join(repealed[:20])}")
     if reinstated:
         log.info(f"{len(reinstated)} repealed laws back in force: {', '.join(reinstated[:20])}")
-    if len(repealed) > REPEAL_MAX_FRACTION * max(len(in_force_now), 1):
+    refused = len(repealed) > REPEAL_MAX_FRACTION * max(len(in_force_now), 1)
+    if refused:
         log.error(
             f"Refusing to mark {len(repealed)} of {len(in_force_now)} laws repealed "
             f"(> {REPEAL_MAX_FRACTION:.0%}); is the ZIP complete?"
@@ -268,7 +290,7 @@ async def main(
         repealed = []
     if dry_run:
         log.info("Dry run: nothing written.")
-        return
+        return 0
 
     if repealed or reinstated:
         async with _db.AsyncSessionLocal() as session:
@@ -292,12 +314,12 @@ async def main(
         log.info(f"Moved {len(moved)} laws to another chapter.")
 
     if not changed:
-        if zip_last_modified:
+        if zip_last_modified and not refused:
             LAST_MODIFIED_FILE.write_text(zip_last_modified)
         log.info("No content changes. Done.")
         if renumbered or moved:
             log.info("Run 'uv run python scripts/backfill_fts_is.py' to update FTS index.")
-        return
+        return 1 if refused else 0
 
     # 6. Re-process changed files
     updated = 0
@@ -320,13 +342,15 @@ async def main(
 
             await session.commit()
 
-    if zip_last_modified:
+    failed = len(changed) - updated
+    if zip_last_modified and not failed and not refused:
         LAST_MODIFIED_FILE.write_text(zip_last_modified)
-    log.info(f"Sync complete. {updated} laws updated.")
+    log.info(f"Sync complete. {updated} laws updated, {failed} failed.")
     log.info(
         "Run 'uv run python scripts/backfill_passages.py' (new/changed laws) and "
         "'uv run python scripts/backfill_fts_is.py' to update the search indexes."
     )
+    return 1 if failed or refused else 0
 
 
 if __name__ == "__main__":
@@ -335,4 +359,4 @@ if __name__ == "__main__":
     parser.add_argument("--zip-file", default=None, help="Use local ZIP file instead of downloading")
     parser.add_argument("--dry-run", action="store_true", help="Report what would change; write nothing")
     args = parser.parse_args()
-    asyncio.run(main(force=args.force, zip_file=args.zip_file, dry_run=args.dry_run))
+    sys.exit(asyncio.run(main(force=args.force, zip_file=args.zip_file, dry_run=args.dry_run)))

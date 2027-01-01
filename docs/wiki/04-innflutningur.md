@@ -270,13 +270,12 @@ Hver kafli (1–48) er sín eigin „heimild" (`lagasafn_01` … `lagasafn_48`).
 - Forn lög hafa ekkert númer (`1687    15. apríl`) og fá `NULL`. Tala sem endar á punkti er dagur, ekki númer, og talan í skráarnafninu er innra auðkenni Alþingis.
 - Skráarnafnið (`ááááNNN`) er aðeins notað ef enginn haus finnst.
 - `sync_lagasafn.py` þáttar líka óbreyttar skrár og lagfærir `case_number` og `document_date` ef þáttarinn les þau öðruvísi en geymt er (`misfiled`). Breytist númerið er `fts_is` núllað og `backfill_fts_is.py` keyrt á eftir. Fyrir 4.11.2026 vantaði númer á 422 lög, þar á meðal stjórnsýslulög og stjórnarskrá.
-- **Brottfallin lög.** Lög sem detta af númeralistanum eru felld brott.
-  - Sync tilkynnir þau.
-  - `--prune` eyðir þeim. Fyrst er tekið JSONL-afrit af skjölunum og efnisgreinum þeirra í `{DATA_DIR}/snapshots/lagasafn_prune_<dags>/`. Efnisgreinar, tengingar og útfarandi tilvitnanir eyðast með (cascade), en innfarandi tilvitnanir fá `to_doc_id = NULL`.
-  - Sync neitar að eyða ef það á við um fleiri en 5% laganna, því þá er ZIP-skráin líklega ófullkomin.
-  - 4.11.2026 voru 11 lög felld brott handvirkt, t.d. 19/1997 og 88/2011. Afrit þeirra er í `snapshots/lagasafn_brottfallin_2026-11-04/`: `*.jsonl` er hrein JSONL, en `*.copytext` er upphaflega COPY-útgáfan, sem tvöfaldar bakstrik. Eftir þetta eru 915 skjöl í gagnagrunninum, jafnmörg og í ZIP-skránni.
-  - Keyrðu `uv run --env-file .env python scripts/sync_lagasafn.py --force --prune`. Með `--dry-run` er aðeins tilkynnt hvað myndi breytast.
-  - Á eftir þarf `backfill_passages.py` (fyrir ný og breytt lög) og `backfill_fts_is.py`. Sync tilgreinir hvort þarf.
+- **Brottfallin lög.** Lög sem detta af númeralistanum eru merkt brottfallin (`in_force = false`) en ekki eytt, því eldri úrlausnir vitna í þau. Venjuleg leit sýnir þau ekki nema beðið sé um það (`include_repealed`). Komi lögin aftur á listann fá þau `in_force = true`.
+  - Sync neitar að merkja lög brottfallin ef það á við um fleiri en 5% laganna, því þá er ZIP-skráin líklega ófullkomin.
+  - Alþingi uppfærir listann aðeins með nýrri útgáfu, fáeinum sinnum á ári. Lög sem birt lög hafa fellt úr gildi í millitíðinni eru talin upp í `REPEALED_AHEAD` í `sync_lagasafn.py`, með númeri laganna sem felldu þau brott. **Þeim lista er haldið við í höndunum:** ekkert finnur slík lög sjálfkrafa. 1.1.2027 voru þau sjö: 132/1999, 50/2014, 36/1992, 30/2018, 3/2003, 26/2021 og 155/1998. Færsla má hverfa þegar lögin eru dottin af lista Alþingis.
+  - 4.11.2026, áður en merkingin kom til, voru 11 lög felld brott handvirkt, t.d. 19/1997 og 88/2011. Afrit þeirra er í `snapshots/lagasafn_brottfallin_2026-11-04/`: `*.jsonl` er hrein JSONL, en `*.copytext` er upphaflega COPY-útgáfan, sem tvöfaldar bakstrik.
+- **Vikuleg uppfærsla** (frá 1.1.2027): `update_all.py` keyrir `sync_lagasafn.py` á undan reglugerðum og lögskýringargögnum, sem tengjast lögunum. Óbreytt útgáfa er ekki sótt aftur. Mistakist að lesa einhver lög, eða neiti sync að merkja, telst skrefið misheppnað og sama útgáfa er reynd aftur í næstu viku.
+- **Í höndunum:** `uv run --env-file .env python scripts/update_all.py --only lagasafn` uppfærir líka leitina. `sync_lagasafn.py --force --dry-run` segir aðeins hvað myndi breytast.
   - Úr möppu af HTML-skrám (t.d. niðurhalaðri útgáfu): þjappaðu fyrst í zip (`cd mappa && zip -qr /tmp/l.zip .`) og keyrðu með `--zip-file`.
 
 ### Reglugerðir
